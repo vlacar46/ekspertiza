@@ -1,0 +1,302 @@
+/* ============================================================
+   IZGLED „LINEAR“ (inspirisan Linear / Raycast aplikacijama)
+   Uključuje se atributom body[data-look=linear]. Zamenjuje raniji izgled „Classic“.
+   Tanke linije umesto senki, mirne površine, mali radijusi, fokus-prsten u boji
+   teme, staklasti meniji i dijalozi, i mali „Bento“ pregled na početnom ekranu.
+   Sve boje dolaze iz promenljivih izabrane teme (--a, --c, --bg, --t …),
+   pa izgled radi sa svim temama. Izgled „modern“ je podrazumevan.
+   ============================================================ */
+
+/* Bento pregled postoji samo u ovom izgledu */
+#dBento{display:none}
+
+body[data-look=linear]{
+  --font:"Inter Variable",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --ln:color-mix(in srgb,var(--t) 8%,transparent);        /* tanka linija */
+  --ln2:color-mix(in srgb,var(--t) 14%,transparent);      /* istaknutija linija */
+  --s1:color-mix(in srgb,var(--t) 3.5%,transparent);      /* blaga površina */
+  --s2:color-mix(in srgb,var(--t) 7%,transparent);        /* površina na hover */
+  --s3:color-mix(in srgb,var(--t) 10%,transparent);       /* pritisnuto / izabrano */
+  --ring:color-mix(in srgb,var(--a) 34%,transparent);     /* fokus-prsten */
+  --glass:color-mix(in srgb,var(--ly) 88%,transparent);   /* staklasta površina */
+  --r1:6px;--r2:10px;--r3:14px;
+  font-size:13px;line-height:20px;letter-spacing:-.006em;
+  font-feature-settings:"cv11","ss01","tnum";
+}
+body[data-look=linear] *{scrollbar-width:thin;scrollbar-color:var(--ln2) transparent}
+body[data-look=linear] :focus-visible{outline:0;box-shadow:0 0 0 2px var(--ly),0 0 0 4px var(--a);border-radius:var(--r1)}
+body[data-look=linear] ::selection{background:color-mix(in srgb,var(--a) 40%,transparent);color:inherit}
+
+/* ---------- dugmad ---------- */
+body[data-look=linear] button{
+  height:28px;padding:0 11px;gap:7px;font-size:13px;font-weight:500;
+  border:1px solid var(--ln2);border-radius:var(--r1);background:var(--s1);box-shadow:none;
+  transition:background .12s ease,border-color .12s ease,box-shadow .12s ease,transform .12s ease}
+body[data-look=linear] button:hover{background:var(--s2);border-color:var(--ln2)}
+body[data-look=linear] button:active{background:var(--s3);color:var(--t);transform:translateY(.5px)}
+body[data-look=linear] button:disabled{opacity:.4}
+body[data-look=linear] .ic{stroke-width:1.75}
+body[data-look=linear] button.pri,body[data-look=linear] .cmdbar button.pri{
+  color:var(--oa);font-weight:600;
+  border-color:color-mix(in srgb,var(--a) 70%,#000);
+  background:var(--grad);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 1px 2px rgba(0,0,0,.18),0 4px 14px -4px color-mix(in srgb,var(--a) 55%,transparent)}
+body[data-look=linear] button.pri:hover,body[data-look=linear] .cmdbar button.pri:hover{
+  background:var(--grad);filter:brightness(1.1);border-color:color-mix(in srgb,var(--a) 70%,#000)}
+body[data-look=linear] button.pri:active{filter:brightness(.94);color:var(--oa)}
+body[data-look=linear] :is(.cmdbar,.nav,.tabs,.seg,#dFilters) button:not(.pri):not(.on),
+body[data-look=linear] .lnk,body[data-look=linear] .nserv{background:transparent;border-color:transparent}
+body[data-look=linear] :is(.cmdbar,.nav,.tabs,.seg,#dFilters) button:not(.pri):not(.on):hover{background:var(--s2)}
+body[data-look=linear] .lnk{height:auto;color:var(--a);font-weight:500;padding:6px 0}
+body[data-look=linear] .lnk:hover{background:none;border-color:transparent;text-decoration:underline}
+body[data-look=linear] #bDocType{background:var(--s1)!important;border-color:var(--ln2)!important}
+body[data-look=linear] .sug{border:1px dashed color-mix(in srgb,var(--a) 60%,transparent);background:transparent;height:auto;font-weight:400}
+body[data-look=linear] .ordicons button.has{border-color:var(--a)}
+body[data-look=linear] .ordicons button.wip{border:1px dashed var(--amber)}
+body[data-look=linear] button.danger,body[data-look=linear] .danger{color:var(--r)}
+body[data-look=linear] .sbtn,body[data-look=linear] .btn{border-radius:var(--r1);border:1px solid var(--ln2);background:var(--s1)}
+body[data-look=linear] .sbtn{width:28px;height:28px}
+body[data-look=linear] .btn:hover,body[data-look=linear] .sbtn:hover{background:var(--s2)}
+body[data-look=linear] .mini{height:24px;padding:0 8px;font-size:12px}
+body[data-look=linear] .chips button{height:24px;font-size:12px}
+body[data-look=linear] .chips.big button,body[data-look=linear] .chips.radios label{height:30px;font-size:13px}
+body[data-look=linear] .chips.radios label,body[data-look=linear] .dchip{border:1px solid var(--ln2);border-radius:var(--r1);background:var(--s1);font-size:13px}
+body[data-look=linear] .chips.radios label:hover,body[data-look=linear] .dchip:hover{background:var(--s2)}
+body[data-look=linear] .chips.radios label:has(input:checked){border-color:var(--a);box-shadow:0 0 0 3px var(--ring)}
+body[data-look=linear] .dchip{height:28px}
+body[data-look=linear] .pick button{height:44px}
+
+/* ---------- polja ---------- */
+body[data-look=linear] input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),
+body[data-look=linear] select,body[data-look=linear] textarea{
+  height:30px;margin-top:4px;padding:0 9px;font-size:13px;
+  border:1px solid var(--ln2);border-radius:var(--r1);background-color:var(--s1);box-shadow:none;
+  transition:border-color .12s ease,box-shadow .12s ease,background-color .12s ease}
+body[data-look=linear] textarea{height:auto;padding:6px 9px}
+body[data-look=linear] input:not([type=checkbox]):not([type=radio]):hover,body[data-look=linear] select:hover,body[data-look=linear] textarea:hover{
+  background-color:var(--s2);border-color:var(--ln2)}
+body[data-look=linear] input:not([type=checkbox]):not([type=radio]):focus,body[data-look=linear] select:focus,body[data-look=linear] textarea:focus{
+  outline:0;background-color:var(--c);border-color:var(--a);box-shadow:0 0 0 3px var(--ring)}
+body[data-look=linear] input[readonly]{background-color:transparent;border-style:dashed;color:var(--m);font-weight:500}
+body[data-look=linear] select{padding-right:26px;background-position:right 8px center}
+body[data-look=linear] .err{border-color:var(--r)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--r) 28%,transparent)!important}
+body[data-look=linear] .f{font-size:12px;line-height:16px;font-weight:500;color:var(--m)}
+body[data-look=linear] .f input,body[data-look=linear] .f select,body[data-look=linear] .f textarea{font-size:13px}
+body[data-look=linear] input[type=checkbox],body[data-look=linear] input[type=radio]{width:15px;height:15px}
+
+/* ---------- raspored ---------- */
+body[data-look=linear] .nav{background:transparent}
+@media(min-width:1241px){body[data-look=linear] .nav{width:204px;gap:1px;padding:10px 8px 8px}}
+@media(min-width:901px) and (max-width:1240px){body[data-look=linear] .nav{width:52px;gap:2px;padding:10px 6px 8px}}
+body[data-look=linear] .nav .nsep{background:var(--ln);margin:6px 4px}
+body[data-look=linear] .stage{border-radius:var(--r2) 0 0 0;border-color:var(--ln2);background-color:var(--ly);background-image:linear-gradient(180deg,color-mix(in srgb,var(--a) 9%,transparent),transparent 300px),radial-gradient(600px 260px at 100% 0%,color-mix(in srgb,var(--a2) 9%,transparent),transparent);box-shadow:0 0 0 1px var(--ln) inset}
+body[data-look=linear] .cmdbar{min-height:44px;padding:0 10px;gap:4px;border-bottom:1px solid var(--ln);background:transparent}
+body[data-look=linear] .cmdbar .vsep{background:var(--ln2);height:16px;margin:0 4px}
+body[data-look=linear] .statusbar{min-height:24px;font-size:11.5px;border-top:1px solid var(--ln);background:transparent}
+body[data-look=linear] .sdot{width:6px;height:6px;box-shadow:0 0 0 3px color-mix(in srgb,var(--g) 22%,transparent)}
+body[data-look=linear] .layer{padding:16px 18px 24px}
+
+/* navigacija */
+body[data-look=linear] .ni{height:28px;padding:0 9px;gap:10px;border-radius:var(--r1);font-size:13px;font-weight:500;color:var(--m)}
+body[data-look=linear] .ni .ic{width:16px;height:16px}
+body[data-look=linear] .ni:hover{color:var(--t)}
+body[data-look=linear] .ni.on{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 22%,transparent),color-mix(in srgb,var(--a2) 6%,transparent));color:var(--t);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 22%,transparent)}
+body[data-look=linear] .ni.on .ic{color:var(--a)}
+body[data-look=linear] .ni.on::before{display:none}
+body[data-look=linear] .ni.on{border-color:transparent}
+@media(max-width:900px){body[data-look=linear] .ni{padding:0 8px;min-width:34px}}
+body[data-look=linear] .nserv{gap:9px;border:1px solid var(--ln);border-radius:var(--r2);background:var(--s1)}
+@media(min-width:1241px){body[data-look=linear] .nserv{margin-top:6px;padding:6px 8px}}
+@media(max-width:900px){body[data-look=linear] .nserv{border-radius:20px}}
+body[data-look=linear] .nserv:hover{background:var(--s2);border-color:var(--ln2)}
+body[data-look=linear] .nserv:focus-within{outline:0;box-shadow:0 0 0 3px var(--ring)}
+body[data-look=linear] .nserv .ns-av{width:26px;height:26px;border-radius:var(--r1);font-size:11px;
+  background:var(--grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+body[data-look=linear] .nserv small{text-transform:none;letter-spacing:0;font-size:11px}
+body[data-look=linear] .nserv b{font-size:12.5px;font-weight:600}
+
+/* segmentirani izbor (kao u Linear-u) */
+body[data-look=linear] .seg{gap:2px;padding:2px;border-radius:var(--r2);background:var(--s1);box-shadow:inset 0 0 0 1px var(--ln)}
+body[data-look=linear] #modes{padding:2px;gap:2px}
+body[data-look=linear] .seg button{height:26px;padding:0 11px;font-size:12.5px;color:var(--m);border-radius:var(--r1)}
+body[data-look=linear] .seg button:hover{color:var(--t)}
+body[data-look=linear] .seg button.on{color:var(--t);font-weight:600;background:linear-gradient(180deg,color-mix(in srgb,var(--a) 14%,var(--c)),var(--c));border:1px solid color-mix(in srgb,var(--a) 30%,var(--ln2));box-shadow:0 1px 2px rgba(0,0,0,.12)}
+body[data-look=linear] .seg button.on::after{display:none}
+
+/* tabovi */
+body[data-look=linear] .tabs{gap:2px;border-bottom:1px solid var(--ln)}
+body[data-look=linear] .tabs button{height:32px;padding:0 12px;border-radius:var(--r1) var(--r1) 0 0;font-size:13px;color:var(--m)}
+body[data-look=linear] .tabs button:hover{color:var(--t)}
+body[data-look=linear] .tabs button.on{color:var(--t);font-weight:600}
+body[data-look=linear] .tabs button.on::after{left:10px;right:10px;bottom:-1px;height:2px;background:var(--grad)}
+
+/* ---------- kartice ---------- */
+body[data-look=linear] .card{padding:14px 16px 16px;border:1px solid var(--ln);border-radius:var(--r2);background-color:var(--c);background-image:linear-gradient(180deg,color-mix(in srgb,var(--a) 4%,transparent),transparent 80px);box-shadow:0 1px 0 var(--ln)}
+body[data-look=linear] .card>h3,body[data-look=linear] .fold>summary h3{font-size:12px;line-height:16px;font-weight:600;letter-spacing:.01em;color:var(--m)}
+body[data-look=linear] .fold>summary .chev{width:24px;height:24px;border-radius:var(--r1)}
+body[data-look=linear] .tg{padding:8px 10px 10px;border:1px solid var(--ln);border-radius:var(--r2);background:var(--s1)}
+body[data-look=linear] .tg h4{font-size:11.5px;font-weight:600;color:var(--m)}
+body[data-look=linear] .rtxt{border-left:2px solid var(--a);border-radius:0 var(--r1) var(--r1) 0;background:var(--s1)}
+body[data-look=linear] .drop{border:1px dashed var(--ln2);border-radius:var(--r2);background:var(--s1)}
+body[data-look=linear] .th{border-radius:var(--r1);border-color:var(--ln)}
+body[data-look=linear] .txg{border-color:var(--ln);border-radius:var(--r2)}
+body[data-look=linear] .kpi div,body[data-look=linear] .kpi.k4 div{border:1px solid var(--ln);border-radius:var(--r2);background:var(--s1)}
+body[data-look=linear] .good,body[data-look=linear] .bad,body[data-look=linear] .neu{border-radius:var(--r1)}
+body[data-look=linear] .bdg{padding:0 7px;border-radius:var(--r1);font-size:11px;font-weight:600}
+body[data-look=linear] .ordprez{border-radius:var(--r2)}
+
+/* ---------- dijalozi i meniji (staklo, Raycast) ---------- */
+body[data-look=linear] dialog{
+  padding:20px 22px 0;border:1px solid var(--ln2);border-radius:var(--r3);
+  background-color:color-mix(in srgb,var(--ly) 94%,transparent);background-image:linear-gradient(135deg,color-mix(in srgb,var(--a) 14%,transparent),transparent 40%,color-mix(in srgb,var(--a2) 8%,transparent));
+  -webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);
+  box-shadow:0 0 0 1px var(--ln),0 24px 70px rgba(0,0,0,.38),0 4px 14px rgba(0,0,0,.18)}
+body[data-look=linear] dialog::backdrop{background:rgba(8,9,12,.46);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+body[data-look=linear] #dSetup::backdrop{background:rgba(8,9,12,.72)}
+body[data-look=linear] dialog h2{margin:0 0 12px;font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.012em}
+body[data-look=linear] .ordhead{margin:0 0 12px}
+body[data-look=linear] .dact{margin:18px -22px 0;padding:14px 22px;background:color-mix(in srgb,var(--ly) 92%,transparent);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--ln)}
+body[data-look=linear] .dact button{height:28px;min-width:92px}
+body[data-look=linear] .hr{border-bottom:1px solid var(--ln);border-radius:var(--r1)}
+body[data-look=linear] .sigrow{border-bottom:1px solid var(--ln)}
+body[data-look=linear] .sigrow img{border-radius:var(--r1)}
+body[data-look=linear] .ac,body[data-look=linear] #tplmenu,body[data-look=linear] #docs.docmenu{
+  padding:4px;border:1px solid var(--ln2);border-radius:var(--r2);background:var(--glass);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 0 0 1px var(--ln),0 14px 40px rgba(0,0,0,.30)}
+body[data-look=linear] .ac div,body[data-look=linear] #tplmenu button,body[data-look=linear] #docs.docmenu button{border-radius:var(--r1)}
+body[data-look=linear] #tplmenu button,body[data-look=linear] #docs.docmenu button{border-color:transparent;background:transparent}
+body[data-look=linear] .ac .on,body[data-look=linear] #tplmenu button:hover,body[data-look=linear] #docs.docmenu button:hover,body[data-look=linear] #docs.docmenu button.on{
+  background:color-mix(in srgb,var(--a) 16%,transparent);color:var(--t)}
+body[data-look=linear] #tplmenu .mg{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--m2)}
+
+/* ---------- početni ekran: zaglavlje, pretraga, lista ---------- */
+body[data-look=linear] .dash{padding:14px 18px 14px}
+body[data-look=linear] .dhead{margin-bottom:10px;gap:6px}
+body[data-look=linear] .dhead h2{font-size:15px;line-height:24px;font-weight:600;letter-spacing:-.012em}
+body[data-look=linear] .dhead button{height:28px;padding:0 11px;font-size:13px}
+body[data-look=linear] .dtools{gap:6px;margin-bottom:8px}
+body[data-look=linear] #dq{
+  height:32px;padding-left:32px;border-radius:var(--r2);background-color:var(--s1);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:10px center}
+body[data-look=linear] #dAdvBtn{width:32px;height:32px;border-radius:var(--r2)}
+body[data-look=linear] #dFilters button{height:24px;padding:0 9px;font-size:12px}
+body[data-look=linear] #dFilters button small{font-variant-numeric:tabular-nums;opacity:.7}
+body[data-look=linear] .ddiv{margin:12px 2px 4px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--m)}
+body[data-look=linear] .ddiv::after{background:var(--ln)}
+body[data-look=linear] .ddiv b{min-width:20px;padding:0 6px;border-radius:10px;background:var(--s2);font-size:11px;line-height:18px;text-align:center}
+body[data-look=linear] .ohead{margin:4px 0 2px;border-bottom:1px solid var(--ln);border-radius:0;padding-bottom:4px;font-size:10.5px;letter-spacing:0;text-transform:none;font-weight:500}
+@media(min-width:701px){body[data-look=linear] .ord{grid-template-columns:40px 50px minmax(0,1.5fr) 88px minmax(0,1fr) minmax(0,1.1fr) 72px 72px 128px}}
+
+/* redovi naloga: ravna lista sa tankim separatorima i indikatorom roka */
+body[data-look=linear] .ord{
+  position:relative;margin:0;padding:6px 10px 6px 14px;font-size:13px;line-height:20px;
+  border:0;border-bottom:1px solid var(--ln);border-radius:var(--r1);background:transparent}
+body[data-look=linear] .ord::before{content:"";position:absolute;left:3px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--m2);opacity:.55}
+body[data-look=linear] .ord.act::before{background:var(--lc);opacity:1}
+body[data-look=linear] .ord.lvl-opr::before{background:var(--opr);opacity:.9}
+body[data-look=linear] .ord:hover,body[data-look=linear] .ord:focus-visible{background:var(--s2)}
+body[data-look=linear] .ord.act,body[data-look=linear] .ord.lvl-warn,body[data-look=linear] .ord.lvl-hot,body[data-look=linear] .ord.lvl-late,body[data-look=linear] .ord.lvl-done,body[data-look=linear] .ord.lvl-opr{background:transparent}
+body[data-look=linear] .ord.act:hover,body[data-look=linear] .ord.lvl-done:hover,body[data-look=linear] .ord.lvl-opr:hover{background:var(--s2)}
+body[data-look=linear] .ord.ohead{background:transparent;border-bottom:1px solid var(--ln)}
+body[data-look=linear] .ord.ohead::before{display:none}
+body[data-look=linear] .ord:focus-visible{box-shadow:0 0 0 2px var(--a) inset}
+body[data-look=linear] .ord .bi{border-radius:var(--r1)}
+
+/* ---------- BENTO pregled ---------- */
+body[data-look=linear] #dBento{
+  display:grid;grid-template-columns:1.8fr 1fr 1fr 1.6fr;gap:8px;margin:0 0 12px}
+body[data-look=linear] #dBento .bt{
+  position:relative;height:auto;min-height:84px;min-width:0;padding:11px 13px;gap:2px;
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
+  text-align:left;white-space:normal;overflow:hidden;
+  border:1px solid var(--ln);border-radius:var(--r2);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--a) 9%,transparent),transparent 65%),var(--c);box-shadow:none;font-weight:400}
+body[data-look=linear] #dBento .bt:hover{border-color:color-mix(in srgb,var(--a) 35%,var(--ln2));background:linear-gradient(160deg,color-mix(in srgb,var(--a) 16%,transparent),color-mix(in srgb,var(--a2) 5%,transparent) 70%),var(--c)}
+body[data-look=linear] #dBento .bt:active{transform:none}
+body[data-look=linear] #dBento .bt.on{border-color:var(--a);box-shadow:0 0 0 3px var(--ring)}
+body[data-look=linear] #dBento .bt:disabled{opacity:1;pointer-events:none}
+body[data-look=linear] #dBento .bl{display:flex;align-items:center;gap:6px;font-size:11.5px;line-height:16px;font-weight:500;color:var(--m)}
+body[data-look=linear] #dBento .bl .ic{width:13px;height:13px;color:var(--m2)}
+body[data-look=linear] #dBento .bn{font-size:26px;line-height:32px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--t);background:linear-gradient(135deg,var(--t) 30%,color-mix(in srgb,var(--a) 70%,var(--t)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+body[data-look=linear] #dBento .bn small{-webkit-text-fill-color:var(--m);margin-left:6px;font-size:12px;font-weight:500;letter-spacing:0;color:var(--m)}
+body[data-look=linear] #dBento .bs{font-size:12px;line-height:16px;color:var(--m);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+body[data-look=linear] #dBento .bs.warn{color:var(--r)}
+body[data-look=linear] #dBento .bt-open::after{ /* blagi sjaj u uglu, Raycast detalj */
+  content:"";position:absolute;right:-30px;top:-40px;width:220px;height:160px;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--a2) 15%,transparent),transparent)}
+body[data-look=linear] #dBento .bbar{display:flex;gap:2px;width:100%;height:6px;margin:6px 0 5px}
+body[data-look=linear] #dBento .bbar i{display:block;min-width:4px;border-radius:3px}
+body[data-look=linear] #dBento .bbar .e{flex:1;background:var(--s3)}
+body[data-look=linear] #dBento .bleg{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11px;line-height:15px;color:var(--m)}
+body[data-look=linear] #dBento .bleg span{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+body[data-look=linear] #dBento .bleg span::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dc)}
+body[data-look=linear] #dBento .bt-next .bn{font-size:15px;line-height:22px;letter-spacing:-.01em;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-look=linear] #dBento .bt-next .bn i{font-style:normal;color:var(--m);font-weight:500;margin-left:6px;font-size:13px}
+body[data-look=linear] #dBento .bt-next .pill{display:inline-flex;align-items:center;gap:6px;margin-top:3px;padding:0 7px;border-radius:var(--r1);font-size:11px;line-height:18px;font-weight:600;color:#fff;background:var(--lc)}
+body[data-look=linear] #dBento .bt-next.none .bn{color:var(--m);font-size:13px;font-weight:500}
+
+@media(max-width:900px){
+  body[data-look=linear] #dBento{grid-template-columns:1fr 1fr 1fr}
+  body[data-look=linear] #dBento .bt-open{grid-column:1/-1;min-height:0}
+}
+@media(max-width:560px){
+  body[data-look=linear] .dash{padding:8px 8px 8px}
+  body[data-look=linear] .layer{padding:8px}
+  body[data-look=linear] #dBento{gap:6px;margin-bottom:8px}
+  body[data-look=linear] #dBento .bt{padding:9px 11px;min-height:0}
+  body[data-look=linear] #dBento .bn{font-size:22px;line-height:26px}
+  body[data-look=linear] #dBento .bt-open .bn{display:inline-block}
+  body[data-look=linear] #dBento .bt-done .bs,body[data-look=linear] #dBento .bt-prez .bs{white-space:normal}
+  body[data-look=linear] #dBento .bl{white-space:normal;align-items:flex-start;font-size:11px}
+  body[data-look=linear] #dBento .bt-next .bn{font-size:17px;line-height:26px}
+  body[data-look=linear] #dBento .bt-next .bn i{display:none}
+  body[data-look=linear] #dBento .bt-next.none .bn{font-size:12px;line-height:16px}
+}
+
+/* ---------- pregled izgleda u podešavanjima ---------- */
+.lk-linear{border-radius:7px;border-color:color-mix(in srgb,var(--t) 16%,transparent)}
+.lk-linear .lk-bar{height:10px;background:transparent;border-bottom:1px solid color-mix(in srgb,var(--t) 10%,transparent)}
+.lk-linear .lk-body{gap:4px}
+.lk-linear .lk-body em{height:12px;border-radius:4px;background:color-mix(in srgb,var(--t) 6%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 12%,transparent)}
+.lk-linear .lk-body u{height:12px;border-radius:4px;background:var(--grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+
+/* ---------- pločice izgleda i tema u podešavanjima ---------- */
+body[data-look=linear] :is(.lktile,.thtile){
+  height:auto;min-height:0;padding:8px;gap:4px;align-items:stretch;justify-content:flex-start;text-align:left;white-space:normal;font-weight:400;
+  border:1px solid var(--ln2);border-radius:var(--r2);background:var(--bg);color:var(--t)}
+body[data-look=linear] :is(.lktile,.thtile):hover{background:var(--bg);border-color:var(--m2);transform:none}
+body[data-look=linear] :is(.lktile,.thtile).on{border-color:var(--a);box-shadow:0 0 0 3px var(--ring)}
+body[data-look=linear] .lk-linear .lk-body u{background:var(--grad)}
+body[data-look=linear] :is(.lktile,.thtile) b{font-size:13px;font-weight:600}
+body[data-look=linear] :is(.lktile,.thtile) small{font-size:12px;color:var(--m)}
+body[data-look=linear] .lk-prev{border-radius:var(--r1)}
+
+body[data-look=linear] .sw{box-shadow:inset 0 0 0 2px var(--ly),0 0 0 1px var(--ln2);border-radius:50%;height:30px;width:30px}
+body[data-look=linear] .sw.on{box-shadow:inset 0 0 0 2px var(--ly),0 0 0 2px var(--t)}
+body[data-look=linear] .swcustom{height:30px;border-radius:15px;border:1px solid var(--ln2);background:var(--s1)}
+body[data-look=linear] #dBento .bt-next .bn i{-webkit-text-fill-color:var(--m)}
+body[data-look=linear] #dBento .bt-next.none .bn{-webkit-text-fill-color:var(--m)}
+body[data-look=linear] .sw,body[data-look=linear] .sw:hover,body[data-look=linear] .sw:active{background:var(--sg);padding:0;border:2px solid transparent}
+body[data-look=linear] .sw:hover{transform:scale(1.08);filter:brightness(1.08)}
+body[data-look=linear] .sw.on::after{color:var(--so)}
+
+
+/* ============================================================
+   ŠTEDLJIVI REŽIM (podrazumevano) — bez animacija i skupih efekata.
+   Podešavanja → Izgled → „Uključi animacije i vizuelne efekte“ vraća sve (body[data-fx=on]).
+   ============================================================ */
+body:not([data-fx=on]) *:not(.sp-ring),body:not([data-fx=on]) *::before,body:not([data-fx=on]) *::after{
+  transition:none!important;animation:none!important;scroll-behavior:auto!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;will-change:auto!important}
+body:not([data-fx=on]) dialog::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(8,9,12,.5)}
+body:not([data-fx=on]){background-image:none!important;background-attachment:scroll!important}
+body:not([data-fx=on]) .stage,body:not([data-fx=on]) dialog{background-image:none!important}
+body:not([data-fx=on]) :is(.ac,#tplmenu,#docs.docmenu,#toast,dialog){box-shadow:none!important}
+body[data-look=linear]:not([data-fx=on]) dialog{background-color:var(--ly)!important;box-shadow:0 0 0 1px var(--ln2)!important}
+body[data-look=linear]:not([data-fx=on]) :is(.ac,#tplmenu,#docs.docmenu){background:var(--c)!important;box-shadow:0 0 0 1px var(--ln2)!important}
+body[data-look=linear]:not([data-fx=on]) :is(.dact,.statusbar){background-color:var(--ly)!important}
+body[data-look=linear]:not([data-fx=on]) #dBento .bt-open::after{display:none}
+body:not([data-fx=on]) :is(.pri,.cmdbar .pri,button.pri):hover{background:var(--ah,var(--a))!important}

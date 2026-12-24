@@ -1,0 +1,829 @@
+{
+  "schema": "ekspertiza-phase0-golden@1",
+  "dataset": "small",
+  "fixture": {
+    "kind": "small",
+    "file": "dataset-small.json",
+    "orders": 12,
+    "bytes": 25527,
+    "sha256": "6e8d671177314be6933dc006fbb4ce0505cb928f2a573ccc70db5d588b779d66",
+    "documents": 16,
+    "customers": 8,
+    "models": 20,
+    "photos": 2
+  },
+  "fixtureIso": "2026-12-23T09:00:00.000Z",
+  "timezone": "Europe/Belgrade",
+  "capturedWith": {
+    "browserProduct": "Edg/159.0.4402.72",
+    "browserJsVersion": "15.9.17.7",
+    "node": "v26.15.0"
+  },
+  "limitations": [
+    "Print PDF route (GeneratorPDF.render -> iframe.print) cannot emit a file in headless automation; goldens capture the exact print-ready HTML passed to the iframe. The browser print/Save-as-PDF dialog is listed in tests/docs/MANUAL-CHECKS.md.",
+    "DOCX files are not byte-identical between runs because the bundled docx library assigns random media filenames and list ids; verification compares canonicalized ZIP/XML parts (all content parts hashed) plus entries list.",
+    "Vector PDFs are byte-different only in trailer /ID and CreationDate; verification compares canonicalized PDF bytes and decompressed stream content hashes, and page counts.",
+    "Batch ZIP container timestamps/headers are not compared; verification compares the sorted list of PDF entries and each PDF canonical/stream hash."
+  ],
+  "outputs": [
+    {
+      "id": "settings-default",
+      "file": "Ekspertiza-podesavanja-2026-12-23.json",
+      "format": "settings-json",
+      "description": "Settings export (#bkOut) with default #bk_hist state",
+      "source": "click #bkOut -> exportSettings()",
+      "bytes": 9300,
+      "sha256": "a71caea8640273316df7fa1dcf68be238ee672eb8b900422b4e8e59a94b3a51a",
+      "verification": "sha256",
+      "suggestedFilename": "Ekspertiza-podesavanja-2026-12-23.json",
+      "structure": {
+        "app": "ekspertiza",
+        "hasDraft": false,
+        "historyIncluded": false,
+        "historySnapshots": 0,
+        "izvezeno": "2026-12-23T09:00:00.000Z",
+        "keys": [
+          "aktivni_serviser",
+          "custom_templates",
+          "ekspertiza_podesavanja_servisa",
+          "nalozi",
+          "nalozi_zatvoreni",
+          "potpisi",
+          "preuzimanje",
+          "prodavci_dodati",
+          "prodavci_uklonjeni",
+          "tpl_use"
+        ],
+        "verzija": 3
+      }
+    },
+    {
+      "id": "settings-with-history",
+      "file": "Ekspertiza-podesavanja-sa-istorijom-2026-12-23.json",
+      "format": "settings-json",
+      "description": "Settings export with #bk_hist checked (includes istorija_ekspertiza)",
+      "source": "set #bk_hist=true; click #bkOut -> exportSettings()",
+      "bytes": 31876,
+      "sha256": "1d4b4509aca4f90f5c6cec24eccdb21d8ca1870a6da1eb3e20a5a737a35434a5",
+      "verification": "sha256",
+      "suggestedFilename": "Ekspertiza-podesavanja-2026-12-23.json",
+      "structure": {
+        "app": "ekspertiza",
+        "hasDraft": false,
+        "historyIncluded": true,
+        "historySnapshots": 16,
+        "izvezeno": "2026-12-23T09:00:00.000Z",
+        "keys": [
+          "aktivni_serviser",
+          "custom_templates",
+          "ekspertiza_podesavanja_servisa",
+          "istorija_ekspertiza",
+          "nalozi",
+          "nalozi_zatvoreni",
+          "potpisi",
+          "preuzimanje",
+          "prodavci_dodati",
+          "prodavci_uklonjeni",
+          "tpl_use"
+        ],
+        "verzija": 3
+      }
+    },
+    {
+      "id": "backup-with-photos",
+      "file": "Ekspertiza-v5-backup-2026-12-23.json",
+      "format": "backup-json",
+      "description": "Full IndexedDB backup including photos (#bkDownloadPh)",
+      "source": "click #bkDownloadPh -> exportFullBackup(true)",
+      "bytes": 26422,
+      "sha256": "d20a36a31c9b216feb6f640e8a5d5d543271224ead35baa5f53e51f560921c24",
+      "verification": "sha256",
+      "suggestedFilename": "Ekspertiza-v5-backup-2026-12-23.json",
+      "structure": {
+        "format": "ekspertiza-backup",
+        "historySnapshots": 16,
+        "kvKeys": [
+          "aktivni_serviser",
+          "custom_templates",
+          "doc",
+          "draft_v3",
+          "ekspertiza_podesavanja_servisa",
+          "istorija_ekspertiza",
+          "nalozi",
+          "nalozi_zatvoreni",
+          "potpisi",
+          "preuzimanje",
+          "prodavci_dodati",
+          "prodavci_uklonjeni",
+          "setup_done",
+          "tpl_use",
+          "v5_last_auto_backup",
+          "zadnji_br",
+          "zadnji_br_god"
+        ],
+        "orders": 12,
+        "photoRecords": 1,
+        "photosIncluded": true,
+        "version": 5
+      }
+    },
+    {
+      "id": "backup-without-photos",
+      "file": "Ekspertiza-v5-backup-bez-fotografija-2026-12-23.json",
+      "format": "backup-json",
+      "description": "Full IndexedDB backup excluding photos (#bkDownload)",
+      "source": "click #bkDownload -> exportFullBackup(false)",
+      "bytes": 26097,
+      "sha256": "7ca85586d16e9aa8418c57b124ad4341c1064ebd90fac7956ca5bd69316a09b5",
+      "verification": "sha256",
+      "suggestedFilename": "Ekspertiza-v5-backup-bez-fotografija-2026-12-23.json",
+      "structure": {
+        "format": "ekspertiza-backup",
+        "historySnapshots": 16,
+        "kvKeys": [
+          "aktivni_serviser",
+          "custom_templates",
+          "doc",
+          "draft_v3",
+          "ekspertiza_podesavanja_servisa",
+          "istorija_ekspertiza",
+          "nalozi",
+          "nalozi_zatvoreni",
+          "potpisi",
+          "preuzimanje",
+          "prodavci_dodati",
+          "prodavci_uklonjeni",
+          "setup_done",
+          "tpl_use",
+          "v5_last_auto_backup",
+          "zadnji_br",
+          "zadnji_br_god"
+        ],
+        "orders": 12,
+        "photoRecords": 0,
+        "photosIncluded": false,
+        "version": 5
+      }
+    },
+    {
+      "id": "docx-ekspertiza-1-24",
+      "file": "Ekspertiza(1-24)-MARKO TESTIĆ.docx",
+      "format": "docx",
+      "description": "Ekspertiza Word export (GeneratorDOCX.generate/kit)",
+      "source": "openOrder(1-24, EKSPERTIZA) -> click #bDocx -> exportDoc('docx', true)",
+      "bytes": 167369,
+      "sha256": "4c4130dcabdcca68348b53b1950621f50af594993b3b93bc58b7a559db9df777",
+      "verification": "docx",
+      "suggestedFilename": "Ekspertiza(1-24)-MARKO TESTIĆ.docx",
+      "canonicalDigest": "e68f41e91e99b85399c21cb0c694cd03669941c53a28486d0bae1ca72b761fd2",
+      "canonicalEntries": [
+        {
+          "name": "_rels/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "_rels/.rels",
+          "bytes": 718,
+          "sha256": "641d22a23aa9eb550103a7a01471eaeda5e84c69413e6e03e7fd290b4811a756"
+        },
+        {
+          "name": "[Content_Types].xml",
+          "bytes": 1808,
+          "sha256": "213b826ef54439b9bf420130cc02be0555ab5137827285e83d6ca342dea6ed12"
+        },
+        {
+          "name": "docProps/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "docProps/app.xml",
+          "bytes": 230,
+          "sha256": "579eba9a8d602575736c3880cf5b529aabbadee0e8cc0e4df8573db0ceadbd4b"
+        },
+        {
+          "name": "docProps/core.xml",
+          "bytes": 643,
+          "sha256": "bc6bd36b1ea755f6af30fc5392df1cb26e790f1dbb7a8be23f9e88c78c534817"
+        },
+        {
+          "name": "docProps/custom.xml",
+          "bytes": 228,
+          "sha256": "8ec73cc7ce297e42cc652a1d1884d4ffb18ffa0ba7a6502a36f8da90d1be61a1"
+        },
+        {
+          "name": "word/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/_rels/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/_rels/document.xml.rels",
+          "bytes": 918,
+          "sha256": "6d4b5634a47b14e9aa38875999e836fae2b09ffdd51b62e769028f0c675b235c"
+        },
+        {
+          "name": "word/_rels/footer1.xml.rels",
+          "bytes": 123,
+          "sha256": "bf64631f0bc7bd46712fef822bcfb22e069fa5779e133980ca0c9d81f00efc09"
+        },
+        {
+          "name": "word/_rels/footnotes.xml.rels",
+          "bytes": 123,
+          "sha256": "bf64631f0bc7bd46712fef822bcfb22e069fa5779e133980ca0c9d81f00efc09"
+        },
+        {
+          "name": "word/_rels/header1.xml.rels",
+          "bytes": 270,
+          "sha256": "4f100cc8844b4f6df1ba64b58b820c3560680ba36d3ac555a6cf07ffb338c8b2"
+        },
+        {
+          "name": "word/document.xml",
+          "bytes": 74292,
+          "sha256": "6804a9a9e3ac1ad08e5b1cdb9d04eed0a7c5f35a235ea54266bd96c1ca12c742"
+        },
+        {
+          "name": "word/footer1.xml",
+          "bytes": 2437,
+          "sha256": "2b1d28413cd2cee4d9fc271dbd7c051d9d38c35cc06f95fdc87f23edcb82de74"
+        },
+        {
+          "name": "word/footnotes.xml",
+          "bytes": 1692,
+          "sha256": "5a340540bed5ec7a6a1087be13fb0a226151e22e28c43a57d6e5f02acd53ba02"
+        },
+        {
+          "name": "word/header1.xml",
+          "bytes": 6987,
+          "sha256": "0d3aabd5ec14644b176032e6b3fb44e30914aa2a2054c2f15f37c3f7f2f1fb20"
+        },
+        {
+          "name": "word/media/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/media/image1.png",
+          "bytes": 155328,
+          "sha256": "bd1cee2f143776ec8f442a9c4a74fab5d49319fc0eb9530ca1fa2976eaec34b6"
+        },
+        {
+          "name": "word/numbering.xml",
+          "bytes": 3172,
+          "sha256": "d7283fe87395f6e1c8f2d7f9ece168d2fb35865df19c2ad0660b1390805433fe"
+        },
+        {
+          "name": "word/settings.xml",
+          "bytes": 1395,
+          "sha256": "9f0ff5915faa60180bf7eb19e0db13633fb19c5cffce8d36c7b9a8387f067ad8"
+        },
+        {
+          "name": "word/styles.xml",
+          "bytes": 3809,
+          "sha256": "12cd263dc3ccb8e59a93c2e26a0f2523e29282571a976d4c6e3938a458f1c3e0"
+        }
+      ],
+      "structure": {
+        "entryCount": 22,
+        "mediaCount": 2,
+        "hasDocumentXml": true
+      }
+    },
+    {
+      "id": "pdf-print-ekspertiza-1-24",
+      "file": "Ekspertiza(1-24)-MARKO TESTIĆ.print.html",
+      "format": "print-html",
+      "description": "Ekspertiza print HTML (print/Save-as-PDF route in GeneratorPDF)",
+      "source": "openOrder(1-24, EKSPERTIZA) -> exportDoc('pdf', true) via GeneratorPDF.render; print() intercepted, captured iframe HTML",
+      "bytes": 223377,
+      "sha256": "e919eb32450b846647a20aee6a0bb46e3b25fb2f55d5418426d07806c6efa202",
+      "verification": "sha256",
+      "printCalls": 1,
+      "suggestedFilename": "Ekspertiza(1-24)-MARKO TESTIĆ.pdf"
+    },
+    {
+      "id": "mail-ekspertiza-1-24-default",
+      "file": "mail-1-24-ispravan.html",
+      "format": "mail-html",
+      "description": "Customer notification HTML generated by mailGen() for EKSPERTIZA 1-24 default outcome",
+      "source": "openOrder(1-24, EKSPERTIZA) -> click #bMail -> #mprev.innerHTML",
+      "bytes": 1090,
+      "sha256": "09c42d75d1fe02fa585d9ab210f05576cb7bf57492d3480ef3979f2682191417",
+      "verification": "sha256",
+      "outcome": "ispravan"
+    },
+    {
+      "id": "mail-ekspertiza-1-24-uvazena",
+      "file": "mail-1-24-uvazena.html",
+      "format": "mail-html",
+      "description": "Customer notification HTML for EKSPERTIZA 1-24 with outcome uvazena",
+      "source": "set #mi='uvazena' -> #mprev.innerHTML",
+      "bytes": 1066,
+      "sha256": "95597b065592a63a2405b2a1bd81ca292ac89f083c4b8d9c57e886fcb4716dad",
+      "verification": "sha256",
+      "outcome": "uvazena"
+    },
+    {
+      "id": "mail-opravdana-4-25",
+      "file": "mail-4-25-uvazena.html",
+      "format": "mail-html",
+      "description": "Customer notification HTML for OPRAVDANA 4-25 (default outcome uvazena)",
+      "source": "openOrder(4-25, OPRAVDANA) -> click #bMail -> #mprev.innerHTML",
+      "bytes": 1070,
+      "sha256": "685a0436a266e9773baee0514815b47610c925c78527f233f6c12435f60070fb",
+      "verification": "sha256",
+      "outcome": "uvazena"
+    },
+    {
+      "id": "excel-dashboard",
+      "file": "Nalozi-2026-12-23.xlsx",
+      "format": "xlsx",
+      "description": "Dashboard Excel export (all 39 columns, 12 small-fixture orders)",
+      "source": "click #dXls -> exportExcel()",
+      "bytes": 37436,
+      "sha256": "0e2c300c4d5e0fff5f087ca8e5c9588b81cbf97b622ec9a6a9bfe046025f4c6b",
+      "verification": "xlsx",
+      "suggestedFilename": "Nalozi-2026-12-23.xlsx",
+      "canonicalDigest": "51c2378e25e98d08e1c0dd423ebfda89b76fabd67d3e9fa97df8c1f50dbaf508",
+      "canonicalEntries": [
+        {
+          "name": "_rels/.rels",
+          "bytes": 588,
+          "sha256": "0abebc7d82d195beb48d8458978e74108a2943a8e269ed657c306355ba8f6295"
+        },
+        {
+          "name": "[Content_Types].xml",
+          "bytes": 2069,
+          "sha256": "64cd6cda2fd8ff82110c3e0227dca039831577f64080c8b5a9f6a6160767e209"
+        },
+        {
+          "name": "docProps/app.xml",
+          "bytes": 562,
+          "sha256": "ed84638cbd4c5a33204455c983106ddafae8ca23ec1fdd5775f971e088ac79b2"
+        },
+        {
+          "name": "docProps/core.xml",
+          "bytes": 346,
+          "sha256": "1954deab9d45f733d7d230a805ed29ceadb5c373cc2b3a08c4763cb062557839"
+        },
+        {
+          "name": "xl/_rels/workbook.xml.rels",
+          "bytes": 693,
+          "sha256": "5c6814e99f1923bdd1f515947be8a57f7846fced7d3cb01b4da3e194b4081b4e"
+        },
+        {
+          "name": "xl/metadata.xml",
+          "bytes": 904,
+          "sha256": "fc5f9244ff0aa7d0115fa3722020e4dd2ae749cdc5820de7cde7b10741cb52bc"
+        },
+        {
+          "name": "xl/styles.xml",
+          "bytes": 1114,
+          "sha256": "1cd6076bd97af399158ba1214d7fd77dbd74d8cc497de99c755dea4f0da0e1ae"
+        },
+        {
+          "name": "xl/theme/theme1.xml",
+          "bytes": 7646,
+          "sha256": "af2fb29aa44e18757cbc03afd5c6ddf60deef78419009b6d07367fff46136fb1"
+        },
+        {
+          "name": "xl/workbook.xml",
+          "bytes": 450,
+          "sha256": "48121a208b2aff32ba37c5e4ea34a050913ed0395c5434b8972469cf8ec90e66"
+        },
+        {
+          "name": "xl/worksheets/sheet1.xml",
+          "bytes": 21932,
+          "sha256": "a24d5542ef8ff12ba260e3b790b5746ec1adee59f6e1f17dd8049e9d83bee6ef"
+        }
+      ],
+      "structure": {
+        "entryCount": 10,
+        "rowElements": 13,
+        "sheetNames": [
+          "xl/worksheets/sheet1.xml"
+        ]
+      }
+    },
+    {
+      "id": "docx-opravdana-4-25",
+      "file": "Opravdana reklamacija(4-25)-JELENA UZORAK.docx",
+      "format": "docx",
+      "description": "Opravdana reklamacija Word export (Opravdana.toDocx)",
+      "source": "openOrder(4-25, OPRAVDANA) -> click #bDocx -> exportDoc('docx', true)",
+      "bytes": 166123,
+      "sha256": "57407294b1ebe71b991eeef019d89d04b86481afa7e7d658690db53c162b7f56",
+      "verification": "docx",
+      "suggestedFilename": "Opravdana reklamacija(4-25)-JELENA UZORAK.docx",
+      "canonicalDigest": "85eedaf91e4e13e1805d35b45c34da582c7e1f0e55d8c9bd9ef5747b79a9f113",
+      "canonicalEntries": [
+        {
+          "name": "_rels/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "_rels/.rels",
+          "bytes": 718,
+          "sha256": "641d22a23aa9eb550103a7a01471eaeda5e84c69413e6e03e7fd290b4811a756"
+        },
+        {
+          "name": "[Content_Types].xml",
+          "bytes": 1808,
+          "sha256": "213b826ef54439b9bf420130cc02be0555ab5137827285e83d6ca342dea6ed12"
+        },
+        {
+          "name": "docProps/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "docProps/app.xml",
+          "bytes": 230,
+          "sha256": "579eba9a8d602575736c3880cf5b529aabbadee0e8cc0e4df8573db0ceadbd4b"
+        },
+        {
+          "name": "docProps/core.xml",
+          "bytes": 643,
+          "sha256": "bc6bd36b1ea755f6af30fc5392df1cb26e790f1dbb7a8be23f9e88c78c534817"
+        },
+        {
+          "name": "docProps/custom.xml",
+          "bytes": 228,
+          "sha256": "8ec73cc7ce297e42cc652a1d1884d4ffb18ffa0ba7a6502a36f8da90d1be61a1"
+        },
+        {
+          "name": "word/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/_rels/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/_rels/document.xml.rels",
+          "bytes": 918,
+          "sha256": "6d4b5634a47b14e9aa38875999e836fae2b09ffdd51b62e769028f0c675b235c"
+        },
+        {
+          "name": "word/_rels/footer1.xml.rels",
+          "bytes": 123,
+          "sha256": "bf64631f0bc7bd46712fef822bcfb22e069fa5779e133980ca0c9d81f00efc09"
+        },
+        {
+          "name": "word/_rels/footnotes.xml.rels",
+          "bytes": 123,
+          "sha256": "bf64631f0bc7bd46712fef822bcfb22e069fa5779e133980ca0c9d81f00efc09"
+        },
+        {
+          "name": "word/_rels/header1.xml.rels",
+          "bytes": 270,
+          "sha256": "4f100cc8844b4f6df1ba64b58b820c3560680ba36d3ac555a6cf07ffb338c8b2"
+        },
+        {
+          "name": "word/document.xml",
+          "bytes": 57689,
+          "sha256": "2dc4b7c5d3e9902a65a7fb8593bf9d045232b424c06ff9669d2cafbc409fbf9d"
+        },
+        {
+          "name": "word/footer1.xml",
+          "bytes": 2443,
+          "sha256": "216167e8c0be37ab344b052baad51cf5e905f2b096256181c5041b882248a4dc"
+        },
+        {
+          "name": "word/footnotes.xml",
+          "bytes": 1692,
+          "sha256": "5a340540bed5ec7a6a1087be13fb0a226151e22e28c43a57d6e5f02acd53ba02"
+        },
+        {
+          "name": "word/header1.xml",
+          "bytes": 6987,
+          "sha256": "0d3aabd5ec14644b176032e6b3fb44e30914aa2a2054c2f15f37c3f7f2f1fb20"
+        },
+        {
+          "name": "word/media/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/media/image1.png",
+          "bytes": 155328,
+          "sha256": "bd1cee2f143776ec8f442a9c4a74fab5d49319fc0eb9530ca1fa2976eaec34b6"
+        },
+        {
+          "name": "word/numbering.xml",
+          "bytes": 3172,
+          "sha256": "d7283fe87395f6e1c8f2d7f9ece168d2fb35865df19c2ad0660b1390805433fe"
+        },
+        {
+          "name": "word/settings.xml",
+          "bytes": 1395,
+          "sha256": "9f0ff5915faa60180bf7eb19e0db13633fb19c5cffce8d36c7b9a8387f067ad8"
+        },
+        {
+          "name": "word/styles.xml",
+          "bytes": 3809,
+          "sha256": "12cd263dc3ccb8e59a93c2e26a0f2523e29282571a976d4c6e3938a458f1c3e0"
+        }
+      ],
+      "structure": {
+        "entryCount": 22,
+        "mediaCount": 2,
+        "hasDocumentXml": true
+      }
+    },
+    {
+      "id": "pdf-print-opravdana-4-25",
+      "file": "Opravdana reklamacija(4-25)-JELENA UZORAK.print.html",
+      "format": "print-html",
+      "description": "Opravdana reklamacija print HTML (Opravdana.toPdf + fitted page CSS)",
+      "source": "openOrder(4-25, OPRAVDANA) -> exportDoc('pdf', true) via GeneratorPDF.render; print() intercepted, captured iframe HTML",
+      "bytes": 218990,
+      "sha256": "6d89547fe6fd86e2186631c9a8c3c5aaa020f4e6a0f9dde4b8ed416e4bd4d562",
+      "verification": "sha256",
+      "printCalls": 1,
+      "suggestedFilename": "Opravdana reklamacija(4-25)-JELENA UZORAK.pdf"
+    },
+    {
+      "id": "batch-vector-pdf-zip",
+      "file": "PDF-izvoz-2026-12-23.zip",
+      "format": "pdf-zip",
+      "description": "Batch vector PDF export (ZIP fallback, all selected small-fixture documents)",
+      "source": "Podešavanja -> Podaci -> #pa_start with showDirectoryPicker disabled -> ZipW.build",
+      "bytes": 2850604,
+      "sha256": "3b4afd5749ec0cedfb0b6dd80496f7e029363fb4f2a5bd3be5b1e7cca71b2213",
+      "verification": "pdf-zip",
+      "suggestedFilename": "PDF-izvoz-2026-12-23.zip",
+      "selected": 14,
+      "batchStatus": "Sačuvano PDF fajlova: 14 od 14 (ZIP je preuzet).",
+      "exportedOk": 14,
+      "skipped": 0,
+      "canonicalDigest": "ffe35f265fc13401957f48d392f7c99b316f0d5e116129618420d0eff83703e0",
+      "entries": [
+        {
+          "name": "Ekspertiza(1-24)-MARKO TESTIĆ.pdf",
+          "canonicalSha256": "f787fb602c551c59533c31cac6cb9c66a87d11bc9e309a37c5eb3f516a7f8989",
+          "streamContentSha256": "a7d83cfeffe0687cf1e65624c1f5bc8f03e57793b1074668a4a912b23e95a8be",
+          "pages": 2,
+          "bytes": 206569
+        },
+        {
+          "name": "Ekspertiza(12-26)-MARKO TESTIĆ.pdf",
+          "canonicalSha256": "9af3f7da330182913aa475dee10decb19c322110feec49f4827519fd304cbf37",
+          "streamContentSha256": "51f3310c6e1d4c81f73123dd3466c56e25ab4bbbf321136dfe0e497961f61982",
+          "pages": 3,
+          "bytes": 208297
+        },
+        {
+          "name": "Ekspertiza(5-25)-PETAR PROBNI.pdf",
+          "canonicalSha256": "f0fb0731b0d4337307fb4b9b89fd6ef932082c242ef9a6ea2f4d403b4a199c57",
+          "streamContentSha256": "f8538de7a51e5e787ae4c5a70e8fe12df9dc208c9c4fb218c8badcde66b5243a",
+          "pages": 2,
+          "bytes": 209671
+        },
+        {
+          "name": "Ekspertiza(6-25)-MILICA FIKTIVNA.pdf",
+          "canonicalSha256": "0f7e9005d6519d5577fb691150e694d4552e0f2df3587ebfb125ecdd7b6e968e",
+          "streamContentSha256": "9c4f9c269d6dcd0ee02755b2df1f645759de04ac148fca1a633a5121e9c49e45",
+          "pages": 2,
+          "bytes": 207894
+        },
+        {
+          "name": "Ekspertiza(8-26)-SOFIJA TESTIĆ.pdf",
+          "canonicalSha256": "c7b831e82a7826b2df9265a5b832348dfb11f4209edb5bb93070e809048a278d",
+          "streamContentSha256": "dda0c2580e27e597c83288d568e81480bd62f5c03c39540fcb30ad4fe893e8cd",
+          "pages": 2,
+          "bytes": 205829
+        },
+        {
+          "name": "Opravdana reklamacija(4-25)-JELENA UZORAK.pdf",
+          "canonicalSha256": "d5e92a4e10aeaed7cb0aa50c71952f1faf7a38054df26e589bb4c741dbacd70a",
+          "streamContentSha256": "d587587de89a82bd45c6f3551edaf8f579076ada8577bc9a9c4fc5cdbcff4767",
+          "pages": 1,
+          "bytes": 202601
+        },
+        {
+          "name": "Revers(10-26)-ANA PRIMERIĆ.pdf",
+          "canonicalSha256": "0502e01852dfbf3e8181a3594d5ca7132e4ef0b26753716db0cdd293a771fd76",
+          "streamContentSha256": "9f01b68e0a41b8fe8acccc50ef889710ff14428b88c1a9a8eeac644a445a1dca",
+          "pages": 1,
+          "bytes": 201866
+        },
+        {
+          "name": "Revers(11-26)-FIRMA DEMO DOO.pdf",
+          "canonicalSha256": "d5a1c9eea94cf2bcb0d1c47e5dedd931f663c0b59c03f96eb1b4086ae3b3f622",
+          "streamContentSha256": "2c0b5b628db335cdbe52b3bc1f6c554cc9b6b76e38d6cf2c368502c7b8e2f6a3",
+          "pages": 1,
+          "bytes": 199369
+        },
+        {
+          "name": "Revers(12-26)-MARKO TESTIĆ.pdf",
+          "canonicalSha256": "2ff75797de2747256a7d25e87d33916881c9b8a5affeec34f7997e60da9462d1",
+          "streamContentSha256": "c35f55e1f94bfcf737697cc776c308b9da2832638646ef27693874a777477af5",
+          "pages": 2,
+          "bytes": 201410
+        },
+        {
+          "name": "Revers(2-24)-ANA PRIMERIĆ.pdf",
+          "canonicalSha256": "578e29355cfe7243eb599c6879df9c45f6ce2c903659755acacfc089b11f7152",
+          "streamContentSha256": "1a69e734110e8e71ef02c5f095bc6da421722a07137983b1bdf46925445512e9",
+          "pages": 1,
+          "bytes": 199305
+        },
+        {
+          "name": "Revers(3-25)-FIRMA DEMO DOO.pdf",
+          "canonicalSha256": "cf5791410855591fd27fb9153c8193e1e6c3e36ee29b1e09e454c1836e9b8a3c",
+          "streamContentSha256": "493c92e87431d467e1fedb8b1f05e52ace9e0e1d14708e9a21db8a1aba5c6732",
+          "pages": 1,
+          "bytes": 199818
+        },
+        {
+          "name": "Revers(4-25)-JELENA UZORAK.pdf",
+          "canonicalSha256": "af568524cc05e3611b677cd52319af63789c1fafe0eac5cf61618972b10d899c",
+          "streamContentSha256": "0ecdedd242498d933331d7c5f3838d562c1c031a6a048613f56dd89251007cb3",
+          "pages": 1,
+          "bytes": 199868
+        },
+        {
+          "name": "Revers(8-26)-SOFIJA TESTIĆ.pdf",
+          "canonicalSha256": "b542c98ac8771456b8d12d028291e8ec3ed32c05c20fc4b8cad2786a67647d88",
+          "streamContentSha256": "953984ee665f4f1afa041fd642ae8607f79d44dc0ea45a104f5122fdb2655a16",
+          "pages": 1,
+          "bytes": 199705
+        },
+        {
+          "name": "Servisni izveštaj(3-25)-FIRMA DEMO DOO.pdf",
+          "canonicalSha256": "43d7e367d66584b9f7c98bf8c57cbf914f195473d2dc5e722565d24f315a6718",
+          "streamContentSha256": "bdb44807a3c0da95386d3a2156e8f18f731d0176be27ac35ab42bab14d3746cb",
+          "pages": 2,
+          "bytes": 206362
+        }
+      ],
+      "structure": {
+        "entryCount": 14,
+        "totalPdfBytes": 2848564,
+        "pages": 22
+      }
+    },
+    {
+      "id": "pdf-print-revers-2-24",
+      "file": "Revers(2-24)-ANA PRIMERIĆ.print.html",
+      "format": "print-html",
+      "description": "Prijem (revers) print HTML (Revers.toHtml, PDF-only export)",
+      "source": "openOrder(2-24, REVERS) -> exportDoc('pdf', true) via GeneratorPDF.render; print() intercepted, captured iframe HTML",
+      "bytes": 219606,
+      "sha256": "2f0250bb494a43cf3df9a312e979bc7804aa2fd30545e672daee66c8879e2ffa",
+      "verification": "sha256",
+      "printCalls": 1,
+      "suggestedFilename": "Revers(2-24)-ANA PRIMERIĆ.pdf"
+    },
+    {
+      "id": "docx-servisni-3-25",
+      "file": "Servisni izveštaj(3-25)-FIRMA DEMO DOO.docx",
+      "format": "docx",
+      "description": "Servisni izveštaj Word export (GeneratorDOCX with SERVISNI IZVEŠTAJ title)",
+      "source": "openOrder(3-25, SERVISNI IZVEŠTAJ) -> click #bDocx -> exportDoc('docx', true)",
+      "bytes": 167352,
+      "sha256": "782676136c8eec95de3bce03fd4d9c76351e6042cbf094c655970be7bad9a69b",
+      "verification": "docx",
+      "suggestedFilename": "Servisni izveštaj(3-25)-FIRMA DEMO DOO.docx",
+      "canonicalDigest": "cc672b9803038f74b544b287e7a81a7d3ea58535d7e6d5dca1b6a7faa455e2c2",
+      "canonicalEntries": [
+        {
+          "name": "_rels/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "_rels/.rels",
+          "bytes": 718,
+          "sha256": "641d22a23aa9eb550103a7a01471eaeda5e84c69413e6e03e7fd290b4811a756"
+        },
+        {
+          "name": "[Content_Types].xml",
+          "bytes": 1808,
+          "sha256": "213b826ef54439b9bf420130cc02be0555ab5137827285e83d6ca342dea6ed12"
+        },
+        {
+          "name": "docProps/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "docProps/app.xml",
+          "bytes": 230,
+          "sha256": "579eba9a8d602575736c3880cf5b529aabbadee0e8cc0e4df8573db0ceadbd4b"
+        },
+        {
+          "name": "docProps/core.xml",
+          "bytes": 643,
+          "sha256": "bc6bd36b1ea755f6af30fc5392df1cb26e790f1dbb7a8be23f9e88c78c534817"
+        },
+        {
+          "name": "docProps/custom.xml",
+          "bytes": 228,
+          "sha256": "8ec73cc7ce297e42cc652a1d1884d4ffb18ffa0ba7a6502a36f8da90d1be61a1"
+        },
+        {
+          "name": "word/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/_rels/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/_rels/document.xml.rels",
+          "bytes": 918,
+          "sha256": "6d4b5634a47b14e9aa38875999e836fae2b09ffdd51b62e769028f0c675b235c"
+        },
+        {
+          "name": "word/_rels/footer1.xml.rels",
+          "bytes": 123,
+          "sha256": "bf64631f0bc7bd46712fef822bcfb22e069fa5779e133980ca0c9d81f00efc09"
+        },
+        {
+          "name": "word/_rels/footnotes.xml.rels",
+          "bytes": 123,
+          "sha256": "bf64631f0bc7bd46712fef822bcfb22e069fa5779e133980ca0c9d81f00efc09"
+        },
+        {
+          "name": "word/_rels/header1.xml.rels",
+          "bytes": 270,
+          "sha256": "4f100cc8844b4f6df1ba64b58b820c3560680ba36d3ac555a6cf07ffb338c8b2"
+        },
+        {
+          "name": "word/document.xml",
+          "bytes": 67360,
+          "sha256": "f55b09c38700b65abd85b70dcf7beea9b892dacc8b5406a60efba48504c7340f"
+        },
+        {
+          "name": "word/footer1.xml",
+          "bytes": 2445,
+          "sha256": "8c9c0bf9049b16b0e906174b3030dc68d12befc24cc66615f7d34ddb724d9b38"
+        },
+        {
+          "name": "word/footnotes.xml",
+          "bytes": 1692,
+          "sha256": "5a340540bed5ec7a6a1087be13fb0a226151e22e28c43a57d6e5f02acd53ba02"
+        },
+        {
+          "name": "word/header1.xml",
+          "bytes": 6987,
+          "sha256": "0d3aabd5ec14644b176032e6b3fb44e30914aa2a2054c2f15f37c3f7f2f1fb20"
+        },
+        {
+          "name": "word/media/",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "word/media/image1.png",
+          "bytes": 155328,
+          "sha256": "bd1cee2f143776ec8f442a9c4a74fab5d49319fc0eb9530ca1fa2976eaec34b6"
+        },
+        {
+          "name": "word/numbering.xml",
+          "bytes": 3172,
+          "sha256": "d7283fe87395f6e1c8f2d7f9ece168d2fb35865df19c2ad0660b1390805433fe"
+        },
+        {
+          "name": "word/settings.xml",
+          "bytes": 1395,
+          "sha256": "9f0ff5915faa60180bf7eb19e0db13633fb19c5cffce8d36c7b9a8387f067ad8"
+        },
+        {
+          "name": "word/styles.xml",
+          "bytes": 3809,
+          "sha256": "12cd263dc3ccb8e59a93c2e26a0f2523e29282571a976d4c6e3938a458f1c3e0"
+        }
+      ],
+      "structure": {
+        "entryCount": 22,
+        "mediaCount": 2,
+        "hasDocumentXml": true
+      }
+    },
+    {
+      "id": "pdf-print-servisni-3-25",
+      "file": "Servisni izveštaj(3-25)-FIRMA DEMO DOO.print.html",
+      "format": "print-html",
+      "description": "Servisni izveštaj print HTML (same GeneratorPDF sections, different decision title)",
+      "source": "openOrder(3-25, SERVISNI IZVEŠTAJ) -> exportDoc('pdf', true) via GeneratorPDF.render; print() intercepted, captured iframe HTML",
+      "bytes": 222378,
+      "sha256": "1a855b0d6b0a7aa7a8f47f1a441a18d6710282da34ff0a88a3c933834011db0c",
+      "verification": "sha256",
+      "printCalls": 1,
+      "suggestedFilename": "Servisni izveštaj(3-25)-FIRMA DEMO DOO.pdf"
+    }
+  ]
+}

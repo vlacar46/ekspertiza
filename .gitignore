@@ -1,0 +1,37 @@
+﻿# Local databases and customer data
+*.db
+*.sqlite
+*.sqlite3
+*.ldb
+*.log
+*.bak
+
+# Local user data and backups
+backups/
+backup/
+userdata/
+user-data/
+exports/
+imports/
+launcher-state/
+
+# Generated release packages
+dist/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+launcher.config.json
+
+# Dependencies and temporary files
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

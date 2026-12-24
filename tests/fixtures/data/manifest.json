@@ -1,0 +1,53 @@
+{
+  "generatedBy": "tests/fixtures/generate-fixtures.mjs",
+  "deterministic": true,
+  "seed": 20261223,
+  "referenceIso": "2026-12-23T09:00:00.000Z",
+  "productionDataUsed": false,
+  "datasets": [
+    {
+      "kind": "small",
+      "file": "dataset-small.json",
+      "orders": 12,
+      "bytes": 25527,
+      "sha256": "6e8d671177314be6933dc006fbb4ce0505cb928f2a573ccc70db5d588b779d66",
+      "documents": 16,
+      "customers": 8,
+      "models": 20,
+      "photos": 2
+    },
+    {
+      "kind": "1000",
+      "file": "dataset-1000.json",
+      "orders": 1000,
+      "bytes": 1747370,
+      "sha256": "2115e081e267e479c5c450a14b5ea2f26bf30e636e1a7523d8b6b2338d77d9d5",
+      "documents": 1147,
+      "customers": 348,
+      "models": 20,
+      "photos": 12
+    },
+    {
+      "kind": "10000",
+      "file": "dataset-10000.json",
+      "orders": 10000,
+      "bytes": 17869837,
+      "sha256": "57013ffbd490fa92bf33d747d9ac1852659fafa9d753bdcb5b98e2e78cdccf54",
+      "documents": 11856,
+      "customers": 3408,
+      "models": 20,
+      "photos": 12
+    },
+    {
+      "kind": "6000",
+      "file": "dataset-6000.json",
+      "orders": 6000,
+      "bytes": 10652835,
+      "sha256": "97b424d69c1f863e1fa30401f4c7e7dd72f57b24fe5e7d888e3cf52f41828a07",
+      "documents": 7048,
+      "customers": 2048,
+      "models": 20,
+      "photos": 12
+    }
+  ]
+}

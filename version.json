@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "app": "ekspertiza",
+  "version": "5.0.0",
+  "releaseId": "2026.12.24-phase3",
+  "releaseDate": "2026-12-24",
+  "notes": "Phase 3: Windows launcher, signed automatic updates with rollback, keyboard shortcuts."
+}

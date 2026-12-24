@@ -1,0 +1,75 @@
+# Ekspertiza — Phase 1 modular architecture
+
+Production remains classic browser scripts loaded by `index.html` (no build step, no dependencies, offline SW cache updated in `sw.js`).
+Modules expose their public API on `window.Ekspertiza` (`EK`) for reuse/testing, while legacy global names are kept for existing
+inline handlers, characterization tests and the Phase 0 benchmark probes. No IndexedDB schema or storage format changed.
+
+## Module map
+
+- `core/utils.js` — pure helpers: `num`, `esc`, `deb`, `fmt`, `clone`, `rvGet/rvSet`.
+- `core/dates.js` — pure date/number formatting and parsing: `fd`, `pd`, `fdens`, `yy`, `fbr`, `today`, `monthsBetween`, `dfmt`, `dnum`.
+- `orders/order-rules.js` — order/document model: `DOCS`, `FINISH_DOCS`, `DOC_CHIPS`, `NAL_IDS`, `verdict`, `docDone`, `blockedBy`, `conflicting`, `confirmConflict`, `stripVerdict`, `requiredDocumentFields`.
+- `orders/order-numbering.js` — pure `nextOrderNumber` + storage adapter `nextBr`/`rememberBr`.
+- `orders/order-store.js` — `Hist`, `Nal` repositories (`HIST_MAX`, `BASE`, `NAL_EDIT`); snapshot/apply remain UI adapters.
+- `customers/customer-suggestions.js` — pure model/place/seller/customer suggestion builders.
+- `customers/sellers.js` — seller list (`PV`) base + user additions/removals.
+- `batteries/battery-model.js` — `exideDatum`, `findBattery`, `batteryTypeFor`, `warrantyValueFor`, `GARANCIJE`.
+- `testing/calculations.js` — pure `peukertC20`, `massLossPct`, `spreadHitValue`.
+- `testing/analyzer.js` — pure `analyzeBattery(facts, thresholds, params)`; UI `analyze()` builds the facts DTO from the form.
+- `history/history-logic.js` — pure `historyMatch`, `groupHistorySnapshots`.
+- `statistics/statistics.js` — pure `ishod`, `normSer`, `serijaMesec`, `statPonavljanja`.
+- `documents/texts.js` — immutable `DOCUMENT_TEXTS_BASE`, mutable `DOCUMENT_TEXTS_ACTIVE`, `T()`, `P()`.
+- `documents/mail-template.js` — pure customer notification HTML builder (`buildMailHtml`).
+- `documents/excel.js` — Excel/CSV row builder and export.
+- `documents/batch-export.js` — batch PDF ZIP/folder export (`ZipW`, `PA`).
+- `documents/word-export.js` — Word export coordination (`renderWordDocument`).
+- `documents/exporter.js` — `validate`, `exportDoc`, `fname`, generator collect adapters and export dispatch.
+- `pdf/pdf-export.js` — PDF-specific `fitK` + `renderPdfDocument` (print engine stays in `js/generator_pdf.js`).
+- `storage/local-store.js` — `LS` adapter over `EkspertizaDB` and pickup records `PREZ`.
+- `storage/signatures.js` — `Sig` signature repository.
+- `storage/backups.js` — backup info/create/download/restore UI operations over `EkspertizaDB`.
+- `settings/settings-model.js` — settings defaults, limits, configurable text fields, `applyLimits`, `applyTexts`, `readLimits`.
+- `settings/theme-model.js` — pure theme/accent color computations.
+- `settings/logo.js` — logo load/preview/PDF logo helpers.
+- `settings/settings-transfer.js` — legacy settings JSON export/import.
+- `ui/dom.js` — `$`, `Q`, `toast`, `hideSplash`.
+- `ui/theme.js` — theme/accent/look/fx DOM application (reverted on settings cancel).
+- `ui/settings.js` — settings form rendering, servicemen/signatures UI, first-run wizard.
+- `ui/downloads.js` — `saveBlob`, `download`, `stamp`.
+- `ui/photos.js` — document photos memory/IndexedDB operations.
+- `ui/form.js` — form fields, calculations, checks, templates, auto-text, draft save, `newDoc`/`refresh`.
+- `ui/autocomplete.js` — `ac` widget, `applyBatteryModel`, `setupSearch` using pure suggestion builders.
+- `ui/dashboard.js` — dashboard/order screens, chooser, order form actions, `initDash`.
+- `ui/history.js` — history dialog rendering/actions.
+- `ui/statistics.js` — statistics dialog rendering.
+- `js/app.js` — bootstrap only: global keyboard shortcuts, `init()` order and startup wiring.
+- Existing stable document/storage engines remain in `js/`: `generator_docx.js`, `generator_pdf.js`, `pdf_vector.js`, `opravdana.js`, `revers.js`, `storage.js` (only text-source references switched to `DOCUMENT_TEXTS_ACTIVE`).
+
+## Load order
+
+Head (before existing doc generators): data scripts → `core/` → `documents/texts.js` → domain pure modules (`batteries`, `testing`, `orders/order-rules`, `orders/order-numbering`, `history`, `statistics`, `customers/customer-suggestions`) → `settings/settings-model.js`, `settings/theme-model.js`, `documents/mail-template.js` → existing logo/generators/storage.
+Bottom (after DOM): `ui/dom.js` → storage adapters → `orders/order-store.js` → `customers/sellers.js` → UI modules → document/PDF exporters → backup/settings transfer → `js/app.js` (`init()`).
+
+## Phase 1 fixes
+
+- Base document texts are immutable: `DOKUMENT_TEKSTOVI` and `DOCUMENT_TEXTS_BASE` are never mutated; runtime settings/limits apply only to `DOCUMENT_TEXTS_ACTIVE`, which all generators read.
+- Cancelling the settings dialog now reverts live preview state: saved theme/accent, look and fx are re-applied on `#dSet` close (including their `localStorage` hints), so cancelled edits do not leak into the active application.
+- No storage schema, backup format, document layout/content or business rules were changed; verified by the existing 28 characterization tests, 16 golden outputs and additional Phase 1 regression checks.
+
+## Phase 2 storage hardening (backward-compatible)
+
+- `js/storage.js` keeps `ekspertiza-v5` version 1, stores `podaci`/`fotografije`/`rezervne_kopije`, key paths, backup JSON format (`ekspertiza-backup`, version 5) and legacy migration behavior.
+- All mutating storage operations go through one serialized operation queue. `setLocals` writes multiple kv keys in one IndexedDB transaction with optimistic cache updates and rollback on failure; legacy sync `LS.set`/`setOwned` callers still get immediate cache reads.
+- Writes are tracked (`EkspertizaDB.flush()` waits and rejects with `StorageWriteError` on failures; `lastWriteFailure()` exposes the last error). `Hist.save`, `Nal.put`, `Nal.rename`, `Nal.remove` build their kv changes as one atomic transaction (history + orders + numbering + closed/pickup maps). `saveNalog` shows a pending message and only reports success after the transaction/flush succeeds; failure rolls back cache and restores the form.
+- `restoreSnapshot` validates shape, runs clear+put in one transaction, rebuilds cache only after commit, and `saveImportedBackup` atomically stores the import backup record with the restored data. `validateSnapshot` provides detailed pre-restore validation used by the backup dialog; malformed files are rejected before confirmation.
+- `exportSnapshot` reads kv and photos in one readonly transaction; `stats()` uses store counts and reads only photo records (no longer loads full history/orders/backup snapshots); backup metadata is cached in memory + a validated non-legacy localStorage hint (`ekp_backup_meta_v1`) and auto-backup retention/import run as atomic transactions.
+- Read paths avoid full deep clones: `Hist.peek()`/`Nal.peekAll()`/`Nal.peek()`/`PREZ.peek()` are used by dashboard/history/autocomplete read-only code; `Nal.get` clones one order only; `Nal.ensureView` has a no-missing-order fast path; `historyMatch` checks fields directly; init no longer clones IDB rows on load. `stats`, `autoBackup` retention and `exportSnapshot` remain storage-format compatible.
+- Legacy photo migration copies only missing keys using `getAllKeys()` and remains idempotent; failures are caught leaving old data untouched.
+## Phase 3 launcher, updater and shortcuts
+
+- `launcher/` contains the C# WinForms launcher (`EkspertizaLauncher.exe`, rebuild with `launcher/build.ps1`), minimal loopback HTTP server, signed-update client/installer, and Node release-signing tooling (`release.mjs`, `release-lib.mjs`, `keygen.mjs`). See `tests/docs/PHASE3-LAUNCHER.md`.
+- `version.json` is the single authoritative application version (5.0.0, releaseId `2026.12.24-phase3`).
+- `ui/shortcuts.js` adds non-conflicting keyboard shortcuts and Esc dialog handling (reference: `tests/docs/KEYBOARD-SHORTCUTS.md`); tooltips updated; existing `js/app.js` shortcuts remain.
+- `sw.js` cache bumped to `ekspertiza-v60-20261224-phase3`, adding `ui/shortcuts.js` and `version.json` for offline use.
+- Storage origin `http://127.0.0.1:8080/` and IndexedDB `ekspertiza-v5` are unchanged; launcher signs/verifies manifests (RSA PKCS#1 v1.5 SHA-256), validates ZIP paths, stages/backs up/swaps app files only (never browser data), and recovers/rolls back failed or interrupted updates. `x.bat` remains unchanged.
+- Measured 6,000-order 6000 fixture before/after results are in `tests/docs/phase2-baseline-6000.md`/`.json`, `phase2-after-6000.md`/`.json`; summary in `tests/docs/PHASE2-STORAGE.md`.

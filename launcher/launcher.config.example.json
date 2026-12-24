@@ -1,0 +1,12 @@
+{
+  "UpdateManifestUrl": "https://github.com/OWNER/REPO/releases/latest/download/latest.json",
+  "CheckIntervalHours": 6,
+  "Port": 8080,
+  "TrustedPublicKeyPath": "",
+  "MinFreeSpaceReserveBytes": 268435456,
+  "MaxPackageBytes": 209715200,
+  "HttpTimeoutSeconds": 30,
+  "AutoDownloadUpdates": true,
+  "AutoOpenBrowser": true,
+  "StateDir": ""
+}

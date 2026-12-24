@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="sr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BATTERY SERVIS</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#f3f3f3">
+<link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="look-linear.css">
+<script defer src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="data/dokument_tekstovi.js"></script><script src="data/baza_tekstova.js"></script>
+<script src="data/baza_akumulatora.js"></script><script src="data/baza_mesta.js"></script><script src="data/baza_prodavaca.js"></script>
+<script src="core/utils.js"></script><script src="core/dates.js"></script><script src="documents/texts.js"></script>
+<script src="batteries/battery-model.js"></script><script src="testing/calculations.js"></script><script src="testing/analyzer.js"></script>
+<script src="orders/order-rules.js"></script><script src="orders/order-numbering.js"></script><script src="history/history-logic.js"></script>
+<script src="statistics/statistics.js"></script><script src="customers/customer-suggestions.js"></script>
+<script src="settings/settings-model.js"></script><script src="settings/theme-model.js"></script><script src="documents/mail-template.js"></script>
+<script src="js/logo_data.js"></script><script src="js/generator_docx.js"></script><script src="js/generator_pdf.js"></script><script src="js/pdf_vector.js"></script><script src="js/opravdana.js"></script><script src="js/revers.js"></script><script src="js/storage.js"></script>
+</head><body data-doc="E" data-mode="OPTERECENJE" data-theme="light" data-look="modern" data-fx="off" data-view="dash">
+<script>try{var _t=localStorage.getItem('tema_hint');document.body.dataset.theme=(_t==='dark'||_t==='graphite'||_t==='midnight'||_t==='emerald')?'dark':'light';var __ac=JSON.parse(localStorage.getItem('akcent_hint')||'null');if(__ac)for(var __k in __ac)document.body.style.setProperty('--'+__k,__ac[__k]);document.body.dataset.fx=localStorage.getItem('efekti_hint')==='on'?'on':'off';var _l=localStorage.getItem('izgled_hint');document.body.dataset.look=(_l==='linear'||_l==='classic')?'linear':'modern'}catch(e){document.body.dataset.look='modern'}</script>
+<div id="splash" aria-hidden="true"><div class="sp-box"><img src="icon-192.png" alt=""><div class="sp-ring"></div></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<!-- ikonice: Lucide (https://github.com/lucide-icons/lucide), ISC licenca -->
+<symbol id="i-battery" viewBox="0 0 24 24"><path d="m11 7-3 5h4l-3 5"/><path d="M14.856 6H16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.935"/><path d="M22 14v-4"/><path d="M5.14 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.936"/></symbol>
+<symbol id="i-test" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-add" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></symbol>
+<symbol id="i-word" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M11 18h2"/><path d="M12 12v6"/><path d="M9 13v-.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v.5"/></symbol>
+<symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-hist" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"/><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-userplus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-unlock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-xls" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol>
+<symbol id="i-wait" viewBox="0 0 24 24"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-d-revers" viewBox="0 0 24 24"><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M4 11V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1"/><path d="M4 15h8"/><path d="m9 18 3-3-3-3"/></symbol>
+<symbol id="i-d-ekspertiza" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="M13.3 16.3 15 18"/></symbol>
+<symbol id="i-d-izvestaj" viewBox="0 0 24 24"><path d="M15 8a1 1 0 0 1-1-1V2a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8z"/><path d="M20 8v12a2 2 0 0 1-2 2h-4.182"/><path d="m3.305 19.53.923-.382"/><path d="M4 10.592V4a2 2 0 0 1 2-2h8"/><path d="m4.228 16.852-.924-.383"/><path d="m5.852 15.228-.383-.923"/><path d="m5.852 20.772-.383.924"/><path d="m8.148 15.228.383-.923"/><path d="m8.53 21.696-.382-.924"/><path d="m9.773 16.852.922-.383"/><path d="m9.773 19.148.922.383"/><circle cx="7" cy="18" r="3"/></symbol>
+<symbol id="i-d-opravdana" viewBox="0 0 24 24"><path d="M13 22h5a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v3.3"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m7.69 16.479 1.29 4.88a.5.5 0 0 1-.698.591l-1.843-.849a1 1 0 0 0-.879.001l-1.846.85a.5.5 0 0 1-.692-.593l1.29-4.88"/><circle cx="6" cy="14" r="3"/></symbol>
+</defs></svg>
+<div class="app">
+
+<span id="active-serviser-name" hidden></span>
+<div class="body">
+<nav id="nav" class="nav" aria-label="Odeljci obrasca">
+<button type="button" id="bHome" class="ni on" title="Početni ekran: radni nalozi (Ctrl+Alt+D)"><svg class="ic"><use href="#i-home"/></svg><span>Radni nalozi</span></button>
+<div class="nsep"></div>
+<button type="button" class="ni on" data-go="sec-1" title="Predmet (Ctrl+Alt+1)"><svg class="ic"><use href="#i-battery"/></svg><span>Predmet</span></button>
+<button type="button" class="ni" data-go="sec-test" title="Testiranje (Ctrl+Alt+2)"><svg class="ic"><use href="#i-test"/></svg><span>Testiranje</span></button>
+<button type="button" class="ni" data-go="sec-el" title="Elektrolit (Ctrl+Alt+3)"><svg class="ic"><use href="#i-drop"/></svg><span>Elektrolit</span></button>
+<button type="button" class="ni" data-go="sec-revers" title="Revers (Ctrl+Alt+4)"><svg class="ic"><use href="#i-note"/></svg><span>Revers</span></button>
+<button type="button" class="ni" data-go="sec-nalaz" title="Nalaz (Ctrl+Alt+5)"><svg class="ic"><use href="#i-note"/></svg><span>Nalaz</span></button>
+<button type="button" class="ni" data-go="sec-photo" title="Fotografije (Ctrl+Alt+6)"><svg class="ic"><use href="#i-photo"/></svg><span>Fotografije</span></button>
+<div class="nfoot"><div class="nsep"></div>
+<button type="button" id="bHist" class="ni" title="Dokumenti (Ctrl+Alt+H)"><svg class="ic"><use href="#i-hist"/></svg><span>Dokumenti</span></button>
+<button type="button" id="bStat" class="ni" title="Statistika"><svg class="ic"><use href="#i-chart"/></svg><span>Statistika</span></button>
+<button type="button" id="bSet" class="ni" title="Podešavanja (Ctrl+Alt+O)"><svg class="ic"><use href="#i-gear"/></svg><span>Podešavanja</span></button>
+<label class="nserv" id="nServ" title="Aktivni serviser"><span class="ns-av" id="nsAv" aria-hidden="true">–</span><span class="ns-txt"><small>Serviser</small><b id="nsName">—</b></span><svg class="ic ns-chev" aria-hidden="true"><use href="#i-chev"/></svg><select id="m_serviser" aria-label="Aktivni serviser"></select></label></div>
+</nav>
+<div class="stage">
+<div class="cmdbar" role="toolbar" aria-label="Komande">
+<div class="menuwrap no-n" id="docMenuWrap"><button id="bDocType" type="button" title="Tip dokumenta" aria-haspopup="true" aria-expanded="false"><svg class="ic" id="dtIc"><use href="#i-d-ekspertiza"/></svg><span class="lbl-x">Tip dokumenta: <b id="dtCur">Ekspertiza</b></span><svg class="ic dt-chev" aria-hidden="true"><use href="#i-chev"/></svg></button><div id="docs" class="docmenu" role="menu" hidden></div></div>
+<span class="vsep no-n"></span>
+<button id="bSnap" type="button" class="no-n" title="Sačuvaj u istoriju (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg><span class="lbl-x">Sačuvaj</span></button>
+<button id="bMail" type="button" class="no-n" title="Obaveštenje kupcu"><svg class="ic"><use href="#i-mail"/></svg><span class="lbl-x">Obaveštenje kupcu</span></button>
+<span class="sp"></span>
+<button id="bDocx" type="button" class="no-n" title="Word dokument (Ctrl+E)"><svg class="ic"><use href="#i-word"/></svg><span class="lbl-x">Word</span></button>
+<button id="bNalSave" type="button" class="pri only-n" title="Sačuvaj nalog (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg><span>Sačuvaj nalog</span></button>
+<button id="bPdf" type="button" class="pri no-n" title="Izvezi PDF (Ctrl+Shift+P)"><svg class="ic"><use href="#i-pdf"/></svg><span>Izvezi PDF</span></button>
+</div>
+<main class="layer dash" id="dash" aria-label="Radni nalozi">
+<div class="dhead"><h2>Radni nalozi</h2><button id="dXls" type="button" title="Izvezi prikazane naloge u Excel"><svg class="ic"><use href="#i-xls"/></svg>Excel</button><button id="dNew" type="button" class="pri" title="Novi nalog (Ctrl+Alt+N)"><svg class="ic"><use href="#i-add"/></svg>Novi nalog</button></div>
+<div id="dBento" class="bento" aria-label="Pregled"></div>
+<div class="dtools"><input id="dq" title="Pretraga (Ctrl+Alt+F ili /)" placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br…"><button id="dAdvBtn" type="button" class="ibtn" title="Sortiranje i filteri" aria-label="Sortiranje i filteri"><svg class="ic"><use href="#i-filter"/></svg></button><div id="dFilters" class="seg"></div></div><details id="dAdv" class="dadv"><summary hidden></summary><div class="dadvg">
+<label class="f">Sortiraj po<select id="dSort"><option value="rok">Hitnost (rok)</option><option value="broj" selected>Broj naloga</option><option value="korisnik">Korisnik</option><option value="v">Nominalni napon</option><option value="ah">Nominalni kapacitet</option><option value="serijski">Serijski broj</option><option value="prodaja">Datum prodaje</option><option value="prijem">Datum prijema</option><option value="zavrsetak">Završetak servisa</option></select></label>
+<label class="f">Redosled<select id="dDir"><option value="1">Rastuće</option><option value="-1" selected>Opadajuće</option></select></label>
+<label class="f">Napon<select id="dV"></select></label><label class="f">Kapacitet<select id="dAh"></select></label>
+<label class="f">Prijem od<input type="date" id="dPf"></label><label class="f">Prijem do<input type="date" id="dPt"></label>
+<label class="f">Prodaja od<input type="date" id="dSf"></label><label class="f">Prodaja do<input type="date" id="dSt"></label>
+<button id="dReset" type="button">Poništi</button></div></details>
+
+<div class="ord ohead" aria-hidden="true"><span>Rok</span><span>Nalog</span><span>Korisnik</span><span>Napon · kap.</span><span>Serijski broj</span><span>Model</span><span>Prodaja</span><span>Prijem</span><span>Završetak servisa</span></div><div id="dList"></div><div class="dmore"><button id="dMore" type="button" hidden>Prikaži još</button></div>
+</main>
+<main class="layer" id="layer">
+<div class="wrap"><form id="form" onsubmit="return false" autocomplete="off"><div>
+
+<section class="card" id="sec-1"><h3><span class="only-n">Novi radni nalog</span><span class="no-n">Predmet</span></h3><p class="mute nalhint only-n">Unesite samo osnovne podatke. Revers, izveštaj, ekspertiza i opravdana se prave iz naloga na početnom ekranu i preuzimaju ove podatke.</p><div class="grid">
+<label class="f c2">Broj<input id="f_id_br" inputmode="numeric"></label>
+<label class="f c5">Prodavac<input id="f_prodavac" class="u"></label>
+<label class="f c5">Korisnik<input id="f_korisnik" class="u"></label>
+<label class="f c12">Adresa<input id="f_adresa" class="u"></label>
+<label class="f c4">Mesto<input id="f_mesto_korisnika" class="u"></label>
+<label class="f c4">E-mail<input id="f_email" type="email" inputmode="email"></label>
+<label class="f c4">Telefon<input id="f_telefon" type="tel" inputmode="tel"></label>
+<label class="f c4">Brend i model<input id="f_model" class="u"></label>
+<label class="f c1">V<input id="f_v" class="n" inputmode="decimal"></label>
+<label class="f c1">Ah (C20)<input id="f_ah" class="n" inputmode="decimal"></label>
+<label class="f c1">A (EN)<input id="f_cca" class="n" inputmode="numeric"></label>
+<label class="f c2">Serijski br.<input id="f_serijski" class="u"></label>
+<label class="f c3">Garantni rok<select id="f_garancija"><option value="12">12 meseci</option><option value="24" selected>24 meseca</option><option value="25">25 meseci</option><option value="30">30 meseci</option><option value="33">33 meseca</option><option value="36">36 meseci</option><option value="40">40 meseci</option></select></label>
+<label class="f c3">Proizvodnja<input id="f_d_proizvodnja" class="d" placeholder="ddmmgg"><button type="button" id="prodHint" class="sug" hidden></button></label>
+<label class="f c3">Datum prodaje<input id="f_d_prodaja" class="d" placeholder="ddmmgg"></label>
+<label class="f c3">Datum prijema<input id="f_d_prijem" class="d" placeholder="ddmmgg"></label>
+<label class="f c3">Napon pri prijemu (V)<input id="t_u_prijem" class="n" inputmode="decimal"></label>
+<label class="f c12 only-n">Komentar<textarea id="f_komentar" rows="2" placeholder="Napomena o nalogu (npr. hitno, dogovor sa kupcem…)"></textarea></label>
+</div></section>
+
+<section class="card" id="sec-test"><div class="card-head"><div id="modes" class="seg"></div><button type="button" id="bMasa" class="mini" title="Prikaži / sakrij merenje težine">＋ Težina</button></div>
+<input type="hidden" id="test-type-select" value="OPTERECENJE">
+<div class="tests">
+  <div class="tg t-d"><h4>Dopuna</h4>
+    <label class="f">Napon (V)<input id="t_u_posle_dopune" class="n" inputmode="decimal"></label></div>
+  <div class="tg t-o"><h4>Opterećenje <small class="mute">(<span id="lblFaktor">= ½ EN</span>)</small></h4>
+    <label class="f">Struja (A)<input id="t_struja_testa" class="n" inputmode="decimal"></label>
+    <label class="f">U 15 s (V)<input id="t_u_opterecenje" class="n" inputmode="decimal"></label></div>
+  <div class="tg t-m"><h4>Masa</h4>
+    <label class="f">Proizvođačka masa (kg)<input id="f_m_kat" class="n" inputmode="decimal"></label>
+    <label class="f">Izmerena masa (kg)<input id="f_m_izm" class="n" inputmode="decimal"></label>
+    <label class="f">Gubitak<input id="f_m_diff" readonly tabindex="-1"></label></div>
+  <div class="tg t-k"><h4>Kapacitet C20</h4>
+    <label class="f">Struja (A)<input id="t_struja_praznjenja" class="n" inputmode="decimal"></label>
+    <div class="f wt">Vreme h : m : s<div class="hms"><input id="t_h" class="n" placeholder="h" inputmode="numeric"><input id="t_m" class="n" placeholder="m" inputmode="numeric"><input id="t_s" class="n" placeholder="s" inputmode="numeric"></div></div>
+    <label class="f">Izm. Ah<input id="t_izmereno_ah" class="n" inputmode="decimal"></label>
+    <label class="f">C20 Ah<input id="t_preracunato_c20" readonly tabindex="-1"></label>
+    <label class="f">Zdravlje %<input id="t_izmereno_procenat" class="n" inputmode="numeric"></label></div>
+</div>
+</section>
+
+<section class="card only-o ttl"><h3>Ćelija sa kratkim spojem</h3>
+<input type="hidden" id="o_losa"><div id="pick" class="pick"></div></section>
+
+<details class="card fold" id="sec-el"><summary><h3><span>Elektrolit</span><span id="elSum" class="f"></span></h3><span class="chev" aria-hidden="true"><svg class="ic"><use href="#i-chev"/></svg></span></summary><div id="el-cards"></div></details>
+
+<section class="card only-r" id="sec-revers"><h3>Revers</h3>
+<div class="grid"><label class="f c12">Komentar<textarea id="r_komentar" rows="2"></textarea></label></div>
+<div class="rv"><label class="chk"><input type="checkbox" id="r_zam"> Izdat zamenski akumulator (pozajmica)</label>
+<div class="grid" id="r_zam_box"><label class="f c4">Vrednost na pozajmicu (RSD)<input id="r_zam_vrednost" class="n" inputmode="decimal"></label>
+<label class="f c2">Kapacitet (Ah)<input id="r_zam_kap" class="n" inputmode="decimal"></label>
+<label class="f c4">Vrsta<input id="r_zam_vrsta" class="u"></label>
+<label class="f c2">Napon (V)<input id="r_zam_napon" class="n" inputmode="decimal"></label></div></div>
+<div class="rv"><label class="chk"><input type="checkbox" id="r_auto"> Provera auta izvršena</label>
+<div class="grid" id="r_auto_box"><label class="f c4">Anlaser (A)<input id="r_anlaser" class="n" inputmode="decimal"></label>
+<label class="f c4">Regler (V)<input id="r_regler" class="n" inputmode="decimal"></label>
+<label class="f c4">Pražnjenje (mA)<input id="r_praznjenje" class="n" inputmode="decimal"></label></div></div>
+<div class="rtxt" id="rTxt"></div></section>
+
+<section class="card" id="sec-nalaz"><h3>Nalaz</h3>
+<div class="only-e"><div id="reco"></div>
+
+<div class="fhead"><label class="lbl" for="m_misljenje">Mišljenje servisa</label>
+  <div class="tpl-actions">
+    <button type="button" id="bAuto" class="ico star" title="Automatski tekst iz unetih podataka" aria-label="Automatski tekst"><svg class="ic"><use href="#i-sparkle"/></svg>Automatski tekst</button>
+    <div class="menuwrap"><button type="button" id="bTplAll" class="ico" title="Svi primeri (ekspertiza, izveštaj, moji)" aria-label="Svi primeri"><svg class="ic"><use href="#i-list"/></svg>Šabloni</button><div id="tplmenu" hidden></div></div>
+  </div></div>
+<textarea id="m_misljenje" rows="4"></textarea>
+<label class="f" style="margin-top:10px">Konačan zaključak<input id="m_zakljucak" class="u"></label>
+<button type="button" id="bSave" class="lnk">Sačuvaj ovaj tekst kao svoj šablon</button></div>
+<div class="damage-panel">
+  <label class="dchip"><input type="checkbox" id="damage_case"><span>Oštećena kutija</span></label>
+  <label class="dchip"><input type="checkbox" id="damage_terminal"><span>Oštećena klema</span></label></div>
+<div class="only-o"><div class="grid">
+<div class="f c12">Odluka<div class="chips big radios">
+<label><input type="radio" name="o_odluka" id="od_kratak" value="kratak"> Kratak spoj ćelije</label>
+<label><input type="radio" name="o_odluka" id="od_prekid" value="prekid"> Prekid</label>
+<label><input type="radio" name="o_odluka" id="od_kapacitet" value="kapacitet"> Nedovoljan kapacitet</label></div></div>
+<label class="f c12">Komentar<input id="o_komentar"></label></div></div>
+</section>
+
+<section class="card" id="sec-photo"><h3>Fotografije <span id="phCount" class="mute"></span></h3>
+<div id="photoDrop" class="drop"><label class="btn"><svg class="ic"><use href="#i-add"/></svg>Dodaj fotografije<input type="file" data-ph accept="image/*" multiple hidden></label><span class="mute">ili ih prevucite ovde · idu samo u PDF, na jednu stranu</span></div>
+<div id="thumbs" class="thumbs"></div></section></div></form>
+
+<aside class="side"><div class="card"><h3>Provere</h3><div id="checks"></div></div>
+<div class="card only-e"><h3>Eksploatacija</h3><div id="starost_text">Eksploatacija: --</div>
+<label class="chk"><input type="checkbox" id="show-age" checked> Prikaži na dokumentu</label></div>
+</aside></div>
+</main>
+<footer class="statusbar"><span><i class="sdot"></i><span id="sbDraft">Nacrt se automatski čuva</span></span><span id="sbCount"></span><span class="sp"></span><span>Ctrl+S čuva · Ctrl+Shift+P PDF · Ctrl+E Word</span></footer>
+</div></div></div>
+
+<dialog id="dSet" autofocus><h2>Podešavanja servisa</h2>
+<nav class="tabs" id="setTabs" role="tablist"><button type="button" class="on" data-tab="servis">Servis</button><button type="button" data-tab="dokumenti">Dokumenti</button><button type="button" data-tab="prodavci">Prodavci</button><button type="button" data-tab="granice">Granice</button><button type="button" data-tab="izgled">Izgled</button><button type="button" data-tab="podaci">Podaci</button></nav>
+
+<div class="tabpane" data-pane="servis">
+<h4 class="sigh">Podaci o servisu <span class="mute">štampaju se u zaglavlju dokumenata</span></h4><div class="grid">
+<label class="f c12">Pun naziv servisa<input id="s_naziv"></label>
+<label class="f c6">Adresa<input id="s_adresa"></label><label class="f c6">Mesto<input id="s_mesto"></label>
+<label class="f c6">Telefon<input id="s_tel"></label><label class="f c6">Email<input id="s_email"></label></div>
+<h4 class="sigh">Serviseri i potpisi <span class="mute">potpis: slika 512 × 256, štampa se na liniji za potpis</span></h4><textarea id="s_serviseri_list" hidden></textarea><div id="s_sig"></div>
+<h4 class="sigh">Logo na PDF-u <span class="mute">štampa se levo u zaglavlju svake strane</span></h4>
+<div class="logorow"><img id="s_logo_prev" alt="Logo" width="56" height="56"><div class="logoctl">
+<label class="chk"><input type="checkbox" id="s_logo_on"> Štampaj logo u PDF-u</label>
+<div class="bk"><button type="button" id="bLogoPick">Izaberi drugi logo…</button><button type="button" id="bLogoReset">Vrati podrazumevani (js/logo.png)</button></div>
+<input type="file" id="s_logo_file" accept="image/*" hidden></div></div>
+</div>
+
+<div class="tabpane" data-pane="dokumenti" hidden>
+<h4 class="sigh">Tekstovi u dokumentima</h4><div class="grid">
+<label class="f c12">Oprema za test opterećenja <small>(štampa se ispod naslova testa)</small><input id="s_oprema"></label>
+<label class="f c12">Obaveštenje o vansudskom rešavanju sporova <small>(štampa se na kraju ekspertize)</small><textarea id="s_vansud" rows="8"></textarea></label></div>
+<button type="button" class="lnk" id="bResetTxt">Vrati originalni tekst obaveštenja i opremu</button>
+<h4 class="sigh">Tekstovi po dokumentima <span class="mute">sve što se štampa u dokumentima; prazno polje vraća original</span></h4>
+<div id="s_tx"></div>
+</div>
+
+<div class="tabpane" data-pane="prodavci" hidden>
+<h4 class="sigh">Lista prodavaca</h4>
+<p class="mute">Predlozi za polje „Prodavac“ u nalogu. Izmene se čuvaju odmah (ne treba „Sačuvaj“).</p>
+<div class="pvadd"><textarea id="pv_new" rows="2" placeholder="Naziv prodavca. Više njih odjednom: svaki u novom redu."></textarea><button type="button" id="pv_add" class="pri">Dodaj</button></div>
+<div class="pvbar"><input id="pv_q" type="search" placeholder="Pretraži listu…" autocomplete="off"><small id="pv_info" class="mute"></small></div>
+<div id="pv_list" class="pvlist" role="list"></div>
+<div class="bk"><button type="button" id="pv_imp">Uvezi iz .txt</button><button type="button" id="pv_exp">Izvezi listu (.txt)</button><button type="button" id="pv_restore" hidden>Vrati uklonjene</button><input type="file" id="pv_file" accept=".txt,text/plain" hidden></div>
+</div>
+<div class="tabpane" data-pane="granice" hidden>
+<p class="mute">Pragovi koje aplikacija koristi za provere, automatski tekst i preporuke.</p>
+<div id="s_lim"></div><button type="button" class="lnk" id="bResetLim">Vrati podrazumevane granice</button>
+</div>
+
+<div class="tabpane" data-pane="izgled" hidden>
+<h4 class="sigh">Izgled aplikacije</h4><input type="hidden" id="s_izgled" value="modern"><div id="lookGrid" class="looks"></div><small class="mute" style="display:block;margin:6px 0 0">Izgled menja oblik elemenata (dugmad, polja, prozori), a boje određuje tema ispod. Radi sa svim temama.</small>
+<h4 class="sigh">Animacije i efekti</h4>
+<label class="chk"><input type="checkbox" id="s_fx"> Uključi animacije i vizuelne efekte</label>
+<small class="mute" style="display:block;margin:4px 0 0">Podrazumevano je isključeno radi glatkog rada na slabijim računarima. Uključuje prelaze i animacije, zamućenu „staklenu“ pozadinu prozora i menija, senke i sjaj u pozadini. Ako aplikacija seka, ostavite isključeno.</small>
+<h4 class="sigh">Tema aplikacije</h4><input type="hidden" id="s_tema" value="light"><input type="hidden" id="s_akcent" value="plava"><div id="themeGrid"></div><h4 class="sigh">Glavna boja</h4><div id="accentGrid" class="accgrid"></div><small class="mute" style="display:block;margin-top:8px">Promena se primenjuje odmah; tema se trajno pamti tek kada kliknete „Sačuvaj".</small>
+</div>
+
+<div class="tabpane" data-pane="podaci" hidden>
+<h4 class="sigh">Izvoz svih PDF-ova</h4>
+<p class="mute">Svi sačuvani (završeni) dokumenti se odmah snimaju kao PDF fajlovi, bez prozora za štampu. PDF ima pravi tekst (vektor): može se označiti, pretraživati i štampati u punom kvalitetu. Izaberite folder u koji se snima; ako pregledač to ne podržava (npr. telefon), dobijate jedan ZIP sa svim PDF-ovima.</p>
+<div class="pdfall"><label class="f">Tip dokumenta<select id="pa_tip"><option value="">Svi tipovi</option></select></label><label class="f">Od datuma<input id="pa_od" type="date"></label><label class="f">Do datuma<input id="pa_do" type="date"></label></div>
+<div class="bk"><label class="chk"><input type="checkbox" id="pa_pon"> uključi poništene dokumente</label></div>
+<div class="bk"><button type="button" id="pa_start" class="pri">Izvezi sve PDF-ove</button><small id="pa_info" class="mute"></small></div>
+<h4 class="sigh">Kompletna baza i rezervne kopije (IndexedDB)</h4>
+<p class="mute">Podaci, istorija, nacrti, podešavanja i fotografije čuvaju se lokalno. Istorija naloga se čuva bez ograničenja broja (desetine hiljada naloga). Automatski backup (bez fotografija) se pravi najviše jednom na sat ako je baza menjana (inače jednom dnevno), uz čuvanje poslednjih 12 kopija. Preuzeti backup čuvajte odvojeno.</p>
+<div class="bk"><button type="button" id="bkNow">Napravi backup sada</button><button type="button" id="bkDownload">Preuzmi backup (bez fotografija)</button><button type="button" id="bkDownloadPh">Preuzmi backup sa fotografijama</button><button type="button" id="bkRestore">Vrati backup</button><input type="file" id="bkRestoreFile" accept=".json,application/json" hidden></div>
+<small id="bkInfo" class="mute">Učitavanje statusa IndexedDB…</small>
+<h4 class="sigh">Rezervna kopija podešavanja (stari format)</h4>
+<div class="bk"><button type="button" id="bkOut">Izvezi podešavanja</button><button type="button" id="bkIn">Uvezi podešavanja</button><label class="chk"><input type="checkbox" id="bk_hist"> uključi i istoriju naloga</label><input type="file" id="bk_in" accept=".json,application/json" hidden></div>
+</div>
+
+<div class="dact"><button data-close>Otkaži</button><button class="pri" id="bSetSave">Sačuvaj</button></div></dialog>
+
+<dialog id="dPdfAll"><h2>Izvoz PDF-ova</h2><p id="pa_cur" class="pa-cur"></p><div class="pa-bar"><i id="pa_bar"></i></div><p id="pa_st" class="mute"></p><ul id="pa_log" class="pa-log"></ul>
+<div class="dact"><button type="button" id="pa_stop">Prekini</button></div></dialog>
+
+<dialog id="dSetup"><h2>Dobrodošli · podešavanje servisa</h2>
+<div id="st1"><p class="mute">Korak 1 od 2 · podaci o servisu (štampaju se u zaglavlju dokumenata)</p><div class="grid">
+<label class="f c12">Pun naziv servisa<input id="su_naziv" placeholder="npr. AUTO SERVIS DOO"></label>
+<label class="f c6">Adresa<input id="su_adresa"></label><label class="f c6">Mesto<input id="su_mesto"></label>
+<label class="f c6">Telefon<input id="su_tel" type="tel"></label><label class="f c6">Email<input id="su_email" type="email"></label></div>
+<div class="dact"><button id="stSkip" type="button">Preskoči</button><button class="pri" id="stNext" type="button">Dalje →</button></div></div>
+<div id="st2" hidden><p class="mute">Korak 2 od 2 · serviseri i njihovi potpisi</p>
+<textarea id="su_serv" hidden></textarea>
+<div id="su_sig"></div>
+<div class="dact"><button id="stBack" type="button">← Nazad</button><button class="pri" id="stDone" type="button">Završi</button></div></div></dialog>
+
+<dialog id="dStat" autofocus><h2>Statistika</h2><div id="statBody"></div><div class="dact"><button data-close>Zatvori</button></div></dialog>
+
+<dialog id="dHist"><h2>Dokumenti</h2><input id="hq" placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br…"><small id="hCount" class="mute"></small>
+<div id="hl"></div><div class="dact"><button data-close>Zatvori</button></div></dialog>
+
+<dialog id="dOrder"><div class="ordhead"><h2 id="ordT"></h2><div class="ordtools">
+<button id="ordEdit" type="button" class="sbtn" title="Izmeni podatke naloga" aria-label="Izmeni podatke naloga"><svg class="ic"><use href="#i-edit"/></svg></button>
+<button id="ordSame" type="button" class="sbtn" title="Novi nalog za istog korisnika" aria-label="Novi nalog za istog korisnika"><svg class="ic"><use href="#i-userplus"/></svg></button>
+<button id="ordClose" type="button" class="sbtn" title="Zatvori nalog bez dokumenta" aria-label="Zatvori nalog bez dokumenta"><svg class="ic"><use href="#i-lock"/></svg></button>
+<button id="ordDel" type="button" class="sbtn danger" title="Obriši nalog (trajno, sa dokumentima)" aria-label="Obriši nalog"><svg class="ic"><use href="#i-trash"/></svg></button></div></div>
+<p id="ordS" class="mute"></p>
+<p id="ordK" class="ordkom" hidden></p>
+<div id="ordBtns" class="ordicons"></div>
+<div class="ordprez" id="ordPrez"><label class="chk"><input type="checkbox" id="op_ok"> <b>Akumulator preuzet</b> <span class="mute">korisnik je došao po akumulator</span></label>
+<div class="grid" id="op_box"><label class="f c4">Datum preuzimanja<input id="op_dat" class="d" placeholder="ddmmgg"></label><label class="f c8">Napomena<input id="op_nap" placeholder="npr. preuzeo vlasnik / ovlašćeno lice"></label></div></div>
+<div class="dact ordact"><button id="ordBack" type="button" class="ordback" data-close title="Nazad na glavni ekran"><svg class="ic"><use href="#i-back"/></svg>NAZAD NA GLAVNI EKRAN</button></div></dialog>
+
+<dialog id="dMail" autofocus><h2>Obaveštenje kupcu</h2><div class="grid">
+<label class="f c4">Radni nalog<input id="mn"></label>
+<label class="f c8">Ishod<select id="mi"><option value="uvazena">UVAŽENA – zamena akumulatora</option><option value="ispravan">ODBIJENA – ispravan akumulator</option><option value="neadekvatno">ODBIJENA – neadekvatno održavanje</option><option value="ostecenje">ODBIJENA – fizičko oštećenje</option></select></label></div>
+<div id="mprev"></div><div class="dact"><button data-close>Zatvori</button><button id="bMailMail">Otvori mejl</button><button class="pri" id="bMailCopy">Kopiraj</button></div></dialog>
+<div id="toast"></div>
+<script src="ui/dom.js"></script>
+<script src="storage/local-store.js"></script><script src="storage/signatures.js"></script>
+<script src="orders/order-store.js"></script><script src="customers/sellers.js"></script>
+<script src="ui/theme.js"></script><script src="settings/logo.js"></script><script src="ui/settings.js"></script>
+<script src="ui/downloads.js"></script><script src="ui/photos.js"></script>
+<script src="ui/form.js"></script><script src="ui/autocomplete.js"></script>
+<script src="ui/dashboard.js"></script><script src="ui/history.js"></script><script src="ui/statistics.js"></script>
+<script src="documents/excel.js"></script><script src="documents/batch-export.js"></script><script src="documents/mail.js"></script>
+<script src="documents/word-export.js"></script><script src="pdf/pdf-export.js"></script><script src="documents/exporter.js"></script>
+<script src="storage/backups.js"></script><script src="settings/settings-transfer.js"></script>
+<script src="ui/shortcuts.js"></script>
+<script src="js/app.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW',e)))</script>
+</body></html>

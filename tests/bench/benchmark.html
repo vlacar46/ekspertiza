@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ekspertiza — Phase 0 benchmark</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: Segoe UI, Arial, sans-serif; color: #1f2937; background: #f3f4f6; }
+  #bar { height: 104px; padding: 8px 12px; background: #111827; color: #f9fafb; display: flex; flex-direction: column; gap: 6px; }
+  #bar h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
+  #bar .sub { font-size: 11px; color: #cbd5e1; }
+  #bar .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+  #bar select, #bar input, #bar button { font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #4b5563; background: #1f2937; color: #f9fafb; }
+  #bar button { cursor: pointer; background: #2563eb; border-color: #2563eb; }
+  #bar button.secondary { background: #374151; border-color: #4b5563; }
+  #bar button:disabled { opacity: .55; cursor: default; }
+  #status { font-size: 12px; color: #fde68a; min-height: 16px; }
+  #guard { display: none; margin: 12px; padding: 12px; border: 2px solid #b91c1c; background: #fef2f2; color: #7f1d1d; border-radius: 8px; font-size: 13px; }
+  #guard.show { display: block; }
+  #appFrame { display: block; width: 100%; height: calc(100vh - 104px); border: 0; background: #fff; }
+  body.blocked #appFrame { display: none; }
+  #results { display: none; padding: 14px; background: #fff; border-top: 2px solid #d1d5db; font-size: 12px; }
+  #results.show { display: block; }
+  #results h2 { margin: 0 0 8px; font-size: 14px; }
+  #results table { border-collapse: collapse; width: 100%; }
+  #results th, #results td { border: 1px solid #d1d5db; padding: 4px 6px; text-align: left; vertical-align: top; }
+  #results th { background: #f3f4f6; }
+  #results code { font-size: 11px; }
+  .muted { color: #6b7280; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <h1>Ekspertiza — Phase 0 benchmark (izolovan test origin: localhost)</h1>
+  <div class="sub">Ne ulazi u proizvodnu navigaciju. Meri nepromenjenu aplikaciju na determinističkim fiksturima. Skup podataka se upisuje u IndexedDB ovog origin-a; proizvodni podaci na 127.0.0.1 se ne diraju. Za zvanične (hladne) rezultate koristite <code>node tests/bench/run-benchmark.mjs</code>.</div>
+  <div class="row">
+    <label>Skup podataka
+      <select id="ds">
+        <option value="small">small (12 naloga / 16 dok.)</option>
+        <option value="1000">1.000 naloga / 1.147 dok.</option>
+        <option value="6000">6.000 naloga / 7.048 dok.</option>
+        <option value="10000">10.000 naloga / 11.856 dok.</option>
+      </select>
+    </label>
+    <label>Scenariji
+      <select id="scenario">
+        <option value="">svi (warm suite)</option>
+      </select>
+    </label>
+    <label>Ponavljanja <input id="repeats" type="number" min="1" max="20" value="3" style="width:54px"></label>
+    <label>Zagrevanja <input id="warmups" type="number" min="0" max="5" value="1" style="width:46px"></label>
+    <button id="btnLoad" type="button">Učitaj aplikaciju</button>
+    <button id="btnRun" type="button">Pokreni warm benchmark</button>
+    <button id="btnJson" type="button" class="secondary" disabled>Preuzmi JSON</button>
+  </div>
+  <div id="status">Spremno.</div>
+</div>
+<div id="guard"></div>
+<iframe id="appFrame" title="Ekspertiza aplikacija" hidden></iframe>
+<div id="results">
+  <h2>Rezultati (warm, ova sesija)</h2>
+  <div id="resMeta" class="muted"></div>
+  <table id="resTable"><thead><tr><th>Scenario</th><th>Metrika</th><th>n</th><th>Medijana (ms)</th><th>p95 (ms)</th><th>Min–max (ms)</th><th>Greške</th><th>Kontekst</th></tr></thead><tbody></tbody></table>
+  <div id="resNotes" class="muted" style="margin-top:8px"></div>
+</div>
+<script src="../support/test-host.js"></script>
+<script src="bench.js"></script>
+</body>
+</html>
