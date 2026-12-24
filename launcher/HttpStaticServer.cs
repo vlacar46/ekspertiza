@@ -18,6 +18,7 @@ namespace EkspertizaLauncher
         TcpListener listener;
         Thread acceptThread;
         volatile bool running;
+        public ILocalHttpHandler ApiHandler;
 
         static readonly Dictionary<string, string> Mime = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -126,13 +127,35 @@ namespace EkspertizaLauncher
                     string[] parts = lines[0].Split(' ');
                     if (parts.Length < 2) { WriteSimple(ns, 400, "Bad Request", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Bad Request"), false); return; }
                     string method = parts[0].ToUpperInvariant();
-                    if (method != "GET" && method != "HEAD") { WriteSimple(ns, 405, "Method Not Allowed", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Method Not Allowed"), false); return; }
-                    string rawPath = parts[1];
-                    int q = rawPath.IndexOf('?'); if (q >= 0) rawPath = rawPath.Substring(0, q);
-                    int hash = rawPath.IndexOf('#'); if (hash >= 0) rawPath = rawPath.Substring(0, hash);
+                    string rawTarget = parts[1];
+                    string query = "";
+                    int qi = rawTarget.IndexOf('?');
+                    if (qi >= 0) { query = rawTarget.Substring(qi + 1); rawTarget = rawTarget.Substring(0, qi); }
+                    int hash = rawTarget.IndexOf('#'); if (hash >= 0) rawTarget = rawTarget.Substring(0, hash);
                     string decoded;
-                    try { decoded = Uri.UnescapeDataString(rawPath); } catch { WriteSimple(ns, 400, "Bad Request", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Bad Request"), false); return; }
+                    try { decoded = Uri.UnescapeDataString(rawTarget); } catch { WriteSimple(ns, 400, "Bad Request", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Bad Request"), false); return; }
                     if (decoded.IndexOf('\0') >= 0 || decoded.IndexOf('\\') >= 0) { WriteSimple(ns, 400, "Bad Request", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Bad Request"), false); return; }
+
+                    if (ApiHandler != null && decoded.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        try { client.ReceiveTimeout = 120000; client.SendTimeout = 120000; } catch { }
+                        var req = new MigrationRequest
+                        {
+                            Method = method, Path = decoded, Query = query, Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                            InitialBody = buffer, InitialBodyOffset = headerEnd + 4, InitialBodyLength = Math.Max(0, total - (headerEnd + 4)), Stream = ns
+                        };
+                        for (int li = 1; li < lines.Length; li++)
+                        {
+                            int c = lines[li].IndexOf(':');
+                            if (c > 0) req.Headers[lines[li].Substring(0, c).Trim()] = lines[li].Substring(c + 1).Trim();
+                        }
+                        try { if (ApiHandler.TryHandle(req)) return; }
+                        catch { }
+                        WriteSimple(ns, 500, "Internal Server Error", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":false}"), method == "HEAD");
+                        return;
+                    }
+
+                    if (method != "GET" && method != "HEAD") { WriteSimple(ns, 405, "Method Not Allowed", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Method Not Allowed"), false); return; }
                     string rel = decoded.TrimStart('/');
                     if (rel.Length == 0) rel = "index.html";
                     string full;

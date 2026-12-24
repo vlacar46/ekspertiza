@@ -44,6 +44,11 @@ namespace EkspertizaLauncher
             return DEFAULT_KEY_XML;
         }
 
+        public LauncherConfig Clone()
+        {
+            return (LauncherConfig)MemberwiseClone();
+        }
+
         public static LauncherConfig Load(string path)
         {
             var c = new LauncherConfig();

@@ -91,6 +91,11 @@ namespace EkspertizaLauncher
             }
         }
 
+        internal static string ResolveIconPathForWindow(string exeDir, Logger log)
+        {
+            return ResolveIconPath(exeDir, Path.Combine(exeDir, "app", "icon.ico"), log);
+        }
+
         static string ResolveIconPath(string exeDir, string canonicalIconPath, Logger log)
         {
             try

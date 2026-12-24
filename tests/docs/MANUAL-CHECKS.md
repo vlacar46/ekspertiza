@@ -79,7 +79,7 @@ Automatizovani testovi i benchmark koriste ZIP fallback jer je izbor foldera int
 
 1. Pokrenuti `x.bat`, pustiti aplikaciju da se učita (sačekati prvi load i registraciju SW).
 2. U DevTools → Application → Service Workers proveriti da je SW aktiviran i da `Cache Storage` sadrži
-   `ekspertiza-v60-20261224-phase3` (naziv se menja u budućim fazama; proveriti trenutni `sw.js`).
+   `ekspertiza-v61-20261224-webview2` (naziv se menja u budućim fazama; proveriti trenutni `sw.js`).
 3. Zaustaviti server (Ctrl+C u prozoru `x.bat`) ili u DevTools isključiti mrežu (Offline), pa reload-ovati stranu.
    Očekivano: aplikacija se učitava iz SW keša; postojeći podaci iz IndexedDB su dostupni; dashboard/forma rade.
 4. Proveriti da li batch vektorski PDF i DOCX/XLSX rade offline (CDN biblioteke su u SW kešu, ali proveriti

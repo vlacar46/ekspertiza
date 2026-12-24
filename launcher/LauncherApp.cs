@@ -13,25 +13,27 @@ namespace EkspertizaLauncher
 {
     internal class LauncherForm : Form
     {
-        readonly string appRoot, stateDir;
+        readonly string appRoot, exeDir, stateDir;
         readonly LauncherConfig cfg;
         readonly Dictionary<string, string> opt;
         readonly Logger log;
         readonly UpdateService service;
         HttpStaticServer server;
         HttpStaticServer pendingServer;
+        MigrationService migration;
+        WebView2Form appForm;
         System.Windows.Forms.Timer timer;
         StagedUpdate staged;
-        bool checking, installing, rollingBack, postponed;
+        bool checking, installing, rollingBack, postponed, appStarted;
         string installedVersion = "0.0.0", availableVersion = "";
 
         Label lblInstalled, lblAvailable, lblStatus, lblLastCheck;
         TextBox txtNotes;
         Button btnOpen, btnCheck, btnInstall, btnPostpone, btnRollback;
 
-        public LauncherForm(string appRootPath, string stateDirPath, LauncherConfig config, Dictionary<string, string> options, Logger logger)
+        public LauncherForm(string appRootPath, string exeDirPath, string stateDirPath, LauncherConfig config, Dictionary<string, string> options, Logger logger)
         {
-            appRoot = appRootPath; stateDir = stateDirPath; cfg = config; opt = options; log = logger;
+            appRoot = appRootPath; exeDir = exeDirPath; stateDir = stateDirPath; cfg = config; opt = options; log = logger;
             service = new UpdateService(cfg, appRoot, stateDir, log);
             BuildUi();
             Shown += async delegate { await OnShownAsync(); };
@@ -132,6 +134,11 @@ namespace EkspertizaLauncher
             {
                 try { File.AppendAllText(probe, url + Environment.NewLine, Encoding.UTF8); } catch { }
             }
+            if (opt.ContainsKey("browser-no-launch"))
+            {
+                log.Info("Browser launch suppressed by test option; probe recorded.");
+                return;
+            }
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
             catch (Exception e) { MessageBox.Show(this, "Ne mogu da otvorim pregledač:\n" + e.Message + "\n\nOtvorite ručno: " + url, "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
@@ -184,7 +191,11 @@ namespace EkspertizaLauncher
             catch (Exception e) { log.Warn("Recovery warning: " + e.Message); }
             RefreshVersions();
             RefreshLastCheck();
-            StartServerIfNeeded(false);
+
+            await RunStartupUpdateAsync();
+
+            if (!StartServerIfNeeded(false)) return;
+            EnsureMigrationService();
             if (server != null && server.IsRunning) SetStatus("Aplikacija je pokrenuta na http://127.0.0.1:" + cfg.Port + "/");
             if (cfg.CheckIntervalHours > 0)
             {
@@ -196,8 +207,186 @@ namespace EkspertizaLauncher
                 timer.Tick += async delegate { if (!checking && !installing && !rollingBack) await CheckUpdatesAsync(true); };
                 timer.Start();
             }
-            await Task.Delay(350);
-            await CheckUpdatesAsync(true);
+            StartAppUi();
+        }
+
+        bool StartupHealthCheck()
+        {
+            var srv = new HttpStaticServer(appRoot, cfg.Port);
+            try
+            {
+                srv.Start();
+                string body, err;
+                if (!HttpUtil.ProbeSuccess("http://127.0.0.1:" + cfg.Port + "/index.html", 3000, out body, out err)) return false;
+                if (body == null || body.IndexOf("js/app.js", StringComparison.OrdinalIgnoreCase) < 0) return false;
+                var vi = AppVersionInfo.ReadFromFile(appRoot);
+                if (!vi.Found) return false;
+                string vbody, verr;
+                if (!HttpUtil.ProbeSuccess("http://127.0.0.1:" + cfg.Port + "/version.json", 3000, out vbody, out verr)) return false;
+                return vbody != null && vbody.IndexOf(vi.Version, StringComparison.Ordinal) >= 0;
+            }
+            catch (Exception e) { log.Warn("Startup update health check failed: " + e.Message); return false; }
+            finally { try { srv.Stop(); } catch { } }
+        }
+
+        async Task RunStartupUpdateAsync()
+        {
+            if (opt.ContainsKey("no-startup-update")) return;
+            SetStatus("Provera ažuriranja...");
+            try
+            {
+                var probeCfg = cfg.Clone();
+                probeCfg.HttpTimeoutSeconds = Math.Max(3, Math.Min(cfg.HttpTimeoutSeconds, 4));
+                var probeSvc = new UpdateService(probeCfg, appRoot, stateDir, log);
+                var check = await Task.Run(delegate { return probeSvc.CheckForUpdates(false, false, delegate(string m) { SetStatus(m); }); });
+                ApplyCheckResult(check);
+                if (!check.UpdateAvailable || !check.CanInstall)
+                {
+                    SetStatus(check.Message ?? "Aplikacija je ažurna.");
+                    return;
+                }
+                string version = check.Manifest.Version;
+                SetStatus("Pronađeno ažuriranje " + version + "; preuzimam, proveravam i instališem pre pokretanja...");
+                string simulateFailure = opt.ContainsKey("simulate-failure") ? opt["simulate-failure"] : null;
+                installing = true;
+                try
+                {
+                    var outcome = await Task.Run(delegate { return service.InstallLatest(false, delegate(string m) { SetStatus(m); }, delegate { return StartupHealthCheck(); }, simulateFailure, null); });
+                    staged = null; postponed = false;
+                    RefreshVersions();
+                    RefreshLastCheck();
+                    log.Info("Startup update installed before application launch: " + outcome.FromVersion + " -> " + outcome.ToVersion);
+                    SetStatus("Ažuriranje je instalirano: " + outcome.FromVersion + " -> " + outcome.ToVersion + ". Pokrećem aplikaciju...");
+                }
+                finally { installing = false; }
+            }
+            catch (LauncherException e)
+            {
+                RefreshVersions();
+                RefreshLastCheck();
+                if (e.Code == "update-source-missing" || e.Code == "config-error" || e.Code == "network-error" || e.Code == "http-error" || e.Code == "download-failed")
+                {
+                    log.Warn("Startup update check unavailable [" + e.Code + "]: " + e.Message);
+                    SetStatus("Provera ažuriranja trenutno nije moguća; pokrećem instaliranu verziju " + installedVersion + ".");
+                    return;
+                }
+                log.Error("Startup update failed [" + e.Code + "]: " + e.Message);
+                SetStatus("Ažuriranje nije uspelo; prethodna verzija je zadržana. Pokrećem instaliranu verziju.");
+                if (e.Code != "signature-invalid" && e.Code != "manifest-invalid" && !opt.ContainsKey("test-suppress-dialogs"))
+                {
+                    MessageBox.Show(this, "Ažuriranje nije instalirano:\n" + e.Message + "\n\nPrethodna ispravna verzija je sačuvana i biće pokrenuta.", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+            catch (Exception e)
+            {
+                RefreshVersions();
+                RefreshLastCheck();
+                log.Warn("Startup update check failed: " + e.Message);
+                SetStatus("Provera ažuriranja nije uspela; pokrećem instaliranu verziju " + installedVersion + ".");
+            }
+        }
+
+        void EnsureMigrationService()
+        {
+            if (migration != null || server == null) return;
+            string token = opt.ContainsKey("migration-token") ? opt["migration-token"] : null;
+            migration = new MigrationService(stateDir, cfg.Port, log, token);
+            server.ApiHandler = migration;
+        }
+
+        string WebView2UserDataFolder()
+        {
+            string root = Path.GetFullPath(appRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string child = Path.GetFullPath(Path.Combine(stateDir, "WebView2"));
+            if (child.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            {
+                log.Warn("StateDir is inside appRoot; WebView2 User Data Folder uses LOCALAPPDATA to survive updates.");
+                child = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EkspertizaLauncher", "WebView2");
+            }
+            return child;
+        }
+
+        void StartAppUi()
+        {
+            if (appStarted) return;
+            appStarted = true;
+            if (opt.ContainsKey("external-browser"))
+            {
+                log.Info("External browser requested by option; WebView2 not started.");
+                OpenBrowser();
+                return;
+            }
+            string runtimeVersion = "", runtimeError = "";
+            bool runtimeOk = !opt.ContainsKey("webview2-simulate-missing") && WebView2Support.IsRuntimeAvailable(out runtimeVersion, out runtimeError);
+            if (!runtimeOk)
+            {
+                log.Warn("WebView2 Runtime unavailable: " + runtimeError);
+                WebView2Unavailable(runtimeError);
+                return;
+            }
+            string baseUrl = "http://127.0.0.1:" + cfg.Port + "/";
+            string startUrl = baseUrl;
+            if (migration != null && !migration.IsCompleted)
+                startUrl = baseUrl + "ui/migration.html#target=" + Uri.EscapeDataString(migration.Token);
+            ShowWebView2Window(startUrl, runtimeVersion);
+        }
+
+        void ShowWebView2Window(string startUrl, string runtimeVersion)
+        {
+            string dataFolder = WebView2UserDataFolder();
+            WebView2Form f = null;
+            f = new WebView2Form(appRoot, exeDir, stateDir, dataFolder, startUrl, cfg.Port, runtimeVersion, opt, log,
+                delegate(string message)
+                {
+                    log.Error("WebView2 startup failed: " + message);
+                    if (appForm == f) appForm = null;
+                    SafeUi(delegate
+                    {
+                        ShowInTaskbar = true;
+                        Show();
+                        MessageBox.Show(this, message + "\n\nAplikacija će biti otvorena u podrazumevanom pregledaču.", "Ekspertiza — WebView2", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        OpenBrowser();
+                    });
+                });
+            appForm = f;
+            f.FormClosed += delegate
+            {
+                if (appForm == f)
+                {
+                    appForm = null;
+                    if (!IsDisposed) Close();
+                }
+            };
+            ShowInTaskbar = false;
+            Hide();
+            f.Show();
+        }
+
+        void WebView2Unavailable(string detail)
+        {
+            if (opt.ContainsKey("webview2-fallback-browser"))
+            {
+                log.Warn("WebView2 Runtime missing; test option falls back to default browser.");
+                OpenBrowser();
+                return;
+            }
+            DialogResult r = MessageBox.Show(this,
+                "Ekspertiza koristi Microsoft Edge WebView2 Runtime, koji nije dostupan na ovom računaru.\n\n" +
+                "Da — otvori Microsoft stranicu za instalaciju WebView2 Runtime-a\n" +
+                "Ne — pokreni aplikaciju u podrazumevanom pregledaču\n" +
+                "Otkaži — zatvori Ekspertizu\n\nDetalj: " + detail,
+                "Ekspertiza — WebView2 Runtime", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+            if (r == DialogResult.Yes)
+            {
+                try { Process.Start(new ProcessStartInfo(WebView2Support.DownloadUrl) { UseShellExecute = true }); }
+                catch (Exception e) { log.Warn("Could not open WebView2 download page: " + e.Message); }
+            }
+            else if (r == DialogResult.No)
+            {
+                log.Warn("WebView2 Runtime unavailable; user selected external browser fallback.");
+                appStarted = true;
+                OpenBrowser();
+            }
         }
 
         void ApplyCheckResult(UpdateCheckResult r)

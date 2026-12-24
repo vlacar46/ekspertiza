@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekspertiza — prenos podataka</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f3f5f8; color: #1e2530; }
+  main { max-width: 760px; margin: 36px auto; padding: 0 18px; }
+  .card { background: #fff; border: 1px solid #d7dee8; border-radius: 10px; padding: 24px 26px; box-shadow: 0 8px 28px rgba(20,35,60,.08); }
+  h1 { font-size: 21px; margin: 0 0 10px; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+  p { line-height: 1.5; margin: 8px 0; font-size: 14px; }
+  .muted { color: #5d6877; font-size: 13px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  button { font: inherit; padding: 9px 14px; border-radius: 6px; border: 1px solid #b8c3d2; background: #fff; cursor: pointer; }
+  button.primary { background: #174a7c; border-color: #174a7c; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  td, th { text-align: left; border-bottom: 1px solid #e5e9ef; padding: 6px 8px; }
+  td:last-child, th:last-child { text-align: right; }
+  .ok { color: #17643b; font-weight: 600; }
+  .err { color: #9f2020; font-weight: 600; white-space: pre-wrap; }
+  .box { margin-top: 14px; padding: 10px 12px; border-radius: 6px; background: #eef3f8; border: 1px solid #d7e2ee; font-size: 13px; word-break: break-word; }
+  .hidden { display: none; }
+  code { background: #f1f4f8; padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1 id="title">Ekspertiza — prenos podataka</h1>
+    <p id="intro" class="muted">Prenos lokalne baze iz postojećeg pregledača u WebView2 profil. Originalni podaci se ne menjaju niti brišu.</p>
+    <div id="msg" class="box hidden"></div>
+    <div id="error" class="err hidden"></div>
+
+    <section id="sourceSection" class="hidden">
+      <p>Ova stranica je otvorena u pregledaču u kome je Ekspertiza do sada radila. Podaci se čitaju read-only iz IndexedDB baze <code>ekspertiza-v5</code>.</p>
+      <div class="actions">
+        <button id="btnPrepare" class="primary" type="button">Pripremi podatke za prenos</button>
+        <button id="btnUpload" class="primary hidden" type="button" disabled>Pošalji podatke u Ekspertizu</button>
+      </div>
+      <div id="sourceSummary"></div>
+    </section>
+
+    <section id="targetSection" class="hidden">
+      <p>Ekspertiza je otvorena u novom WebView2 profilu. Za automatski prenos otvorite stari pregledač, pripremite podatke i sačekajte da se pojave ovde. Originalna baza u starom pregledaču ostaje netaknuta.</p>
+      <div class="actions">
+        <button id="btnOpenSource" class="primary" type="button">Otvori stari pregledač za prenos</button>
+        <button id="btnImport" class="primary hidden" type="button">Uvezi primljene podatke u WebView2</button>
+      </div>
+      <div id="targetSummary"></div>
+      <p class="muted">Ručna opcija: ako automatski prenos nije dostupan, možete uvesti ranije izvezen backup JSON fajl.</p>
+      <div class="actions">
+        <label>
+          <input id="fileImport" type="file" accept="application/json,.json">
+        </label>
+      </div>
+      <div class="actions">
+        <button id="btnSkip" type="button">Preskoči i pokreni praznu aplikaciju</button>
+        <button id="btnContinueExisting" class="primary hidden" type="button">Nastavi na postojeću bazu</button>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="../js/storage.js"></script>
+<script src="./migration.js"></script>
+</body>
+</html>

@@ -426,5 +426,38 @@ window.EkspertizaDB = (() => {
     try{if(navigator.storage?.persisted)persisted=await navigator.storage.persisted();}catch(e){}
     return{estimate,persisted};
   }
-  return{init,getLocal,peekLocal,setLocal,setLocalOwned,setLocals,flush,lastWriteFailure,getPhotos,savePhotos,deletePhotos,exportSnapshot:makeSnapshot,autoBackup,listBackups,getBackup,restoreSnapshot,saveImportedBackup,validateSnapshot,stats,storageStatus};
+
+  /* ---------- one-time browser -> WebView2 profile migration (atomic; replaces all local stores) ---------- */
+  async function importMigrationStores(stores){
+    if(!stores||typeof stores!=='object'||!Array.isArray(stores.kv)||!Array.isArray(stores.photos)||!Array.isArray(stores.backups))
+      throw new Error('Migration paket nema kompletne store-ove (kv, photos, backups).');
+    const snapshot={format:'ekspertiza-backup',version:5,kv:stores.kv,photos:stores.photos};
+    const shape=snapshotShapeError(snapshot); if(shape) throw new Error(shape);
+    const backups=stores.backups;
+    for(let i=0;i<stores.kv.length;i++){const x=stores.kv[i];if(!x||typeof x.key!=='string'||!x.key)throw new Error('Neispravan kv zapis u migraciji.');}
+    for(let i=0;i<stores.photos.length;i++){const x=stores.photos[i];if(!x||typeof x.key!=='string'||!x.key||!Array.isArray(x.photos))throw new Error('Neispravan zapis fotografija u migraciji.');}
+    for(let i=0;i<backups.length;i++){
+      const b=backups[i];
+      if(!b||typeof b.id!=='string'||!b.id||typeof b.createdAt!=='string'||typeof b.kind!=='string'||!b.snapshot||typeof b.snapshot!=='object')
+        throw new Error('Neispravan zapis rezervne kopije u migraciji.');
+      const bs=snapshotShapeError(b.snapshot); if(bs) throw new Error('Neispravna rezervna kopija u migraciji: '+bs);
+    }
+    return enqueue('importMigrationStores', async()=>{
+      const d=await open(),tx=d.transaction([STORES.kv,STORES.photos,STORES.backups],'readwrite');
+      try{
+        const kv=tx.objectStore(STORES.kv),ph=tx.objectStore(STORES.photos),bk=tx.objectStore(STORES.backups);
+        kv.clear();ph.clear();bk.clear();
+        stores.kv.forEach(x=>kv.put({key:x.key,value:x.value}));
+        stores.photos.forEach(x=>ph.put(x));
+        backups.forEach(x=>bk.put(x));
+        await txDone(tx);
+      }catch(e){try{tx.abort()}catch(_){}throw e}
+      cache.clear();stores.kv.forEach(x=>cache.set(x.key,clone(x.value)));
+      backupMetaCache=backups.map(x=>({id:x.id,createdAt:x.createdAt,kind:x.kind})).sort(byId);
+      writeMetaStorage(backupMetaCache);
+      dirty=true;changeSeq++;
+      return true;
+    });
+  }
+  return{init,getLocal,peekLocal,setLocal,setLocalOwned,setLocals,flush,lastWriteFailure,getPhotos,savePhotos,deletePhotos,exportSnapshot:makeSnapshot,autoBackup,listBackups,getBackup,restoreSnapshot,saveImportedBackup,importMigrationStores,validateSnapshot,stats,storageStatus};
 })();

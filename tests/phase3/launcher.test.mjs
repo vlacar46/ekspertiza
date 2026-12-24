@@ -878,3 +878,6 @@ test('Phase 3.2 shortcut icon priority: app icon wins, dev root icon fallback, b
     await waitPortFree(PORT, 5000);
   }
 });
+
+import { registerWebView2Tests } from './webview2-cases.mjs';
+registerWebView2Tests(test);

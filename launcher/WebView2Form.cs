@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace EkspertizaLauncher
+{
+    internal static class WebView2Support
+    {
+        public const string DownloadUrl = "https://developer.microsoft.com/microsoft-edge/webview2/";
+
+        public static bool IsRuntimeAvailable(out string version, out string error)
+        {
+            version = "";
+            error = "";
+            try
+            {
+                version = CoreWebView2Environment.GetAvailableBrowserVersionString();
+                if (string.IsNullOrEmpty(version))
+                {
+                    error = "Microsoft Edge WebView2 Runtime nije dostupan.";
+                    return false;
+                }
+                return true;
+            }
+            catch (WebView2RuntimeNotFoundException e)
+            {
+                error = e.Message;
+                return false;
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+                return false;
+            }
+        }
+    }
+
+    internal class WebView2Form : Form
+    {
+        readonly string appRoot, exeDir, stateDir, userDataFolder, startUrl, runtimeVersion;
+        readonly int port;
+        readonly Dictionary<string, string> opt;
+        readonly Logger log;
+        readonly Action<string> onStartupFailure;
+        WebView2 webView;
+        Icon windowIcon;
+        bool initialized, scriptExecuted, closingByFailure;
+
+        public WebView2Form(string appRootPath, string exeDirPath, string stateDirPath, string webViewDataFolder,
+            string startUrlValue, int portNumber, string runtimeVersionValue, Dictionary<string, string> options,
+            Logger logger, Action<string> onFailure)
+        {
+            appRoot = appRootPath;
+            exeDir = exeDirPath;
+            stateDir = stateDirPath;
+            userDataFolder = webViewDataFolder;
+            startUrl = startUrlValue;
+            port = portNumber;
+            runtimeVersion = runtimeVersionValue;
+            opt = options;
+            log = logger;
+            onStartupFailure = onFailure;
+
+            Text = "Ekspertiza";
+            Name = "Ekspertiza";
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(1180, 780);
+            MinimumSize = new Size(720, 520);
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimizeBox = true;
+            ShowInTaskbar = true;
+            BackColor = Color.White;
+            AutoScaleMode = AutoScaleMode.Dpi;
+            try
+            {
+                string iconPath = DesktopShortcut.ResolveIconPathForWindow(exeDir, log);
+                if (File.Exists(iconPath))
+                {
+                    windowIcon = new Icon(iconPath);
+                    Icon = windowIcon;
+                }
+            }
+            catch (Exception e) { log.Warn("Application window icon could not be loaded: " + e.Message); }
+
+            webView = new WebView2();
+            webView.Dock = DockStyle.Fill;
+            webView.DefaultBackgroundColor = Color.White;
+            webView.AllowExternalDrop = true;
+            Controls.Add(webView);
+
+            Shown += async delegate { FitToWorkingArea(); await InitializeAsync(); };
+            FormClosing += OnFormClosing;
+        }
+
+        void FitToWorkingArea()
+        {
+            try
+            {
+                Rectangle wa = Screen.FromControl(this).WorkingArea;
+                int w = Math.Min(Width, Math.Max(MinimumSize.Width, wa.Width));
+                int h = Math.Min(Height, Math.Max(MinimumSize.Height, wa.Height));
+                if (w < Width || h < Height)
+                {
+                    Size = new Size(w, h);
+                    Location = new Point(wa.Left + Math.Max(0, (wa.Width - Width) / 2), wa.Top + Math.Max(0, (wa.Height - Height) / 2));
+                }
+            }
+            catch { }
+        }
+
+        async System.Threading.Tasks.Task InitializeAsync()
+        {
+            if (initialized) return;
+            initialized = true;
+            try
+            {
+                log.Info("WebView2 initializing (runtime " + runtimeVersion + ", userDataFolder=" + userDataFolder + ")");
+                Directory.CreateDirectory(userDataFolder);
+                var env = await CoreWebView2Environment.CreateAsync(null, userDataFolder, null);
+                await webView.EnsureCoreWebView2Async(env);
+                var core = webView.CoreWebView2;
+                ConfigureSettings(core);
+                core.NavigationStarting += OnNavigationStarting;
+                core.NavigationCompleted += OnNavigationCompleted;
+                core.NewWindowRequested += OnNewWindowRequested;
+                core.PermissionRequested += OnPermissionRequested;
+                core.DownloadStarting += OnDownloadStarting;
+                webView.CoreWebView2InitializationCompleted += delegate { };
+                webView.ZoomFactor = 1.0;
+                log.Info("WebView2 initialized; opening " + startUrl);
+                webView.Source = new Uri(startUrl);
+            }
+            catch (Exception e)
+            {
+                log.Error("WebView2 initialization failed: " + e.Message);
+                FailStartup("WebView2 nije mogao da se pokrene: " + e.Message);
+            }
+        }
+
+        void ConfigureSettings(CoreWebView2 core)
+        {
+            var s = core.Settings;
+            s.AreDevToolsEnabled = false;
+            s.AreDefaultContextMenusEnabled = false;
+            s.AreDefaultScriptDialogsEnabled = true;
+            s.IsWebMessageEnabled = false;
+            s.AreHostObjectsAllowed = false;
+            s.AreBrowserAcceleratorKeysEnabled = false;
+            s.IsZoomControlEnabled = false;
+            s.IsStatusBarEnabled = false;
+            s.IsBuiltInErrorPageEnabled = false;
+            s.IsGeneralAutofillEnabled = false;
+            s.IsPasswordAutosaveEnabled = false;
+            s.IsPinchZoomEnabled = false;
+            s.IsSwipeNavigationEnabled = false;
+        }
+
+        bool IsLocalAppUri(string uriText)
+        {
+            Uri u;
+            if (!Uri.TryCreate(uriText, UriKind.Absolute, out u)) return false;
+            return string.Equals(u.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(u.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase)
+                && u.Port == port;
+        }
+
+        bool IsExternalUri(string uriText)
+        {
+            Uri u;
+            if (!Uri.TryCreate(uriText, UriKind.Absolute, out u)) return false;
+            return string.Equals(u.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(u.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(u.Scheme, Uri.UriSchemeMailto, StringComparison.OrdinalIgnoreCase);
+        }
+
+        void OpenExternal(string uriText)
+        {
+            try
+            {
+                string externalProbe = opt.ContainsKey("webview2-external-probe") ? opt["webview2-external-probe"] : null;
+                if (!string.IsNullOrEmpty(externalProbe))
+                {
+                    File.AppendAllText(Path.GetFullPath(externalProbe), uriText + Environment.NewLine, Encoding.UTF8);
+                    log.Info("External URI recorded by test option: " + uriText);
+                    return;
+                }
+                log.Info("Opening external URI in default browser: " + uriText);
+                Process.Start(new ProcessStartInfo(uriText) { UseShellExecute = true });
+            }
+            catch (Exception e) { log.Warn("Could not open external URI: " + e.Message); }
+        }
+
+        void OnNavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
+        {
+            if (IsLocalAppUri(e.Uri)) return;
+            if (IsExternalUri(e.Uri)) OpenExternal(e.Uri);
+            else log.Warn("Blocked WebView2 navigation: " + e.Uri);
+            e.Cancel = true;
+        }
+
+        void OnNewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)
+        {
+            e.Handled = true;
+            if (IsLocalAppUri(e.Uri))
+            {
+                try { webView.CoreWebView2.Navigate(e.Uri); } catch { }
+                return;
+            }
+            if (IsExternalUri(e.Uri)) OpenExternal(e.Uri);
+            else log.Warn("Blocked WebView2 popup: " + e.Uri);
+        }
+
+        void OnPermissionRequested(object sender, CoreWebView2PermissionRequestedEventArgs e)
+        {
+            e.State = CoreWebView2PermissionState.Deny;
+        }
+
+        void OnDownloadStarting(object sender, CoreWebView2DownloadStartingEventArgs e)
+        {
+            string dir = opt.ContainsKey("webview2-download-dir") ? opt["webview2-download-dir"] : null;
+            if (string.IsNullOrEmpty(dir)) return;
+            try
+            {
+                dir = Path.GetFullPath(dir);
+                Directory.CreateDirectory(dir);
+                string name = Path.GetFileName(e.ResultFilePath);
+                if (string.IsNullOrEmpty(name)) name = "download.bin";
+                log.Info("WebView2 test download: " + name);
+                e.ResultFilePath = Path.Combine(dir, name);
+            }
+            catch (Exception ex) { log.Warn("WebView2 test download directory could not be applied: " + ex.Message); }
+        }
+
+        async void OnNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
+        {
+            if (!e.IsSuccess)
+            {
+                if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                string msg = "Aplikacija nije mogla da se učita (WebView2: " + e.WebErrorStatus + ").";
+                log.Error(msg);
+                if (!closingByFailure) FailStartup(msg);
+                return;
+            }
+            try
+            {
+                string current = webView.CoreWebView2.Source;
+                log.Info("WebView2 navigation completed: " + current);
+                string probe = opt.ContainsKey("webview2-probe") ? opt["webview2-probe"] : null;
+                if (!string.IsNullOrEmpty(probe))
+                {
+                    var o = new Dictionary<string, object>();
+                    o["ok"] = true;
+                    o["url"] = current;
+                    o["windowTitle"] = Text;
+                    o["windowHasIcon"] = Icon != null;
+                    o["title"] = webView.CoreWebView2.DocumentTitle ?? "";
+                    o["runtimeVersion"] = runtimeVersion;
+                    o["userDataFolder"] = userDataFolder;
+                    FileUtil.WriteAllTextAtomic(Path.GetFullPath(probe), MiniJson.Stringify(o) + Environment.NewLine);
+                }
+                if (!scriptExecuted && opt.ContainsKey("webview2-test-script"))
+                {
+                    string scriptPath = opt["webview2-test-script"];
+                    if (!File.Exists(scriptPath)) throw new Exception("WebView2 test script not found: " + scriptPath);
+                    scriptExecuted = true;
+                    string script = File.ReadAllText(scriptPath, Encoding.UTF8);
+                    await webView.CoreWebView2.ExecuteScriptAsync(script);
+                    if (opt.ContainsKey("webview2-test-result"))
+                    {
+                        // Test scripts run asynchronously and publish their final value on window.__EKS_TEST_RESULT.
+                        DateTime deadline = DateTime.UtcNow.AddMilliseconds(90000);
+                        while (!IsDisposed && DateTime.UtcNow < deadline)
+                        {
+                            string r = await webView.CoreWebView2.ExecuteScriptAsync("window.__EKS_TEST_RESULT === undefined ? null : window.__EKS_TEST_RESULT");
+                            if (!string.IsNullOrEmpty(r) && r != "null")
+                            {
+                                FileUtil.WriteAllTextAtomic(Path.GetFullPath(opt["webview2-test-result"]), r + Environment.NewLine);
+                                break;
+                            }
+                            await System.Threading.Tasks.Task.Delay(25);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error("WebView2 post-navigation step failed: " + ex.Message);
+            }
+        }
+
+        void FailStartup(string message)
+        {
+            if (closingByFailure) return;
+            closingByFailure = true;
+            if (onStartupFailure != null) onStartupFailure(message);
+            try { Close(); } catch { }
+        }
+
+        void OnFormClosing(object sender, FormClosingEventArgs e)
+        {
+            try
+            {
+                if (webView != null)
+                {
+                    if (webView.CoreWebView2 != null)
+                    {
+                        try { webView.CoreWebView2.Stop(); } catch { }
+                    }
+                    try { webView.Dispose(); } catch { }
+                }
+            }
+            catch { }
+            if (windowIcon != null) { try { windowIcon.Dispose(); } catch { } windowIcon = null; }
+        }
+    }
+}

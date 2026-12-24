@@ -86,7 +86,7 @@ namespace EkspertizaLauncher
             {
                 if (gui)
                 {
-                    return RunGuiMode(appRoot, stateDir, cfg, opt, log);
+                    return RunGuiMode(appRoot, exeDir, stateDir, cfg, opt, log);
                 }
                 if (serve)
                 {
@@ -396,6 +396,8 @@ namespace EkspertizaLauncher
                 throw new LauncherException("app-not-found", "Aplikacija (index.html) nije pronađena u folderu: " + appRoot);
             var vi = AppVersionInfo.ReadFromFile(appRoot);
             var server = new HttpStaticServer(appRoot, cfg.Port);
+            var migrationServe = new MigrationService(stateDir, cfg.Port, log, opt.ContainsKey("migration-token") ? opt["migration-token"] : null);
+            server.ApiHandler = migrationServe;
             try { server.Start(); }
             catch (LauncherException e)
             {
@@ -427,7 +429,7 @@ namespace EkspertizaLauncher
             finally { server.Stop(); }
         }
 
-        static int RunGuiMode(string appRoot, string stateDir, LauncherConfig cfg, Dictionary<string, string> opt, Logger log)
+        static int RunGuiMode(string appRoot, string exeDir, string stateDir, LauncherConfig cfg, Dictionary<string, string> opt, Logger log)
         {
             bool created;
             heldMutex = new Mutex(true, MutexName, out created);
@@ -442,7 +444,7 @@ namespace EkspertizaLauncher
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                var form = new LauncherForm(appRoot, stateDir, cfg, opt, log);
+                var form = new LauncherForm(appRoot, exeDir, stateDir, cfg, opt, log);
                 Application.Run(form);
                 return 0;
             }
@@ -460,9 +462,12 @@ namespace EkspertizaLauncher
         static string UsageText()
         {
             return "EkspertizaLauncher " + LauncherInfo.LauncherVersion + "\n" +
-                "GUI (bez argumenata): pokreće lokalni server na 127.0.0.1:8080, ne otvara pregledač automatski i pravi Desktop prečicu ako ne postoji.\n" +
+                "GUI (bez argumenata): proverava i po potrebi instalira ažuriranje pre pokretanja, pokreće server na 127.0.0.1:8080 i prikazuje Ekspertizu u WebView2 prozoru.\n" +
                 "Opcije: --root <app folder> --state <folder> --config <json> --port <n> --manifest-url <url> --public-key <xml> --result <json>\n" +
                 "--desktop-dir <folder> / --no-desktop-shortcut / --browser-probe <file> / --shortcut-test-delay-ms <n> : testni hook-ovi\n" +
+                "--webview2-probe <file> / --webview2-test-script <file> / --webview2-test-result <file> / --migration-token <token> : testni hook-ovi\n" +
+                "--external-browser : pokreni aplikaciju u podrazumevanom pregledaču umesto WebView2 prozora\n" +
+                "--no-startup-update : preskoči proveru ažuriranja pre pokretanja (testno/dijagnostički)\n" +
                 "--serve            : samo lokalni server (za testove/headless), bez GUI\n" +
                 "--check-update     : proveri ažuriranja (dodaj --download za preuzimanje i verifikaciju)\n" +
                 "--install-update   : preuzmi, verifikuj i instaliraj ažuriranje uz rollback\n" +

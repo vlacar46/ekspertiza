@@ -11,8 +11,8 @@ document-generator/database-schema changes. `x.bat` is preserved unchanged for t
 - The app is served over HTTP from loopback, not `file://`. IndexedDB `ekspertiza-v5` (version 1, stores `podaci`,
   `fotografije`, `rezervne_kopije`) is scoped to origin `http://127.0.0.1:8080`; `x.bat bench` intentionally uses
   `localhost` for a separate origin.
-- Service worker `sw.js` caches app assets + CDN libraries for offline use (cache `ekspertiza-v60-20261224-phase3`
-  after Phase 3; version.json included).
+- Service worker `sw.js` caches app assets + CDN libraries for offline use (cache `ekspertiza-v61-20261224-webview2`;
+  never caches `/api/` or cross-origin requests; `version.json` included).
 - **Origin is never changed by the launcher**: it binds exclusively to `127.0.0.1:8080`. Changing scheme/host/port would
   make existing browser IndexedDB inaccessible; therefore port conflicts fail with a clear error instead of silently
   choosing another port. Existing `x.bat` server at the same origin is detected and reused (no duplicate server).
@@ -21,31 +21,33 @@ document-generator/database-schema changes. `x.bat` is preserved unchanged for t
 
 | File | Purpose |
 | --- | --- |
-| `EkspertizaLauncher.exe` (`bin/`) | Compiled C# WinForms launcher (`.NET Framework 4.x`, built-in Windows compiler, ~100 KB) |
+| `EkspertizaLauncher.exe` (`bin/`) | Compiled C# WinForms launcher (`.NET Framework 4.x`, built-in Windows compiler, ~136 KB) plus WebView2 SDK/loader files from `lib/webview2/` |
 | `Program.cs` | CLI modes + startup/mutex/port resolution + GUI entry |
-| `LauncherApp.cs` | WinForms UI: installed/available version, status, last check, notes, buttons Open/Check/Download+Install/Postpone/Rollback, periodic checks, background download, confirm before install, safe server stop/restart; does not open browser automatically |
+| `LauncherApp.cs` | WinForms launcher UI/control: recovery, startup update check/install before app, web update UI, server lifecycle, WebView2/fallback/migration orchestration; does not open a browser automatically |
+| `WebView2Form.cs` | Embedded Edge WebView2 application window `Ekspertiza` (standard resizable Windows frame/icon; local-origin navigation only; external links to default browser; DevTools/context menus/browser accelerator keys/zoom disabled; persistent User Data Folder in `stateDir\WebView2`); `--external-browser` and runtime-missing fallback to default browser |
+| `MigrationService.cs` | Loopback `/api/migration/*` exchange for one-time browser→WebView2 data transfer; per-session token, Host/Origin checks, temporary pending snapshot, no-store responses, completion marker in `stateDir\migration` |
 | `DesktopShortcut.cs` | First-start creation of `%Desktop%\Ekspertiza.lnk` via Windows Script Host `WScript.Shell`; saves to a unique temporary `.lnk` in the same Desktop folder and publishes with non-overwriting `File.Move`; leaves existing shortcut untouched, resolves icon as `<exeDir>\app\icon.ico` first then development project-root `icon.ico` (nearest ancestor with `index.html`), warns if both are missing, logs failures without blocking startup, cleans temp files in `finally` |
-| `HttpStaticServer.cs` | Minimal loopback-only static HTTP server (TcpListener on `127.0.0.1`, no admin/URL-ACL), MIME types, path traversal guard, GET/HEAD only |
+| `HttpStaticServer.cs` | Minimal loopback-only static HTTP server (TcpListener on `127.0.0.1`, no admin/URL-ACL), MIME types, path traversal guard, GET/HEAD static only; `/api/migration/*` delegated to strict handler |
 | `LauncherCore.cs` | TLS/hash/files/HTTP helpers, `RSACryptoServiceProvider` manifest signature verification, logger |
 | `UpdateService.cs` | Version check, staging/download/verification, ZIP validation/extraction, atomic install/rollback/recovery |
 | `Models.cs`, `MiniJson.cs` | Dependency-free JSON parser/writer, semver compare, manifest/config validation |
 | `TrustedPublicKey.cs` | Embedded production RSA-3072 public key XML (private key kept outside repository) |
-| `build.ps1` | Rebuilds exe with `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe` (no SDK/NuGet) |
+| `build.ps1` | Rebuilds exe with `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe` (no SDK); vendors WebView2 SDK DLLs/loader from `launcher/lib/webview2/` beside the exe |
+| `lib/webview2/` | Vendored Microsoft.Web.WebView2 SDK 1.0.4402.50 (`Core.dll`, `WinForms.dll`, `WebView2Loader.dll`, license/notice); WebView2 Runtime 159.0.4402.72 tested on this machine |
+| `ui/migration.html`, `ui/migration.js` | Read-only source snapshot page in the old browser and verified target import page in WebView2; includes `podaci`, `fotografije` and `rezervne_kopije`, SHA-256 whole-data digest/count checks and retry safety |
 | `release.mjs`, `release-lib.mjs` | Release ZIP builder (deterministic deflate ZIP, production-only files) + RSA PKCS#1 v1.5 SHA-256 signing of exact `latest.json` bytes |
 | `keygen.mjs` | Generates RSA release keypair outside repository; optional public key C# output |
 | `launcher.config.example.json` | Example config (`UpdateManifestUrl`, port, intervals, optional key override; `AutoOpenBrowser: false`, legacy `true` ignored) |
 
-Technology/dependencies: C#/.NET Framework built-ins (`System`, `System.Core`, `System.Windows.Forms`, `System.Drawing`,
-`System.IO.Compression`, `System.IO.Compression.FileSystem`) + Node.js built-ins for release tooling/tests. No Electron,
-no npm packages, no paid services, no server/backend. True self-contained single-file .NET publish was not practical in this
-environment because no .NET SDK was installed (only built-in csc/.NET Framework runtime); the exe requires only the standard
-Windows 10/11 .NET Framework 4.x runtime (no manual runtime install by user). A source `.cs` build script is provided.
+Technology/dependencies: C#/.NET Framework 4.8 built-ins (`System`, `System.Core`, `System.Windows.Forms`, `System.Drawing`,
+`System.IO.Compression`, `System.IO.Compression.FileSystem`) plus vendored Microsoft.Web.WebView2 1.0.4402.50 DLLs/loader
+in `launcher/lib/webview2/`; Windows WebView2 Runtime is required for the embedded window (fallback to default browser if
+missing). Node.js built-ins are used for release tooling/tests. No Electron, no npm packages, no paid services, no
+server/backend. A source `.cs` build script is provided.
 
 Launcher modes:
-- No args (GUI): starts server on `127.0.0.1:8080`, does NOT open a browser automatically (browser is opened only via
-  the explicit "Otvori aplikaciju" button), creates `Ekspertiza.lnk` on the actual Windows Desktop known folder if
-  missing (existing shortcut left untouched; failures logged without blocking startup), checks updates in background,
-  downloads/verifies in background, notifies ready, allows postpone/install/rollback.
+- No args (GUI): checks/stages/installs an available signed update before starting the application, then starts server on `127.0.0.1:8080` and opens the embedded WebView2 window `Ekspertiza` (no automatic external browser; if WebView2 Runtime is missing or `--external-browser` is used, falls back to the default browser), creates `Ekspertiza.lnk` on the actual Windows Desktop known folder if missing (existing shortcut left untouched; failures logged without blocking startup). On first WebView2 start without migration marker it opens `ui/migration.html` to transfer existing browser data; old browser data is only read and never changed/deleted; import is verified by digest/counts before marked complete.
+- Startup update order: short check → if update, download/verify/install/health-check → only then server/WebView2; failed update rolls back and starts previous valid version; offline/unavailable update does not block existing app.
 - `--serve` (headless static server; used by tests/automation; keeps running until killed)
 - `--check-update [--download]` (verifies signed manifest; optional stage/download)
 - `--install-update` (check → download → verify → backup → stage → swap → verify → start/health-check → active; rollback on failure)
@@ -53,8 +55,13 @@ Launcher modes:
 - `--status` (installed version, launcher/port state; also recovers interrupted installation)
 - Common options: `--root <app folder>`, `--state <state folder>`, `--config <json>`, `--port <n>` (default 8080),
   `--manifest-url`, `--public-key`, `--allow-downgrade`, `--simulate-failure <phase>`, `--simulate-crash <phase>`,
-  `--desktop-dir <folder>`, `--no-desktop-shortcut`, `--browser-probe <file>`, `--shortcut-test-delay-ms <n>`
-  (test hooks), `--result <json>` (machine-readable result).
+  `--desktop-dir <folder>`, `--no-desktop-shortcut`, `--browser-probe <file>`, `--shortcut-test-delay-ms <n>`,
+  `--external-browser`, `--no-startup-update`, `--migration-token <token>`, `--webview2-probe <file>`,
+  `--webview2-external-probe <file>`, `--webview2-test-script <file>`, `--webview2-test-result <file>`,
+  `--webview2-download-dir <folder>`, `--webview2-simulate-missing`, `--webview2-fallback-browser`,
+  `--browser-no-launch`, `--test-suppress-dialogs`, `--result <json>` (primarily test hooks).
+- WebView2 User Data Folder: `<stateDir>\WebView2` (persistent; falls back to `%LOCALAPPDATA%\EkspertizaLauncher\WebView2`
+  if `StateDir` is inside `appRoot`), never deleted by web app updates.
 - `AutoOpenBrowser` is deprecated/ignored: the example/default is `false`, and an older config with `true` logs a
   warning and still does not open a browser automatically on startup, install completion or rollback.
 - Default layout: exe directory contains `app/` (web application files) and `launcher.config.json`; state defaults to
@@ -67,9 +74,11 @@ Launcher modes:
   `releaseDate`, optional `notes`). No duplicate app version in launcher/config; installed version is read from
   `<appRoot>/version.json`; release tool copies/validates it; package verification requires package `version.json` to
   equal signed manifest `version`.
-- Current version: **5.1.0** (`releaseId` `2026.12.24-phase3.2`, `releaseDate` `2026-12-24`).
+- Current version: **5.1.1** (`releaseId` `2026.12.24-phase3.3`, `releaseDate` `2026-12-24`).
+- 5.1.1 launcher: startup checks/stages/installs an update before starting server/WebView2; WebView2 window (`launcher/WebView2Form.cs`, SDK binaries in `launcher/lib/webview2/`); User Data Folder under `stateDir\WebView2`; external browser fallback if runtime is missing; read-only browser→WebView2 migration via `ui/migration.html`/`ui/migration.js` and loopback `/api/migration/*`. Existing browser data is never modified by migration; original backup downloads remain compatible. Original 5.1.0 build was not published; 5.1.1 is the first package to carry WebView2 support.
 - Update manifest (`latest.json`, signed) schema:
   `{schema:1, app:"ekspertiza", version, releaseId, releaseDate, notes, package:{url, filename, size, sha256}}`.
+- Web package updates change `app/` web files only; launcher EXE and WebView2 SDK/DLL runtime files are delivered separately with the desktop/install handover package (and verified by the installer/operator), not through the web update ZIP. Startup update always verifies signature/SHA/ZIP and health-checks before opening WebView2.
 - Semver comparison: newer only installs updates; equal is "up-to-date"; older is rejected unless explicit
   `--allow-downgrade`/`--allow-rollback` (manual rollback command is separate explicit authorization).
 
@@ -169,17 +178,20 @@ falling through to dashboard; setup wizard Esc-protected.
 
 ## Clean Windows computer installation procedure (manual)
 
-1. Copy `EkspertizaLauncher.exe` + a real `launcher.config.json` into a user-writable folder (e.g.
-   `C:\Users\<user>\Ekspertiza\`); create `app\` next to it and extract `Ekspertiza-5.1.0.zip` into `app\`.
-   Close any old `x.bat`/Python server first (port 8080 must be free). No admin rights needed; only built-in
-   .NET Framework 4.8 (present on Windows 10/11) is required.
-2. Double-click `EkspertizaLauncher.exe`: GUI shows installed version 5.1.0 and starts the local server on
-   `http://127.0.0.1:8080/`; no browser is opened automatically. On first run the actual Windows Desktop folder
-   (`DesktopDirectory`, including redirected OneDrive Desktop) gets `Ekspertiza.lnk` targeting the running exe with
-   working directory = exe folder and icon `app\icon.ico`; if `Ekspertiza.lnk` already exists it is left untouched.
-   Click "Otvori aplikaciju" (or open `http://127.0.0.1:8080/` manually) and verify existing data on that origin; if
-   migrating from `x.bat`, it is the same origin (close `x.bat` first). An older config with `AutoOpenBrowser: true`
-   must still not open a browser automatically.
+1. Copy `EkspertizaLauncher.exe`, `launcher.config.json`, `Microsoft.Web.WebView2.Core.dll`,
+   `Microsoft.Web.WebView2.WinForms.dll`, `WebView2Loader.dll` (+ licence files) into a user-writable folder (e.g.
+   `C:\Users\<user>\Ekspertiza\`); create `app\` next to it and extract `Ekspertiza-5.1.1.zip` into `app\`.
+   Close any old `x.bat`/Python server first (port 8080 must be free). No admin rights needed for normal operation;
+   built-in .NET Framework 4.8 (Windows 10 22H2 x64 / Windows 11 x64) and Microsoft Edge WebView2 Runtime are required
+   for the embedded window (if Runtime is missing the launcher offers installation page or default-browser fallback).
+2. Double-click `EkspertizaLauncher.exe`: launcher first checks/installs an available signed update, then starts the local
+   server on `http://127.0.0.1:8080/` and opens the embedded WebView2 window `Ekspertiza` (no external browser tab/address
+   bar). On first run the actual Windows Desktop folder (`DesktopDirectory`, including redirected OneDrive Desktop) gets
+   `Ekspertiza.lnk` targeting the running exe with working directory = exe folder and icon `app\icon.ico`; existing shortcut
+   is left untouched. On first WebView2 run, migration page asks to open the old default browser (`ui/migration.html`) to
+   send existing data and backups; original browser data is only read. If WebView2 Runtime is missing, launcher offers
+   install page or fallback to the default browser. An older config with `AutoOpenBrowser: true` still never opens a
+   browser automatically.
 3. With internet + configured feed: GUI checks updates; if newer signed release exists, status shows available version,
    downloads in background, reports ready; click "Preuzmi i instaliraj" (or postpone). For install, save work/close
    other app tabs, confirm; launcher stops server, swaps files, health-checks, restarts server (no browser auto-open;
@@ -196,7 +208,8 @@ until actually executed there.
 
 ## Tests executed (Phase 3 final)
 
-- `tests/phase3/launcher.test.mjs` — 13 tests: stable origin/duplicate/port conflict/startup failure; no-update,
+- `tests/phase3/launcher.test.mjs` — 24 tests (13 launcher/updater + 11 WebView2/startup-update/migration cases via
+  `webview2-cases.mjs`): stable origin/duplicate/port conflict/startup failure; no-update,
   stage (postponed), install, offline start, rollback; security invalid signature/SHA/corrupt ZIP/path traversal/
   insufficient space; failed install rollback + interrupted `old-moved` rollback recovery + `new-moved` roll-forward
   recovery + rollback; interrupted download + privacy request log; real browser IndexedDB/order/signature/settings/
@@ -208,36 +221,48 @@ until actually executed there.
   logs without final; two concurrent creations with `--shortcut-test-delay-ms` produce one final and no temp files;
   oversized declared package rejected before download; streamed data over `MaxPackageBytes` aborted and cleaned;
   Phase 3.2 icon priority — `app\icon.ico` wins when both exist, development root `icon.ico` fallback when app icon
-  absent, both missing warns and still creates shortcut/starts server). **All passed.**
+  absent, both missing warns and still creates shortcut/starts server; Phase 3.3 WebView2 standalone window/runtime/
+  profile outside appRoot, startup update before WebView2 (success), rollback on failed startup update, offline startup,
+  missing-runtime fallback, and corrupt-upload-retry browser→WebView2 migration with digest/count/photo/backup/history
+  verification, source untouched and persistence/functionality after restart including DOCX download and PDF bytes;
+  Phase 3.3 final validation — multiple real synthetic JPEGs with original SHA-256/dimensions/display/multi-order links,
+  large synthetic DB (29 MB payload, 800 orders/1200 history/128 photos/12 backups) with digest/counts/timing/memory,
+  interrupted source export/partial upload/killed target import recovery (no partial/duplicates), and kill during final
+  confirmation recovery by verify-existing; and Excel XLSX workbook download via WebView2). **All passed.**
 - `tests/phase3/shortcuts.test.mjs` — 5 tests: dashboard shortcuts/dialog handling/repeat; Escape closes dialogs
   (setup protected); new order confirm/dashboard/form; input/textarea/contenteditable protection, sections,
   dashboard/search, existing Ctrl+S once; tooltips. **All passed.**
 - `tests/phase3/release.test.mjs` — 2 tests: release ZIP/signature/verify/production-only contents; key-inside-repo
   refusal. **All passed.**
 - Existing characterization 01–06 (30) + Phase 2 tests (9) rerun after Phase 3 changes: **39 passed.**
-- `node tests/golden/capture.mjs --verify`: **16 outputs match** (12 byte-exact, 4 canonicalized).
+- Full regression suite: **70 tests passed** (30 characterization, 9 Phase 2, 5 shortcuts, 2 release CLI, 24 launcher incl.
+  11 WebView2/startup/migration cases). Golden verification: 16/16; fixture determinism: passed.
+- WebView2 tests were executed on this machine: Windows 11 Pro build 26300 x64, WebView2 Runtime 159.0.4402.72.
+  Windows 10 22H2 x64 and clean-machine/second-PC testing were not available here and remain required before claiming
+  those environments verified. Native OS print dialog, native clipboard/drag-drop and GUI button-level automation were
+  not driven by OS UI automation; PDF print path was exercised in WebView2 with the existing iframe print hook, DOCX
+  download landed via WebView2 `DownloadStarting`, and backup/restore + data checks were exercised in WebView2.
+- Existing `tests/phase3/launcher.test.mjs` run alone includes the WebView2 cases; full regression must not run separate
+  WebView2 test files concurrently because the launcher uses the single `Local\EkspertizaLauncher.Phase3` mutex/port 8080.
 - Fixture determinism check: passed (small/1000/6000/10000 hashes unchanged).
-- Offline SW startup/reload/order-save check after updating `sw.js` cache (`ekspertiza-v60-20261224-phase3`,
-  `ui/shortcuts.js`, `version.json` added): passed.
-- GUI smoke: actual `EkspertizaLauncher.exe` launched in GUI mode (no mode flag) in a temp layout; GUI server listened
-  on 8080, HTTP 200 for `index.html`, missing desktop shortcut created in the temp Desktop folder, no browser invocation
-  (`--browser-probe` stayed absent), legacy `AutoOpenBrowser=true` warning logged. GUI interactive button clicks/install/
-  postpone flows were NOT driven by OS UI automation; core install/postpone semantics covered via CLI/unit tests. Manual
-  GUI checklist remains for manual test.
+- Service Worker: updated cache to `ekspertiza-v61-20261224-webview2`; API/cross-origin requests skipped; golden and browser tests passed with the new cache definition.
+- GUI smoke: actual `EkspertizaLauncher.exe` launched in GUI mode (no mode flag) in a temp layout; static server listened
+  on 8080, WebView2 window loaded the local app (no external browser invocation; `--browser-probe` stayed absent),
+  missing desktop shortcut created in the temp Desktop folder, legacy `AutoOpenBrowser=true` warning logged. GUI interactive
+  button clicks/postpone flows were NOT driven by OS UI automation; startup update/install and rollback were exercised with
+  WebView2 probes. Manual GUI checklist remains for manual test.
 
 ## Known limitations / remaining work
 
-- Second-computer test pending; GUI button-level automation not automated (manual/possible future UI automation).
-- Launcher targets built-in .NET Framework 4.8 rather than self-contained .NET SDK single-file exe (SDK absent here).
-  Windows 10/11 ship .NET Framework 4.8; machines with broken/disabled Framework will fail to start exe.
+- Windows 10 22H2 x64 was not available on this development machine (tested Windows 11 Pro build 26300 x64); clean-machine and second-PC verification remain required.
+- Launcher targets built-in .NET Framework 4.8 and requires the Microsoft Edge WebView2 Runtime for the embedded window; missing runtime is handled by an install-page/fallback-to-default-browser prompt. WebView2 SDK 1.0.4402.50 binaries are vendored under `launcher/lib/webview2/`; they must be distributed beside the launcher EXE.
+- WebView2 migration is one-time and only auto-imports into an empty WebView2 profile; a non-empty profile is never overwritten. Original browser data is only read; after confirmed completion the pending upload in `stateDir\migration` is deleted, while the original browser profile remains untouched.
 - Update manifest/package URL uses http(s); HTTPS strongly recommended for GitHub; signature+hash provide integrity
   authentication regardless of transport. No certificate pinning/replay prevention beyond version comparison (older
   manifests rejected unless explicit `--allow-downgrade`).
 - Only one signed manifest/package is installed at a time; two concurrent app/browser tabs are expected to be closed
   for update install (GUI warns; HTTP server stops during swap; open old tab must reload F5 to load new version).
-- Version 5.1.0 fixture used by tests is synthetic; real first release should use version.json/current production files
-  and private key outside repo. Private production key stored outside repo at the path above — losing it prevents
-  updates until public key/launcher is replaced.
+- Web updates are applied by launcher; separately delivered launcher EXE/WebView2 SDK/loader files and `5.1.1` package handover are required for new WebView2 installs. Original 5.1.0 release/tag remains unpublished reference baseline.
 - Static server serves files under app root only; no directory listing/range/caching headers beyond no-cache; adequate
   for local app.
 - `x.bat` intentionally preserved; users must not run x.bat simultaneously with launcher on port 8080 (launcher detects
