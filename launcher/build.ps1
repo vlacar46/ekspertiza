@@ -9,7 +9,7 @@ $outDir = Join-Path $PSScriptRoot 'bin'
 New-Item -ItemType Directory -Force $outDir | Out-Null
 $out = Join-Path $outDir 'EkspertizaLauncher.exe'
 $src = @(
-  'MiniJson.cs','Models.cs','TrustedPublicKey.cs','LauncherCore.cs','HttpStaticServer.cs','UpdateService.cs','LauncherApp.cs','Program.cs'
+  'MiniJson.cs','Models.cs','TrustedPublicKey.cs','LauncherCore.cs','HttpStaticServer.cs','UpdateService.cs','LauncherApp.cs','DesktopShortcut.cs','Program.cs'
 ) | ForEach-Object { Join-Path $PSScriptRoot $_ }
 & $csc /nologo /target:winexe /optimize+ "/out:$out" `
   /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `

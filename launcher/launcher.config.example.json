@@ -7,6 +7,6 @@
   "MaxPackageBytes": 209715200,
   "HttpTimeoutSeconds": 30,
   "AutoDownloadUpdates": true,
-  "AutoOpenBrowser": true,
+  "AutoOpenBrowser": false,
   "StateDir": ""
 }

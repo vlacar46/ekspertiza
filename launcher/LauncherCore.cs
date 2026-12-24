@@ -191,14 +191,18 @@ namespace EkspertizaLauncher
             catch (Exception e) { throw new LauncherException("network-error", "Mrežna greška za " + url + ": " + e.Message); }
         }
 
-        public static string DownloadToFileWithSha256(string url, string destPath, long expectedSize, string expectedSha256, int timeoutMs, Action<long, long> progress)
+        public static string DownloadToFileWithSha256(string url, string destPath, long expectedSize, long maxAllowedBytes, string expectedSha256, int timeoutMs, Action<long, long> progress)
         {
+            if (expectedSize <= 0) throw new LauncherException("size-mismatch", "Deklarisana veličina paketa nije ispravna.");
+            if (maxAllowedBytes <= 0 || expectedSize > maxAllowedBytes)
+                throw new LauncherException("size-mismatch", "Paket prelazi dozvoljenu veličinu.");
+            long hardLimit = Math.Min(expectedSize, maxAllowedBytes);
             string part = destPath + ".part";
             Directory.CreateDirectory(Path.GetDirectoryName(destPath));
             if (File.Exists(part)) File.Delete(part);
             try
             {
-                var req = Create(url, timeoutMs, expectedSize + 1);
+                var req = Create(url, timeoutMs, hardLimit + 1);
                 using (var resp = (HttpWebResponse)req.GetResponse())
                 {
                     if (resp.StatusCode != HttpStatusCode.OK) throw new LauncherException("http-error", "HTTP " + (int)resp.StatusCode + " za paket.");
@@ -212,7 +216,9 @@ namespace EkspertizaLauncher
                         while ((n = input.Read(buf, 0, buf.Length)) > 0)
                         {
                             total += n;
+                            if (total > maxAllowedBytes) throw new LauncherException("size-mismatch", "Preuzeti paket je veći od dozvoljene veličine.");
                             if (total > expectedSize) throw new LauncherException("size-mismatch", "Preuzeti paket je veći od deklarisanog.");
+                            if (total > hardLimit) throw new LauncherException("size-mismatch", "Preuzeti paket je veći od dozvoljene veličine.");
                             output.Write(buf, 0, n);
                             sha.TransformBlock(buf, 0, n, null, 0);
                             if (progress != null) progress(total, expectedSize);

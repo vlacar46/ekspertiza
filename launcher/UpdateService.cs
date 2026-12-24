@@ -198,6 +198,8 @@ namespace EkspertizaLauncher
 
         public StagedUpdate StageUpdate(UpdateManifest manifest, string sigBase64, Action<string> progress = null)
         {
+            if (manifest.PackageSize <= 0 || manifest.PackageSize > cfg.MaxPackageBytes)
+                throw new LauncherException("manifest-invalid", "Paket je veći od dozvoljenog maksimuma (deklarisano " + manifest.PackageSize + " B, maximum " + cfg.MaxPackageBytes + " B).");
             long need = cfg.MinFreeSpaceReserveBytes + manifest.PackageSize * 3L;
             EnsureFreeSpace(stateDir, need, "preuzimanje i pripremu paketa");
             string stageDir = Path.Combine(stagingRoot, SafeVersion(manifest.Version));
@@ -208,7 +210,7 @@ namespace EkspertizaLauncher
                 string packagePath = Path.Combine(stageDir, manifest.PackageFilename);
                 if (progress != null) progress("Preuzimanje paketa " + manifest.Version + "...");
                 long lastReported = 0;
-                HttpUtil.DownloadToFileWithSha256(manifest.PackageUrl, packagePath, manifest.PackageSize, manifest.PackageSha256, cfg.HttpTimeoutSeconds * 1000,
+                HttpUtil.DownloadToFileWithSha256(manifest.PackageUrl, packagePath, manifest.PackageSize, cfg.MaxPackageBytes, manifest.PackageSha256, cfg.HttpTimeoutSeconds * 1000,
                     delegate(long done, long total) {
                         if (progress != null && (done == total || done - Interlocked.Read(ref lastReported) > 512 * 1024))
                         {
@@ -219,8 +221,6 @@ namespace EkspertizaLauncher
                 string actualSha = FileUtil.Sha256File(packagePath);
                 if (!string.Equals(actualSha, manifest.PackageSha256, StringComparison.OrdinalIgnoreCase))
                     throw new LauncherException("sha256-mismatch", "SHA-256 paketa se ne poklapa sa manifestom.");
-                if (manifest.PackageSize > cfg.MaxPackageBytes)
-                    throw new LauncherException("manifest-invalid", "Paket je veći od dozvoljenog maksimuma.");
                 File.WriteAllBytes(Path.Combine(stageDir, "manifest.json"), manifest.RawBytes);
                 File.WriteAllText(Path.Combine(stageDir, "manifest.json.sig"), sigBase64 ?? "", Encoding.ASCII);
                 string filesDir = Path.Combine(stageDir, "files");

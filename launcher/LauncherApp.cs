@@ -127,13 +127,18 @@ namespace EkspertizaLauncher
         void OpenBrowser()
         {
             string url = "http://127.0.0.1:" + cfg.Port + "/";
+            string probe = opt.ContainsKey("browser-probe") ? opt["browser-probe"] : null;
+            if (!string.IsNullOrEmpty(probe))
+            {
+                try { File.AppendAllText(probe, url + Environment.NewLine, Encoding.UTF8); } catch { }
+            }
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
             catch (Exception e) { MessageBox.Show(this, "Ne mogu da otvorim pregledač:\n" + e.Message + "\n\nOtvorite ručno: " + url, "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
-        bool StartServerIfNeeded(bool openBrowser, bool quiet)
+        bool StartServerIfNeeded(bool quiet)
         {
-            if (server != null && server.IsRunning) { if (openBrowser) OpenBrowser(); return true; }
+            if (server != null && server.IsRunning) return true;
             if (!Directory.Exists(appRoot) || !File.Exists(Path.Combine(appRoot, "index.html")))
             {
                 string msg = "Aplikacija (index.html) nije pronađena u folderu: " + appRoot;
@@ -148,7 +153,6 @@ namespace EkspertizaLauncher
                 s.Start();
                 server = s;
                 log.Info("GUI static server listening on http://127.0.0.1:" + cfg.Port + "/");
-                if (openBrowser) OpenBrowser();
                 return true;
             }
             catch (LauncherException e)
@@ -156,7 +160,6 @@ namespace EkspertizaLauncher
                 if (e.Code == "port-in-use" && Program.ProbeExistingApp(cfg.Port))
                 {
                     SetStatus("Aplikacija već radi na http://127.0.0.1:" + cfg.Port + "/ preko postojećeg servera (npr. x.bat). Launcher ne pokreće drugi server; ažuriranje zahteva zatvaranje tog servera.");
-                    if (openBrowser) OpenBrowser();
                     return true;
                 }
                 log.Error("GUI server start failed [" + e.Code + "]: " + e.Message);
@@ -181,7 +184,7 @@ namespace EkspertizaLauncher
             catch (Exception e) { log.Warn("Recovery warning: " + e.Message); }
             RefreshVersions();
             RefreshLastCheck();
-            StartServerIfNeeded(cfg.AutoOpenBrowser && !opt.ContainsKey("no-auto-open"), false);
+            StartServerIfNeeded(false);
             if (server != null && server.IsRunning) SetStatus("Aplikacija je pokrenuta na http://127.0.0.1:" + cfg.Port + "/");
             if (cfg.CheckIntervalHours > 0)
             {
@@ -317,7 +320,7 @@ namespace EkspertizaLauncher
                 log.Error("GUI update install failed [" + e.Code + "]: " + e.Message);
                 if (pendingServer != null) { try { pendingServer.Stop(); } catch { } pendingServer = null; }
                 StopServer();
-                bool oldStarted = StartServerIfNeeded(false, true);
+                bool oldStarted = StartServerIfNeeded(true);
                 RefreshVersions();
                 SetStatus("Instalacija ažuriranja nije uspela: " + e.Message);
                 if (oldStarted && server != null) SetStatus("Instalacija nije uspela; prethodna verzija " + installedVersion + " je vraćena i server radi.");
@@ -328,7 +331,7 @@ namespace EkspertizaLauncher
                 log.Error("GUI update unexpected failure: " + e);
                 if (pendingServer != null) { try { pendingServer.Stop(); } catch { } pendingServer = null; }
                 StopServer();
-                StartServerIfNeeded(false, true);
+                StartServerIfNeeded(true);
                 RefreshVersions();
                 SetStatus("Instalacija ažuriranja nije uspela: " + e.Message);
                 MessageBox.Show(this, "Ažuriranje nije instalirano:\n" + e.Message, "Ekspertiza — greška ažuriranja", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -350,10 +353,9 @@ namespace EkspertizaLauncher
             RefreshVersions();
             RefreshLastCheck();
             lblAvailable.Text = "Dostupna verzija: " + outcome.ToVersion + " (instalirano)";
-            SetStatus("Ažuriranje je instalirano: " + outcome.FromVersion + " -> " + outcome.ToVersion + ". Aplikacija je pokrenuta; osvežite otvorenu karticu ako je bila otvorena.");
+            SetStatus("Ažuriranje je instalirano: " + outcome.FromVersion + " -> " + outcome.ToVersion + ". Aplikacija je pokrenuta; kliknite \"Otvori aplikaciju\" ili osvežite otvorenu karticu.");
             try { SystemSounds.Asterisk.Play(); } catch { }
-            OpenBrowser();
-            MessageBox.Show(this, "Ažuriranje " + outcome.ToVersion + " je uspešno instalirano.\nPodaci u IndexedDB nisu dirani; ako je stara kartica otvorena, osvežite je (F5).", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Ažuriranje " + outcome.ToVersion + " je uspešno instalirano.\nPodaci u IndexedDB nisu dirani; kliknite \"Otvori aplikaciju\" ili osvežite staru karticu (F5).", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         async Task RollbackAsync()
@@ -368,15 +370,14 @@ namespace EkspertizaLauncher
             try
             {
                 var outcome = await Task.Run(delegate { return service.RollbackLatest(delegate(string m) { SetStatus(m); }); });
-                StartServerIfNeeded(false, true);
+                StartServerIfNeeded(true);
                 RefreshVersions();
-                SetStatus("Vraćena je verzija " + outcome.ToVersion + " (bila " + outcome.FromVersion + ").");
-                OpenBrowser();
+                SetStatus("Vraćena je verzija " + outcome.ToVersion + " (bila " + outcome.FromVersion + "). Kliknite \"Otvori aplikaciju\".");
                 MessageBox.Show(this, "Vraćena je prethodna verzija " + outcome.ToVersion + ".", "Ekspertiza — rollback", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception e)
             {
-                StartServerIfNeeded(false, true);
+                StartServerIfNeeded(true);
                 RefreshVersions();
                 SetStatus("Rollback nije uspeo: " + e.Message);
                 MessageBox.Show(this, "Rollback nije uspeo:\n" + e.Message, "Ekspertiza — rollback", MessageBoxButtons.OK, MessageBoxIcon.Error);

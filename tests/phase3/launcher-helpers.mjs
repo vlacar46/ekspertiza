@@ -4,14 +4,41 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { collectAppFiles, publicPemToDotNetXml, PROJECT_ROOT } from '../../launcher/release-lib.mjs';
 
 export { PROJECT_ROOT };
 export const EXE = path.join(PROJECT_ROOT, 'launcher', 'bin', 'EkspertizaLauncher.exe');
 export const PORT = 8080;
+const defaultDesktopDir = path.join(os.tmpdir(), 'ekp-p3-desktop-' + process.pid);
 let projectFilesCache = null;
+
+function withIsolatedDesktop(args, desktopDir) {
+  if (desktopDir) return [...args, '--desktop-dir', desktopDir];
+  if (args.includes('--desktop-dir') || args.includes('--no-desktop-shortcut')) return args;
+  fs.mkdirSync(defaultDesktopDir, { recursive: true });
+  return [...args, '--desktop-dir', defaultDesktopDir];
+}
+
+function psQuote(s) {
+  return "'" + String(s).replace(/'/g, "''") + "'";
+}
+
+export function readShortcut(lnkPath) {
+  const script = [
+    "$ErrorActionPreference='Stop'",
+    "$s=(New-Object -ComObject WScript.Shell).CreateShortcut(" + psQuote(lnkPath) + ")",
+    "[pscustomobject]@{TargetPath=$s.TargetPath;WorkingDirectory=$s.WorkingDirectory;IconLocation=$s.IconLocation;Arguments=$s.Arguments;WindowStyle=$s.WindowStyle;Description=$s.Description} | ConvertTo-Json -Compress",
+  ].join('; ');
+  return new Promise((resolve, reject) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true }, (err, stdout, stderr) => {
+      if (err) { reject(new Error('readShortcut failed: ' + (stderr || err.message))); return; }
+      try { resolve(JSON.parse(String(stdout).replace(/^\uFEFF/, '').trim())); }
+      catch (e) { reject(new Error('readShortcut JSON parse failed: ' + String(stdout))); }
+    });
+  });
+}
 function projectFiles() {
   if (!projectFilesCache) projectFilesCache = collectAppFiles(PROJECT_ROOT);
   return projectFilesCache;
@@ -64,9 +91,9 @@ export async function writeConfig(file, cfg) {
   return file;
 }
 
-export function runLauncher(args, { timeout = 60000 } = {}) {
+export function runLauncher(args, { timeout = 60000, desktopDir = null, exe = EXE } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(EXE, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(exe, withIsolatedDesktop(args, desktopDir), { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stderr = '', stdout = '';
     child.stdout.on('data', (d) => { stdout += d.toString(); });
     child.stderr.on('data', (d) => { stderr += d.toString(); });
@@ -81,11 +108,11 @@ export function runLauncher(args, { timeout = 60000 } = {}) {
   });
 }
 
-export async function runCli(commonArgs, modeArgs, { timeout = 60000 } = {}) {
+export async function runCli(commonArgs, modeArgs, { timeout = 60000, desktopDir = null, exe = EXE } = {}) {
   const rp = path.join(os.tmpdir(), 'ekp-p3-result-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.json');
   let result = null;
   try {
-    const proc = await runLauncher([...modeArgs, ...commonArgs, '--result', rp], { timeout });
+    const proc = await runLauncher([...modeArgs, ...commonArgs, '--result', rp], { timeout, desktopDir, exe });
     try { result = JSON.parse(await fsp.readFile(rp, 'utf8')); } catch {}
     return { ...proc, result, resultPath: rp };
   } finally {
@@ -107,9 +134,9 @@ export async function waitFileJson(file, predicate, timeout = 15000) {
   throw new Error('Timeout waiting for JSON file ' + file);
 }
 
-export async function spawnServe(commonArgs, { timeout = 15000 } = {}) {
+export async function spawnServe(commonArgs, { timeout = 15000, desktopDir = null, exe = EXE } = {}) {
   const rp = path.join(os.tmpdir(), 'ekp-p3-serve-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.json');
-  const child = spawn(EXE, ['--serve', ...commonArgs, '--result', rp], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(exe, withIsolatedDesktop(['--serve', ...commonArgs, '--result', rp], desktopDir), { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let stderr = '';
   child.stderr.on('data', (d) => { stderr += d.toString(); });
   let result = null;

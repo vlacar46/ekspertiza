@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -27,7 +28,8 @@ namespace EkspertizaLauncher
                 Console.WriteLine(help);
                 return 0;
             }
-            string exeDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string exePath = ResolveExecutablePath();
+            string exeDir = Path.GetDirectoryName(exePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             string configPath = opt.ContainsKey("config") ? Path.GetFullPath(opt["config"]) : Path.Combine(exeDir, "launcher.config.json");
             if (!File.Exists(configPath) && opt.ContainsKey("config"))
             {
@@ -68,6 +70,17 @@ namespace EkspertizaLauncher
             bool gui = !serve && !check && !install && !rollback && !status;
             string mode = gui ? "gui" : serve ? "serve" : check ? "check-update" : install ? "install-update" : rollback ? "rollback" : "status";
             log.Info("Launcher " + LauncherInfo.LauncherVersion + " start mode=" + mode + " appRoot=" + appRoot + " state=" + stateDir + " port=" + cfg.Port + " config=" + (configPath ?? "(none)"));
+            if (cfg.LegacyAutoOpenBrowserIgnored)
+                log.Warn("AutoOpenBrowser=true in configuration is ignored; launcher never opens a browser automatically.");
+            if (!opt.ContainsKey("no-desktop-shortcut"))
+            {
+                string desktopOverride = opt.ContainsKey("desktop-dir") ? opt["desktop-dir"] : null;
+                int shortcutDelayMs = 0;
+                if (opt.ContainsKey("shortcut-test-delay-ms"))
+                    int.TryParse(opt["shortcut-test-delay-ms"], NumberStyles.Integer, CultureInfo.InvariantCulture, out shortcutDelayMs);
+                if (shortcutDelayMs < 0) shortcutDelayMs = 0;
+                DesktopShortcut.EnsureCreated(exePath, exeDir, desktopOverride, log, shortcutDelayMs);
+            }
 
             try
             {
@@ -197,6 +210,60 @@ namespace EkspertizaLauncher
             catch { return false; }
             finally { if (m != null) m.Dispose(); }
             return true;
+        }
+
+        static string ResolveExecutablePath()
+        {
+            string path = TryExistingFullPath(delegate { return Process.GetCurrentProcess().MainModule.FileName; });
+            if (path == null) path = TryExistingFullPath(delegate { return Application.ExecutablePath; });
+            if (path == null)
+            {
+                try
+                {
+                    Assembly entry = Assembly.GetEntryAssembly();
+                    if (entry != null) path = TryExistingFullPath(delegate { return entry.Location; });
+                }
+                catch { }
+            }
+            if (path == null)
+            {
+                // Last resort derived from the running AppDomain (never a hardcoded installation path/filename).
+                try
+                {
+                    string name = AppDomain.CurrentDomain.FriendlyName;
+                    if (!string.IsNullOrEmpty(name))
+                    {
+                        if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name += ".exe";
+                        path = TryExistingFullPath(delegate { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name); });
+                    }
+                }
+                catch { }
+            }
+            if (path != null) return path;
+            try
+            {
+                string name = AppDomain.CurrentDomain.FriendlyName;
+                if (string.IsNullOrEmpty(name)) name = Process.GetCurrentProcess().ProcessName;
+                if (string.IsNullOrEmpty(name)) name = "launcher";
+                if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name += ".exe";
+                return Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name));
+            }
+            catch
+            {
+                return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Process.GetCurrentProcess().ProcessName + ".exe");
+            }
+        }
+
+        static string TryExistingFullPath(Func<string> getter)
+        {
+            try
+            {
+                string raw = getter();
+                if (string.IsNullOrEmpty(raw)) return null;
+                string full = Path.GetFullPath(raw);
+                return File.Exists(full) ? full : null;
+            }
+            catch { return null; }
         }
 
         static string ResolveAppRoot(string exeDir, Dictionary<string, string> opt)
@@ -368,8 +435,7 @@ namespace EkspertizaLauncher
             {
                 heldMutex.Dispose(); heldMutex = null;
                 string url = "http://127.0.0.1:" + cfg.Port + "/";
-                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
-                MessageBox.Show("Ekspertiza launcher je već pokrenut.\nAplikacija je otvorena u pregledaču:\n" + url, "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Ekspertiza launcher je već pokrenut.\nAplikacija radi na:\n" + url + "\n\nOtvorite je iz launcher prozora dugmetom \"Otvori aplikaciju\" ili ručno u pregledaču.", "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 0;
             }
             try
@@ -394,8 +460,9 @@ namespace EkspertizaLauncher
         static string UsageText()
         {
             return "EkspertizaLauncher " + LauncherInfo.LauncherVersion + "\n" +
-                "GUI (bez argumenata): pokreće lokalni server na 127.0.0.1:8080 i otvara aplikaciju.\n" +
+                "GUI (bez argumenata): pokreće lokalni server na 127.0.0.1:8080, ne otvara pregledač automatski i pravi Desktop prečicu ako ne postoji.\n" +
                 "Opcije: --root <app folder> --state <folder> --config <json> --port <n> --manifest-url <url> --public-key <xml> --result <json>\n" +
+                "--desktop-dir <folder> / --no-desktop-shortcut / --browser-probe <file> / --shortcut-test-delay-ms <n> : testni hook-ovi\n" +
                 "--serve            : samo lokalni server (za testove/headless), bez GUI\n" +
                 "--check-update     : proveri ažuriranja (dodaj --download za preuzimanje i verifikaciju)\n" +
                 "--install-update   : preuzmi, verifikuj i instaliraj ažuriranje uz rollback\n" +

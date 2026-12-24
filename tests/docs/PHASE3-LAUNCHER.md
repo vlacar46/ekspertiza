@@ -23,7 +23,8 @@ document-generator/database-schema changes. `x.bat` is preserved unchanged for t
 | --- | --- |
 | `EkspertizaLauncher.exe` (`bin/`) | Compiled C# WinForms launcher (`.NET Framework 4.x`, built-in Windows compiler, ~100 KB) |
 | `Program.cs` | CLI modes + startup/mutex/port resolution + GUI entry |
-| `LauncherApp.cs` | WinForms UI: installed/available version, status, last check, notes, buttons Open/Check/Download+Install/Postpone/Rollback, periodic checks, background download, confirm before install, safe server stop/restart |
+| `LauncherApp.cs` | WinForms UI: installed/available version, status, last check, notes, buttons Open/Check/Download+Install/Postpone/Rollback, periodic checks, background download, confirm before install, safe server stop/restart; does not open browser automatically |
+| `DesktopShortcut.cs` | First-start creation of `%Desktop%\Ekspertiza.lnk` via Windows Script Host `WScript.Shell`; saves to a unique temporary `.lnk` in the same Desktop folder and publishes with non-overwriting `File.Move`; leaves existing shortcut untouched, resolves icon as `<exeDir>\app\icon.ico` first then development project-root `icon.ico` (nearest ancestor with `index.html`), warns if both are missing, logs failures without blocking startup, cleans temp files in `finally` |
 | `HttpStaticServer.cs` | Minimal loopback-only static HTTP server (TcpListener on `127.0.0.1`, no admin/URL-ACL), MIME types, path traversal guard, GET/HEAD only |
 | `LauncherCore.cs` | TLS/hash/files/HTTP helpers, `RSACryptoServiceProvider` manifest signature verification, logger |
 | `UpdateService.cs` | Version check, staging/download/verification, ZIP validation/extraction, atomic install/rollback/recovery |
@@ -32,7 +33,7 @@ document-generator/database-schema changes. `x.bat` is preserved unchanged for t
 | `build.ps1` | Rebuilds exe with `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe` (no SDK/NuGet) |
 | `release.mjs`, `release-lib.mjs` | Release ZIP builder (deterministic deflate ZIP, production-only files) + RSA PKCS#1 v1.5 SHA-256 signing of exact `latest.json` bytes |
 | `keygen.mjs` | Generates RSA release keypair outside repository; optional public key C# output |
-| `launcher.config.example.json` | Example config (`UpdateManifestUrl`, port, intervals, optional key override) |
+| `launcher.config.example.json` | Example config (`UpdateManifestUrl`, port, intervals, optional key override; `AutoOpenBrowser: false`, legacy `true` ignored) |
 
 Technology/dependencies: C#/.NET Framework built-ins (`System`, `System.Core`, `System.Windows.Forms`, `System.Drawing`,
 `System.IO.Compression`, `System.IO.Compression.FileSystem`) + Node.js built-ins for release tooling/tests. No Electron,
@@ -41,16 +42,21 @@ environment because no .NET SDK was installed (only built-in csc/.NET Framework 
 Windows 10/11 .NET Framework 4.x runtime (no manual runtime install by user). A source `.cs` build script is provided.
 
 Launcher modes:
-- No args (GUI): starts server, opens default browser, checks updates in background, downloads/verifies in background,
-  notifies ready, allows postpone/install/rollback.
+- No args (GUI): starts server on `127.0.0.1:8080`, does NOT open a browser automatically (browser is opened only via
+  the explicit "Otvori aplikaciju" button), creates `Ekspertiza.lnk` on the actual Windows Desktop known folder if
+  missing (existing shortcut left untouched; failures logged without blocking startup), checks updates in background,
+  downloads/verifies in background, notifies ready, allows postpone/install/rollback.
 - `--serve` (headless static server; used by tests/automation; keeps running until killed)
 - `--check-update [--download]` (verifies signed manifest; optional stage/download)
 - `--install-update` (check → download → verify → backup → stage → swap → verify → start/health-check → active; rollback on failure)
 - `--rollback` (restore latest pre-update backup for this app root)
 - `--status` (installed version, launcher/port state; also recovers interrupted installation)
 - Common options: `--root <app folder>`, `--state <state folder>`, `--config <json>`, `--port <n>` (default 8080),
-  `--manifest-url`, `--public-key`, `--allow-downgrade`, `--simulate-failure <phase>`, `--simulate-crash <phase>`
-  (last two are test hooks), `--result <json>` (machine-readable result).
+  `--manifest-url`, `--public-key`, `--allow-downgrade`, `--simulate-failure <phase>`, `--simulate-crash <phase>`,
+  `--desktop-dir <folder>`, `--no-desktop-shortcut`, `--browser-probe <file>`, `--shortcut-test-delay-ms <n>`
+  (test hooks), `--result <json>` (machine-readable result).
+- `AutoOpenBrowser` is deprecated/ignored: the example/default is `false`, and an older config with `true` logs a
+  warning and still does not open a browser automatically on startup, install completion or rollback.
 - Default layout: exe directory contains `app/` (web application files) and `launcher.config.json`; state defaults to
   `%LOCALAPPDATA%\EkspertizaLauncher` (logs/updates/backups; writable without admin). Development fallback: if no `app/`
   directory exists but exe directory contains `index.html`, that folder is served (`--root` overrides for tests).
@@ -61,7 +67,7 @@ Launcher modes:
   `releaseDate`, optional `notes`). No duplicate app version in launcher/config; installed version is read from
   `<appRoot>/version.json`; release tool copies/validates it; package verification requires package `version.json` to
   equal signed manifest `version`.
-- Current version: **5.0.0** (`releaseId` `2026.12.24-phase3`, `releaseDate` `2026-12-24`).
+- Current version: **5.1.0** (`releaseId` `2026.12.24-phase3.2`, `releaseDate` `2026-12-24`).
 - Update manifest (`latest.json`, signed) schema:
   `{schema:1, app:"ekspertiza", version, releaseId, releaseDate, notes, package:{url, filename, size, sha256}}`.
 - Semver comparison: newer only installs updates; equal is "up-to-date"; older is rejected unless explicit
@@ -164,15 +170,20 @@ falling through to dashboard; setup wizard Esc-protected.
 ## Clean Windows computer installation procedure (manual)
 
 1. Copy `EkspertizaLauncher.exe` + a real `launcher.config.json` into a user-writable folder (e.g.
-   `C:\Users\<user>\Ekspertiza\`); create `app\` next to it and extract `Ekspertiza-5.0.0.zip` into `app\`.
+   `C:\Users\<user>\Ekspertiza\`); create `app\` next to it and extract `Ekspertiza-5.1.0.zip` into `app\`.
    Close any old `x.bat`/Python server first (port 8080 must be free). No admin rights needed; only built-in
    .NET Framework 4.8 (present on Windows 10/11) is required.
-2. Double-click `EkspertizaLauncher.exe`: GUI shows installed version 5.0.0, starts local server and opens default
-   browser at `http://127.0.0.1:8080/`. Verify existing data on that origin is present; if migrating from `x.bat`, it
-   is the same origin (close `x.bat` first).
+2. Double-click `EkspertizaLauncher.exe`: GUI shows installed version 5.1.0 and starts the local server on
+   `http://127.0.0.1:8080/`; no browser is opened automatically. On first run the actual Windows Desktop folder
+   (`DesktopDirectory`, including redirected OneDrive Desktop) gets `Ekspertiza.lnk` targeting the running exe with
+   working directory = exe folder and icon `app\icon.ico`; if `Ekspertiza.lnk` already exists it is left untouched.
+   Click "Otvori aplikaciju" (or open `http://127.0.0.1:8080/` manually) and verify existing data on that origin; if
+   migrating from `x.bat`, it is the same origin (close `x.bat` first). An older config with `AutoOpenBrowser: true`
+   must still not open a browser automatically.
 3. With internet + configured feed: GUI checks updates; if newer signed release exists, status shows available version,
    downloads in background, reports ready; click "Preuzmi i instaliraj" (or postpone). For install, save work/close
-   other app tabs, confirm; launcher stops server, swaps files, health-checks, restarts server/opens browser.
+   other app tabs, confirm; launcher stops server, swaps files, health-checks, restarts server (no browser auto-open;
+   click "Otvori aplikaciju" or refresh old tab).
 4. Offline check: disconnect internet (or leave feed unreachable) and start launcher — old installed version starts
    locally; same IndexedDB data remains.
 5. Rollback: stop launcher; run `EkspertizaLauncher.exe --rollback --result rollback.json` from that folder (or use
@@ -185,11 +196,19 @@ until actually executed there.
 
 ## Tests executed (Phase 3 final)
 
-- `tests/phase3/launcher.test.mjs` — 6 tests: stable origin/duplicate/port conflict/startup failure; no-update,
+- `tests/phase3/launcher.test.mjs` — 13 tests: stable origin/duplicate/port conflict/startup failure; no-update,
   stage (postponed), install, offline start, rollback; security invalid signature/SHA/corrupt ZIP/path traversal/
   insufficient space; failed install rollback + interrupted `old-moved` rollback recovery + `new-moved` roll-forward
   recovery + rollback; interrupted download + privacy request log; real browser IndexedDB/order/signature/settings/
-  photos/backup preservation across 5.0.0 → 5.1.0 update. **All passed.**
+  photos/backup preservation across 5.0.0 → 5.1.0 update; launcher UX shortcut tests (created from copied running
+  exe with dynamic target/working dir/icon, existing unrelated shortcut left byte-identical, creation failure logged
+  while server stays up); GUI startup with legacy `AutoOpenBrowser=true` starts server, creates shortcut and does not
+  invoke browser (`--browser-probe`); example config has `AutoOpenBrowser: false`; Phase 3.1 atomic shortcut tests
+  (missing icon warning still creates shortcut; failed final move preserves blocker and cleans temp; failed temp save
+  logs without final; two concurrent creations with `--shortcut-test-delay-ms` produce one final and no temp files;
+  oversized declared package rejected before download; streamed data over `MaxPackageBytes` aborted and cleaned;
+  Phase 3.2 icon priority — `app\icon.ico` wins when both exist, development root `icon.ico` fallback when app icon
+  absent, both missing warns and still creates shortcut/starts server). **All passed.**
 - `tests/phase3/shortcuts.test.mjs` — 5 tests: dashboard shortcuts/dialog handling/repeat; Escape closes dialogs
   (setup protected); new order confirm/dashboard/form; input/textarea/contenteditable protection, sections,
   dashboard/search, existing Ctrl+S once; tooltips. **All passed.**
@@ -200,9 +219,11 @@ until actually executed there.
 - Fixture determinism check: passed (small/1000/6000/10000 hashes unchanged).
 - Offline SW startup/reload/order-save check after updating `sw.js` cache (`ekspertiza-v60-20261224-phase3`,
   `ui/shortcuts.js`, `version.json` added): passed.
-- GUI smoke: started `EkspertizaLauncher.exe` without args in temp layout; GUI server listened on 8080, HTTP 200 for
-  `index.html`; logs confirmed startup. GUI interactive button clicks/install/postpone flows were NOT driven by OS UI
-  automation; core install/postpone semantics covered via CLI/unit tests. Manual GUI checklist remains for manual test.
+- GUI smoke: actual `EkspertizaLauncher.exe` launched in GUI mode (no mode flag) in a temp layout; GUI server listened
+  on 8080, HTTP 200 for `index.html`, missing desktop shortcut created in the temp Desktop folder, no browser invocation
+  (`--browser-probe` stayed absent), legacy `AutoOpenBrowser=true` warning logged. GUI interactive button clicks/install/
+  postpone flows were NOT driven by OS UI automation; core install/postpone semantics covered via CLI/unit tests. Manual
+  GUI checklist remains for manual test.
 
 ## Known limitations / remaining work
 
@@ -220,4 +241,9 @@ until actually executed there.
 - Static server serves files under app root only; no directory listing/range/caching headers beyond no-cache; adequate
   for local app.
 - `x.bat` intentionally preserved; users must not run x.bat simultaneously with launcher on port 8080 (launcher detects
-  existing app server and reuses browser URL but cannot update while external server holds files/port).
+  an existing app server and does not start a duplicate; it does not open a browser automatically and cannot update
+  while an external server holds files/port).
+- Desktop shortcut is created only if missing and is never updated/replaced afterwards (by design); moving the
+  launcher folder later requires manually deleting/recreating the shortcut. Shortcut creation uses Windows Script Host
+  `WScript.Shell`; if it fails (e.g. WSH disabled/policy or Desktop unavailable) the error is logged and the server
+  still starts.

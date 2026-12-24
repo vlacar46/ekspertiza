@@ -23,7 +23,9 @@ namespace EkspertizaLauncher
         public long MaxPackageBytes = 200L * 1024 * 1024;
         public int HttpTimeoutSeconds = 30;
         public bool AutoDownloadUpdates = true;
-        public bool AutoOpenBrowser = true;
+        // Browser is never opened automatically on startup; legacy AutoOpenBrowser=true is ignored.
+        public bool AutoOpenBrowser = false;
+        public bool LegacyAutoOpenBrowserIgnored = false;
         public string StateDir = "";
         public string ConfigPath = "";
         public string ConfigError = "";
@@ -65,7 +67,8 @@ namespace EkspertizaLauncher
                 c.MaxPackageBytes = MiniJson.GetLong(o, "MaxPackageBytes", 200L * 1024 * 1024);
                 c.HttpTimeoutSeconds = (int)MiniJson.GetLong(o, "HttpTimeoutSeconds", 30);
                 c.AutoDownloadUpdates = MiniJson.GetBool(o, "AutoDownloadUpdates", true);
-                c.AutoOpenBrowser = MiniJson.GetBool(o, "AutoOpenBrowser", true);
+                c.LegacyAutoOpenBrowserIgnored = MiniJson.GetBool(o, "AutoOpenBrowser", false);
+                c.AutoOpenBrowser = false;
                 c.StateDir = MiniJson.GetString(o, "StateDir", "") ?? "";
                 if (c.Port <= 0 || c.Port > 65535) throw new FormatException("Port mora biti 1–65535.");
                 if (c.CheckIntervalHours <= 0) throw new FormatException("CheckIntervalHours mora biti > 0.");

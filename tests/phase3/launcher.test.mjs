@@ -5,9 +5,10 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
 import zlib from 'node:zlib';
+import { spawn } from 'node:child_process';
 import {
-  EXE, PORT, makeTemp, createApp, makeKeys, writeConfig, runCli, spawnServe, stopChild,
-  waitPortFree, fetchText, listSiblingTempDirs, cleanTemp, waitFileJson,
+  EXE, PORT, PROJECT_ROOT, makeTemp, createApp, makeKeys, writeConfig, runCli, spawnServe, stopChild,
+  waitPortFree, fetchText, listSiblingTempDirs, cleanTemp, waitFileJson, readShortcut,
 } from './launcher-helpers.mjs';
 import { startServer } from '../support/server.mjs';
 import { createRelease, collectAppFiles, buildZipBuffer, sha256, verifyManifestBytes } from '../../launcher/release-lib.mjs';
@@ -475,6 +476,405 @@ test('Phase 3 launcher + real browser: application update preserves IndexedDB or
     assert.deepEqual(page.exceptions, []);
   } finally {
     await stopChild(serve && serve.child);
+    await waitPortFree(PORT, 5000);
+  }
+});
+
+test('Phase 3 launcher UX: desktop shortcut created on first start from actual exe, existing shortcut untouched, failure does not block server', { timeout: 90000 }, async (t) => {
+  await waitPortFree(PORT, 5000);
+  const temp = await makeTemp('ekp-p3-ux-shortcut-');
+  t.after(() => cleanTemp(temp));
+  const installDir = path.join(temp, 'install');
+  await fsp.mkdir(installDir, { recursive: true });
+  const copiedExe = path.join(installDir, 'EkspertizaLauncher.exe');
+  await fsp.copyFile(EXE, copiedExe);
+  const app = path.join(installDir, 'app');
+  await createApp(app, { version: '5.0.0' });
+  const state = path.join(temp, 'state');
+  const desktop = path.join(temp, 'desktop');
+  await fsp.mkdir(desktop, { recursive: true });
+  const cfg = path.join(temp, 'launcher.config.json');
+  await writeConfig(cfg, { StateDir: state, Port: PORT, UpdateManifestUrl: '', AutoOpenBrowser: true });
+  const common = ['--root', app, '--state', state, '--config', cfg, '--port', String(PORT)];
+
+  let serve = null;
+  try {
+    serve = await spawnServe(common, { exe: copiedExe, desktopDir: desktop });
+    assert.equal(serve.result.ok, true, JSON.stringify(serve.result));
+    assert.equal(serve.result.code, 'listening');
+    const lnk = path.join(desktop, 'Ekspertiza.lnk');
+    assert.ok(fs.existsSync(lnk), 'shortcut must be created when missing');
+    assert.deepEqual(fs.readdirSync(desktop).filter((n) => /^Ekspertiza.*\.lnk$/i.test(n)), ['Ekspertiza.lnk']);
+    const sc = await readShortcut(lnk);
+    assert.equal(String(sc.TargetPath).toLowerCase(), path.resolve(copiedExe).toLowerCase());
+    assert.equal(String(sc.WorkingDirectory).toLowerCase(), path.resolve(installDir).toLowerCase());
+    const expectedIcon = path.join(installDir, 'app', 'icon.ico');
+    assert.equal(String(sc.IconLocation).replace(/,0$/, '').toLowerCase(), expectedIcon.toLowerCase());
+    assert.equal(sc.Arguments || '', '');
+    assert.equal(Number(sc.WindowStyle), 1);
+    const idx = await fetchText('http://127.0.0.1:8080/index.html');
+    assert.equal(idx.status, 200);
+    const log1 = await fsp.readFile(path.join(state, 'logs', 'launcher.log'), 'utf8');
+    assert.match(log1, /Desktop shortcut created/);
+    assert.match(log1, /AutoOpenBrowser=true in configuration is ignored/);
+  } finally {
+    await stopChild(serve && serve.child); serve = null;
+    await waitPortFree(PORT, 5000);
+  }
+
+  // existing (unrelated) shortcut file must be left byte-for-byte untouched
+  const desktop2 = path.join(temp, 'desktop2');
+  await fsp.mkdir(desktop2, { recursive: true });
+  const sentinel = Buffer.from('UNRELATED EXISTING SHORTCUT - MUST NOT BE OVERWRITTEN', 'utf8');
+  await fsp.writeFile(path.join(desktop2, 'Ekspertiza.lnk'), sentinel);
+  const state2 = path.join(temp, 'state2');
+  let serve2 = null;
+  try {
+    serve2 = await spawnServe(['--root', app, '--state', state2, '--config', cfg, '--port', String(PORT)], { exe: copiedExe, desktopDir: desktop2 });
+    assert.equal(serve2.result.ok, true, JSON.stringify(serve2.result));
+    const after = await fsp.readFile(path.join(desktop2, 'Ekspertiza.lnk'));
+    assert.ok(after.equals(sentinel), 'existing shortcut must not be overwritten');
+    assert.deepEqual(fs.readdirSync(desktop2).filter((n) => n.startsWith('Ekspertiza.tmp-')), []);
+    const log2 = await fsp.readFile(path.join(state2, 'logs', 'launcher.log'), 'utf8');
+    assert.match(log2, /Desktop shortcut already exists; left untouched/);
+  } finally {
+    await stopChild(serve2 && serve2.child); serve2 = null;
+    await waitPortFree(PORT, 5000);
+  }
+
+  // failure to create shortcut must be logged but must not prevent server startup
+  const badDesktop = path.join(temp, 'desktop-is-a-file');
+  await fsp.writeFile(badDesktop, 'not a directory', 'utf8');
+  const state3 = path.join(temp, 'state3');
+  let serve3 = null;
+  try {
+    serve3 = await spawnServe(['--root', app, '--state', state3, '--config', cfg, '--port', String(PORT)], { exe: copiedExe, desktopDir: badDesktop });
+    assert.equal(serve3.result.ok, true, JSON.stringify(serve3.result));
+    assert.equal(serve3.result.code, 'listening');
+    const idx = await fetchText('http://127.0.0.1:8080/index.html');
+    assert.equal(idx.status, 200);
+    const log3 = await fsp.readFile(path.join(state3, 'logs', 'launcher.log'), 'utf8');
+    assert.match(log3, /Desktop shortcut creation failed/);
+  } finally {
+    await stopChild(serve3 && serve3.child); serve3 = null;
+    await waitPortFree(PORT, 5000);
+  }
+});
+
+test('Phase 3 launcher UX: GUI startup with legacy AutoOpenBrowser=true starts server, creates shortcut and does not invoke browser', { timeout: 60000 }, async (t) => {
+  await waitPortFree(PORT, 5000);
+  const temp = await makeTemp('ekp-p3-ux-gui-');
+  t.after(() => cleanTemp(temp));
+  const app = path.join(temp, 'app');
+  await createApp(app, { version: '5.0.0' });
+  const state = path.join(temp, 'state');
+  const desktop = path.join(temp, 'desktop');
+  await fsp.mkdir(desktop, { recursive: true });
+  const cfg = path.join(temp, 'launcher.config.json');
+  await writeConfig(cfg, { StateDir: state, Port: PORT, UpdateManifestUrl: '', CheckIntervalHours: 6, AutoOpenBrowser: true });
+  const probe = path.join(temp, 'browser-probe.txt');
+  const child = spawn(EXE, ['--root', app, '--state', state, '--config', cfg, '--port', String(PORT), '--desktop-dir', desktop, '--browser-probe', probe], {
+    windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  t.after(async () => { await stopChild(child); await waitPortFree(PORT, 5000); });
+  let ready = false;
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch('http://127.0.0.1:8080/index.html');
+      if (r.status === 200) { ready = true; break; }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  assert.ok(ready, 'GUI launcher server must start on 127.0.0.1:8080');
+  await new Promise((r) => setTimeout(r, 1200));
+  assert.equal(fs.existsSync(probe), false, 'browser opening must not be invoked automatically on startup');
+  assert.ok(fs.existsSync(path.join(desktop, 'Ekspertiza.lnk')), 'GUI startup must create missing desktop shortcut');
+  const log = await fsp.readFile(path.join(state, 'logs', 'launcher.log'), 'utf8');
+  assert.match(log, /GUI static server listening/);
+  assert.match(log, /AutoOpenBrowser=true in configuration is ignored/);
+});
+
+test('Phase 3 launcher UX: example config disables automatic browser opening', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'launcher', 'launcher.config.example.json'), 'utf8'));
+  assert.equal(cfg.AutoOpenBrowser, false);
+});
+
+test('Phase 3.1 shortcut: missing icon warns, failed final move cleans temp and preserves blocker, server stays up', { timeout: 90000 }, async (t) => {
+  await waitPortFree(PORT, 5000);
+  const temp = await makeTemp('ekp-p31-shortcut-');
+  t.after(() => cleanTemp(temp));
+  const installDir = path.join(temp, 'install');
+  await fsp.mkdir(installDir, { recursive: true });
+  const copiedExe = path.join(installDir, 'EkspertizaLauncher.exe');
+  await fsp.copyFile(EXE, copiedExe);
+  const app = path.join(installDir, 'app');
+  await createApp(app, { version: '5.0.0' });
+  await fsp.rm(path.join(app, 'icon.ico'), { force: true });
+  const state = path.join(temp, 'state');
+  const desktop = path.join(temp, 'desktop');
+  await fsp.mkdir(desktop, { recursive: true });
+  const cfg = path.join(temp, 'launcher.config.json');
+  await writeConfig(cfg, { StateDir: state, Port: PORT, UpdateManifestUrl: '', AutoOpenBrowser: false });
+  const common = ['--root', app, '--state', state, '--config', cfg, '--port', String(PORT)];
+
+  let serve = null;
+  try {
+    serve = await spawnServe(common, { exe: copiedExe, desktopDir: desktop });
+    assert.equal(serve.result.ok, true, JSON.stringify(serve.result));
+    const lnk = path.join(desktop, 'Ekspertiza.lnk');
+    assert.ok(fs.existsSync(lnk), 'shortcut must still be created when icon is missing');
+    const sc = await readShortcut(lnk);
+    const expectedIcon = path.join(installDir, 'app', 'icon.ico');
+    assert.equal(String(sc.IconLocation).replace(/,0$/, '').toLowerCase(), expectedIcon.toLowerCase());
+    assert.deepEqual(fs.readdirSync(desktop).filter((n) => n.startsWith('Ekspertiza.tmp-')), []);
+    const log1 = await fsp.readFile(path.join(state, 'logs', 'launcher.log'), 'utf8');
+    assert.match(log1, /Desktop shortcut icon is missing \(default icon will be used\)/);
+  } finally {
+    await stopChild(serve && serve.child); serve = null;
+    await waitPortFree(PORT, 5000);
+  }
+
+  // Make final publication fail: Ekspertiza.lnk is an existing directory (File.Exists is false, File.Move fails).
+  const desktopBlocked = path.join(temp, 'desktop-blocked');
+  await fsp.mkdir(desktopBlocked, { recursive: true });
+  const blockedFinal = path.join(desktopBlocked, 'Ekspertiza.lnk');
+  await fsp.mkdir(blockedFinal);
+  const state2 = path.join(temp, 'state2');
+  let serve2 = null;
+  try {
+    serve2 = await spawnServe(['--root', app, '--state', state2, '--config', cfg, '--port', String(PORT)], { exe: copiedExe, desktopDir: desktopBlocked });
+    assert.equal(serve2.result.ok, true, JSON.stringify(serve2.result));
+    assert.equal(serve2.result.code, 'listening');
+    assert.ok(fs.statSync(blockedFinal).isDirectory(), 'existing blocking path must remain untouched');
+    assert.deepEqual(fs.readdirSync(desktopBlocked).filter((n) => n.startsWith('Ekspertiza.tmp-')), [], 'temporary shortcut must be cleaned after failed move');
+    const idx = await fetchText('http://127.0.0.1:8080/index.html');
+    assert.equal(idx.status, 200, 'server must start despite failed shortcut move');
+    const log2 = await fsp.readFile(path.join(state2, 'logs', 'launcher.log'), 'utf8');
+    assert.match(log2, /Desktop shortcut creation failed/);
+  } finally {
+    await stopChild(serve2 && serve2.child); serve2 = null;
+    await waitPortFree(PORT, 5000);
+  }
+
+  // Failed temporary shortcut save: desktop path is a file, not a directory.
+  const badDesktop = path.join(temp, 'desktop-is-a-file');
+  await fsp.writeFile(badDesktop, 'not a directory', 'utf8');
+  const state3 = path.join(temp, 'state3');
+  let serve3 = null;
+  try {
+    serve3 = await spawnServe(['--root', app, '--state', state3, '--config', cfg, '--port', String(PORT)], { exe: copiedExe, desktopDir: badDesktop });
+    assert.equal(serve3.result.ok, true, JSON.stringify(serve3.result));
+    assert.equal(fs.existsSync(path.join(badDesktop, 'Ekspertiza.lnk')), false);
+    assert.equal(fs.existsSync(path.join(temp, 'Ekspertiza.tmp-')), false);
+    const idx = await fetchText('http://127.0.0.1:8080/index.html');
+    assert.equal(idx.status, 200);
+    const log3 = await fsp.readFile(path.join(state3, 'logs', 'launcher.log'), 'utf8');
+    assert.match(log3, /Desktop shortcut creation failed/);
+  } finally {
+    await stopChild(serve3 && serve3.child); serve3 = null;
+    await waitPortFree(PORT, 5000);
+  }
+});
+
+test('Phase 3.1 shortcut: two concurrent creation attempts preserve one final shortcut and clean temp files', { timeout: 90000 }, async (t) => {
+  await waitPortFree(PORT, 5000);
+  const temp = await makeTemp('ekp-p31-concurrent-');
+  t.after(() => cleanTemp(temp));
+  const desktop = path.join(temp, 'desktop');
+  await fsp.mkdir(desktop, { recursive: true });
+  const mkInstall = async (name) => {
+    const dir = path.join(temp, name);
+    await fsp.mkdir(dir, { recursive: true });
+    const exe = path.join(dir, 'EkspertizaLauncher.exe');
+    await fsp.copyFile(EXE, exe);
+    const app = path.join(dir, 'app');
+    await createApp(app, { version: '5.0.0' });
+    const state = path.join(temp, 'state-' + name);
+    return { dir, exe, app, state };
+  };
+  const a = await mkInstall('install-a');
+  const b = await mkInstall('install-b');
+  const commonA = ['--root', a.app, '--state', a.state, '--port', String(PORT), '--desktop-dir', desktop, '--shortcut-test-delay-ms', '1200'];
+  const commonB = ['--root', b.app, '--state', b.state, '--port', String(PORT), '--desktop-dir', desktop, '--shortcut-test-delay-ms', '1200'];
+  const [ra, rb] = await Promise.all([
+    runCli(commonA, ['--status'], { exe: a.exe, desktopDir: desktop }),
+    runCli(commonB, ['--status'], { exe: b.exe, desktopDir: desktop }),
+  ]);
+  assert.equal(ra.code, 0, JSON.stringify(ra.result));
+  assert.equal(rb.code, 0, JSON.stringify(rb.result));
+  assert.equal(ra.result.ok, true);
+  assert.equal(rb.result.ok, true);
+  const lnk = path.join(desktop, 'Ekspertiza.lnk');
+  assert.ok(fs.existsSync(lnk), 'one concurrent attempt must publish the final shortcut');
+  assert.deepEqual(fs.readdirSync(desktop), ['Ekspertiza.lnk'], 'no temporary shortcut files may remain');
+  const sc = await readShortcut(lnk);
+  const target = String(sc.TargetPath).toLowerCase();
+  const candidates = [path.resolve(a.exe).toLowerCase(), path.resolve(b.exe).toLowerCase()];
+  assert.ok(candidates.includes(target), 'final shortcut must point to one of the running launchers: ' + sc.TargetPath);
+  const logA = await fsp.readFile(path.join(a.state, 'logs', 'launcher.log'), 'utf8');
+  const logB = await fsp.readFile(path.join(b.state, 'logs', 'launcher.log'), 'utf8');
+  const allLogs = logA + '\n' + logB;
+  assert.equal((allLogs.match(/Desktop shortcut created:/g) || []).length, 1, 'exactly one attempt must create the shortcut');
+  assert.equal((allLogs.match(/Desktop shortcut already exists; left untouched/g) || []).length, 1, 'other attempt must preserve the winner shortcut');
+});
+
+test('Phase 3.1 updater size limits: oversized declared package rejected before download; streamed data over limit aborted and cleaned', { timeout: 120000 }, async (t) => {
+  await waitPortFree(PORT, 5000);
+  const temp = await makeTemp('ekp-p31-size-');
+  t.after(() => cleanTemp(temp));
+  const app = path.join(temp, 'app');
+  await createApp(app, { version: '5.0.0', marker: 'v500' });
+  const state = path.join(temp, 'state');
+  const keys = await makeKeys(path.join(temp, 'keys'));
+  const relDir = path.join(temp, 'release');
+  const requests = [];
+  let floodPackage = false;
+  const MAX_PACKAGE = 1024 * 1024;
+  const upd = http.createServer((req, res) => {
+    requests.push({ method: req.method, url: req.url });
+    try {
+      if (req.method !== 'GET') { res.statusCode = 405; res.end('method'); return; }
+      if (req.url === '/release/Ekspertiza-5.1.0.zip' && floodPackage) {
+        res.writeHead(200, { 'Content-Type': 'application/zip' });
+        const chunk = Buffer.alloc(65536, 0x41);
+        let sent = 0;
+        const pump = () => {
+          if (res.destroyed) return;
+          while (sent < 3 * 1024 * 1024) {
+            sent += chunk.length;
+            if (!res.write(chunk)) { res.once('drain', pump); return; }
+          }
+          try { res.end(); } catch {}
+        };
+        res.on('error', () => {});
+        pump();
+        return;
+      }
+      const prefix = '/release/';
+      if (!req.url.startsWith(prefix)) { res.statusCode = 404; res.end('not found'); return; }
+      const name = req.url.slice(prefix.length);
+      if (!/^[A-Za-z0-9._-]+$/.test(name)) { res.statusCode = 404; res.end(); return; }
+      const p = path.join(relDir, name);
+      if (!fs.existsSync(p)) { res.statusCode = 404; res.end('missing'); return; }
+      const data = fs.readFileSync(p);
+      res.setHeader('Content-Length', String(data.length));
+      res.end(data);
+    } catch { try { res.statusCode = 500; res.end('err'); } catch {} }
+  });
+  await new Promise((resolve) => upd.listen(0, '127.0.0.1', resolve));
+  const upPort = upd.address().port;
+  t.after(() => new Promise((resolve) => { try { upd.closeAllConnections?.(); upd.close(() => resolve()); } catch { resolve(); } }));
+
+  const src = path.join(temp, 'src510');
+  await createApp(src, { version: '5.1.0', marker: 'v510' });
+  const normalRelease = await createRelease({ root: src, outDir: relDir, privateKeyPem: keys.privateKey, baseUrl: `http://127.0.0.1:${upPort}/release` });
+  assert.ok(normalRelease.size > MAX_PACKAGE, 'normal package must exceed 1 MB for declared-size test');
+  const cfg = path.join(temp, 'cfg.json');
+  await writeConfig(cfg, {
+    UpdateManifestUrl: `http://127.0.0.1:${upPort}/release/latest.json`, TrustedPublicKeyPath: keys.pubXmlPath,
+    StateDir: state, Port: PORT, MaxPackageBytes: MAX_PACKAGE,
+  });
+  const common = ['--root', app, '--state', state, '--config', cfg, '--port', String(PORT)];
+
+  // 1) declared package size > MaxPackageBytes: rejected before any package download request.
+  requests.length = 0;
+  let r = await runCli(common, ['--check-update', '--download']);
+  assert.equal(r.code, 1, JSON.stringify(r.result));
+  assert.equal(r.result.code, 'manifest-invalid');
+  assert.match(r.result.message, /maksimuma/i);
+  assert.ok(!requests.some((x) => x.url.endsWith('/Ekspertiza-5.1.0.zip')), 'package URL must not be requested when declared size exceeds limit');
+  assert.equal(fs.existsSync(path.join(state, 'updates', 'staging', '5.1.0')), false);
+  assert.equal(JSON.parse(await fsp.readFile(path.join(app, 'version.json'), 'utf8')).version, '5.0.0');
+
+  // 2) declared size is exactly the allowed max, but server streams more data than declared/allowed.
+  await fsp.rm(relDir, { recursive: true, force: true });
+  const maxBuffer = Buffer.alloc(MAX_PACKAGE, 0x41);
+  await createRelease({ root: src, outDir: relDir, privateKeyPem: keys.privateKey, baseUrl: `http://127.0.0.1:${upPort}/release`, packageBufferOverride: maxBuffer });
+  floodPackage = true;
+  requests.length = 0;
+  r = await runCli(common, ['--check-update', '--download']);
+  assert.equal(r.code, 1, JSON.stringify(r.result));
+  assert.equal(r.result.code, 'size-mismatch');
+  assert.match(r.result.message, /dozvoljene veli|deklarisanog/i);
+  assert.ok(requests.some((x) => x.url.endsWith('/Ekspertiza-5.1.0.zip')), 'package URL was requested and aborted during stream');
+  assert.equal(fs.existsSync(path.join(state, 'updates', 'staging', '5.1.0')), false, 'oversized partial download must be cleaned up');
+  assert.equal(JSON.parse(await fsp.readFile(path.join(app, 'version.json'), 'utf8')).version, '5.0.0');
+  assert.match(await fsp.readFile(path.join(app, 'js', 'app.js'), 'utf8'), /window\.__EKS_TEST_MARKER = "v500"/);
+});
+
+test('Phase 3.2 shortcut icon priority: app icon wins, dev root icon fallback, both missing warns and server starts', { timeout: 120000 }, async (t) => {
+  await waitPortFree(PORT, 5000);
+  const temp = await makeTemp('ekp-p32-icon-');
+  t.after(() => cleanTemp(temp));
+  const root = path.join(temp, 'project');
+  await fsp.mkdir(root, { recursive: true });
+  await createApp(root, { version: '5.0.0' }); // root index.html + root icon.ico (dev project root)
+  const exeDir = path.join(root, 'launcher', 'bin');
+  await fsp.mkdir(exeDir, { recursive: true });
+  const exe = path.join(exeDir, 'EkspertizaLauncher.exe');
+  await fsp.copyFile(EXE, exe);
+  const cfg = path.join(temp, 'launcher.config.json');
+  await writeConfig(cfg, { StateDir: path.join(temp, 'state-default'), Port: PORT, UpdateManifestUrl: '', AutoOpenBrowser: false });
+
+  // 1) Development layout: exeDir\app\icon.ico absent, project root\icon.ico exists -> root icon is selected.
+  const stateDev = path.join(temp, 'state-dev');
+  const desktopDev = path.join(temp, 'desktop-dev');
+  await fsp.mkdir(desktopDev, { recursive: true });
+  let serve = null;
+  try {
+    serve = await spawnServe(['--root', root, '--state', stateDev, '--config', cfg, '--port', String(PORT)], { exe, desktopDir: desktopDev });
+    assert.equal(serve.result.ok, true, JSON.stringify(serve.result));
+    const sc = await readShortcut(path.join(desktopDev, 'Ekspertiza.lnk'));
+    const expectedDevIcon = path.join(root, 'icon.ico');
+    assert.equal(String(sc.IconLocation).replace(/,0$/, '').toLowerCase(), expectedDevIcon.toLowerCase());
+    const log = await fsp.readFile(path.join(stateDev, 'logs', 'launcher.log'), 'utf8');
+    assert.doesNotMatch(log, /Desktop shortcut icon is missing/);
+  } finally {
+    await stopChild(serve && serve.child); serve = null;
+    await waitPortFree(PORT, 5000);
+  }
+
+  // 2) Installed/canonical layout: exeDir\app\icon.ico exists and wins even when project root\icon.ico also exists.
+  const installedApp = path.join(exeDir, 'app');
+  await createApp(installedApp, { version: '5.0.0' });
+  const stateInstalled = path.join(temp, 'state-installed');
+  const desktopInstalled = path.join(temp, 'desktop-installed');
+  await fsp.mkdir(desktopInstalled, { recursive: true });
+  let serve2 = null;
+  try {
+    serve2 = await spawnServe(['--root', root, '--state', stateInstalled, '--config', cfg, '--port', String(PORT)], { exe, desktopDir: desktopInstalled });
+    assert.equal(serve2.result.ok, true, JSON.stringify(serve2.result));
+    const sc = await readShortcut(path.join(desktopInstalled, 'Ekspertiza.lnk'));
+    const expectedInstalledIcon = path.join(exeDir, 'app', 'icon.ico');
+    assert.equal(String(sc.IconLocation).replace(/,0$/, '').toLowerCase(), expectedInstalledIcon.toLowerCase());
+    const log = await fsp.readFile(path.join(stateInstalled, 'logs', 'launcher.log'), 'utf8');
+    assert.doesNotMatch(log, /Desktop shortcut icon is missing/);
+  } finally {
+    await stopChild(serve2 && serve2.child); serve2 = null;
+    await waitPortFree(PORT, 5000);
+  }
+
+  // 3) Both icons missing: warn, still create shortcut using canonical path, and start server.
+  await fsp.rm(path.join(installedApp, 'icon.ico'), { force: true });
+  await fsp.rm(path.join(root, 'icon.ico'), { force: true });
+  const stateMissing = path.join(temp, 'state-missing');
+  const desktopMissing = path.join(temp, 'desktop-missing');
+  await fsp.mkdir(desktopMissing, { recursive: true });
+  let serve3 = null;
+  try {
+    serve3 = await spawnServe(['--root', root, '--state', stateMissing, '--config', cfg, '--port', String(PORT)], { exe, desktopDir: desktopMissing });
+    assert.equal(serve3.result.ok, true, JSON.stringify(serve3.result));
+    assert.equal(serve3.result.code, 'listening');
+    const sc = await readShortcut(path.join(desktopMissing, 'Ekspertiza.lnk'));
+    const expectedCanonicalIcon = path.join(exeDir, 'app', 'icon.ico');
+    assert.equal(String(sc.IconLocation).replace(/,0$/, '').toLowerCase(), expectedCanonicalIcon.toLowerCase());
+    const idx = await fetchText('http://127.0.0.1:8080/index.html');
+    assert.equal(idx.status, 200);
+    const log = await fsp.readFile(path.join(stateMissing, 'logs', 'launcher.log'), 'utf8');
+    assert.match(log, /Desktop shortcut icon is missing \(default icon will be used\)/);
+  } finally {
+    await stopChild(serve3 && serve3.child); serve3 = null;
     await waitPortFree(PORT, 5000);
   }
 });
