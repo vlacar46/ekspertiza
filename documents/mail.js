@@ -8,7 +8,7 @@ function mailGen(){
   return buildMailHtml({nal,pm,ish,adr});
 }
 function mailOpen(){const z=$('m_zakljucak').value.toUpperCase();$('mn').value=$('f_id_br').value;
-  $('mi').value=DOC==='OPRAVDANA'?'uvazena':z.includes('OŠTEĆ')?'ostecenje':/ODRŽAVANJ|EKSPLOATACIJ/.test(z)?'neadekvatno':'ispravan';mailShow();$('dMail').showModal()}
+  $('mi').value=DOC==='OPRAVDANA'?'uvazena':z.includes('OŠTEĆ')?'ostecenje':/ODRŽAVANJ|EKSPLOATACIJ/.test(z)?'neadekvatno':'ispravan';mailShow();const d=$('dMail'),ux=window.Ekspertiza&&EK.ui&&EK.ui.ux,op=(document.activeElement&&document.activeElement!==document.body&&document.activeElement.id==='bMail')?document.activeElement:$('bMail');if(ux&&ux.showModalSafe)ux.showModalSafe(d,'#mn',op);else d.showModal()}
 const mailShow=()=>$('mprev').innerHTML=mailGen();
 $('mn').oninput=$('mi').onchange=mailShow;
 $('bMailCopy').onclick=async()=>{const h=mailGen();try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h],{type:'text/html'}),'text/plain':new Blob([$('mprev').innerText],{type:'text/plain'})})])}

@@ -10,5 +10,10 @@
   "AutoOpenBrowser": false,
   "StateDir": "",
   "BridgeUrl": "http://127.0.0.1:8444",
-  "BridgeDataDir": ""
+  "BridgeDataDir": "",
+  "BackupDirectory": "",
+  "AutoBackup": true,
+  "BackupKeep": 30,
+  "BackupIncludePhotos": true,
+  "BackupAutoRotate": true
 }

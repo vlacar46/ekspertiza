@@ -71,6 +71,8 @@ namespace EkspertizaLauncher
                 ? opt["camera-token"].Trim() : MigrationService.GenerateToken();
             clientId = "ekspertiza-launcher-" + Guid.NewGuid().ToString("N").Substring(0, 12);
             bridgeTokenOverride = opt != null && opt.ContainsKey("bridge-token") ? opt["bridge-token"].Trim() : null;
+            LogSanitizer.RegisterSecret(cameraToken);
+            if (!string.IsNullOrEmpty(bridgeTokenOverride)) LogSanitizer.RegisterSecret(bridgeTokenOverride);
 
             string configuredUrl = opt != null && opt.ContainsKey("bridge-url") ? opt["bridge-url"]
                 : (cfg != null ? cfg.BridgeUrl : null);
@@ -200,6 +202,7 @@ namespace EkspertizaLauncher
                 byte[] plain = ProtectedData.Unprotect(prot, null, DataProtectionScope.CurrentUser);
                 string token = Encoding.UTF8.GetString(plain).Trim();
                 if (token.Length < 16) return null;
+                LogSanitizer.RegisterSecret(token);
                 cachedBridgeToken = token;
                 cachedBridgeTokenStamp = stamp;
                 return token;
@@ -306,6 +309,26 @@ namespace EkspertizaLauncher
 
         void HandleStatus(MigrationRequest req)
         {
+            WriteJson(req, 200, BuildStatusDictionary(12000));
+        }
+
+        /// <summary>Non-throwing status snapshot for the launcher UI (call from a background task).</summary>
+        public Dictionary<string, object> QueryUiStatus(int timeoutMs)
+        {
+            try { return BuildStatusDictionary(timeoutMs); }
+            catch (Exception e)
+            {
+                var res = new Dictionary<string, object>();
+                res["ok"] = false;
+                res["bridgeConnected"] = false;
+                res["lastError"] = "bridge_error";
+                res["errorMessage"] = e.Message;
+                return res;
+            }
+        }
+
+        Dictionary<string, object> BuildStatusDictionary(int timeoutMs)
+        {
             var res = new Dictionary<string, object>();
             res["ok"] = true;
             res["bridgeConnected"] = false;
@@ -318,14 +341,13 @@ namespace EkspertizaLauncher
             res["lastError"] = "";
             try
             {
-                BridgeResponse br = BridgeCall("GET", "/adapter/v1/status", null, 12000);
+                BridgeResponse br = BridgeCall("GET", "/adapter/v1/status", null, timeoutMs);
                 if (br.Status != 200)
                 {
                     string code = br.Status == 403 ? "adapter_forbidden" : "bridge_error";
                     lastBridgeStatusError = code;
                     res["lastError"] = code;
-                    WriteJson(req, 200, res);
-                    return;
+                    return res;
                 }
                 var d = ParseJson(br.Body);
                 var devices = MiniJson.AsArray(d.ContainsKey("devices") ? d["devices"] : null);
@@ -338,13 +360,13 @@ namespace EkspertizaLauncher
                 res["pendingCount"] = counts == null ? 0L : MiniJson.GetLong(counts, "pending", 0L);
                 res["lastError"] = "";
                 lastBridgeStatusError = "";
-                WriteJson(req, 200, res);
+                return res;
             }
             catch (BridgeUnavailableException e)
             {
                 lastBridgeStatusError = e.Code;
                 res["lastError"] = e.Code;
-                WriteJson(req, 200, res);
+                return res;
             }
         }
 

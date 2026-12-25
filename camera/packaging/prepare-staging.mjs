@@ -66,6 +66,11 @@ const publicConfig = {
   StateDir: '',
   BridgeUrl: 'http://127.0.0.1:8444',
   BridgeDataDir: '',
+  BackupDirectory: '',
+  AutoBackup: true,
+  BackupKeep: 30,
+  BackupIncludePhotos: true,
+  BackupAutoRotate: true,
 };
 await fsp.writeFile(path.join(launcherOut, 'launcher.config.json'), JSON.stringify(publicConfig, null, 2) + '\n', 'utf8');
 
@@ -85,6 +90,12 @@ STA SE INSTALIRA
 - Produkcijski launcher.config.json (bez tajni; javna update adresa + lokalni Bridge URL)
 - Precice u Start meniju za Ekspertizu i Ekspertiza Camera Bridge
 - Opciono: precica na Desktopu i automatsko pokretanje Bridge-a pri prijavi korisnika (HKCU Run)
+
+AUTOMATSKI BACKUP
+-----------------
+- Launcher pravi najvise jedan uspesan automatski backup dnevno u formatu ekspertiza-backup v5
+  (Folder podrazumevano %LOCALAPPDATA%\EkspertizaBackups; podesava se u launcher-u).
+- Rucni backup-i i sigurnosne kopije se ne rotiraju; rotiraju se samo Ekspertiza-auto-*.json.
 
 PODRAZUMEVANE LOKACIJE
 ----------------------
@@ -150,7 +161,7 @@ user accounts or organizations are used.
 await fsp.writeFile(path.join(assetsOut, 'THIRD-PARTY-LICENSES.txt'), notices, 'utf8');
 
 // Copy packaging scripts/assets that installer compilation needs (compiled from the staging root).
-for (const n of ['Ekspertiza-5.2.0.iss', 'EkspertizaCameraBridge-1.1.0.iss']) {
+for (const n of ['Ekspertiza-5.3.0.iss', 'EkspertizaCameraBridge-1.1.0.iss']) {
   await fsp.copyFile(path.join(packDir, n), path.join(staging, n));
 }
 

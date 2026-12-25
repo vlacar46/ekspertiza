@@ -29,6 +29,11 @@ namespace EkspertizaLauncher
         public string StateDir = "";
         public string BridgeUrl = "";
         public string BridgeDataDir = "";
+        public string BackupDirectory = "";
+        public bool AutoBackup = true;
+        public int BackupKeep = 30;
+        public bool BackupIncludePhotos = true;
+        public bool BackupAutoRotate = true;
         public string ConfigPath = "";
         public string ConfigError = "";
 
@@ -79,7 +84,14 @@ namespace EkspertizaLauncher
                 c.StateDir = MiniJson.GetString(o, "StateDir", "") ?? "";
                 c.BridgeUrl = MiniJson.GetString(o, "BridgeUrl", "") ?? "";
                 c.BridgeDataDir = MiniJson.GetString(o, "BridgeDataDir", "") ?? "";
-                if (c.Port <= 0 || c.Port > 65535) throw new FormatException("Port mora biti 1–65535.");
+                c.BackupDirectory = MiniJson.GetString(o, "BackupDirectory", "") ?? "";
+                c.AutoBackup = MiniJson.GetBool(o, "AutoBackup", true);
+                c.BackupKeep = (int)MiniJson.GetLong(o, "BackupKeep", 30L);
+                c.BackupIncludePhotos = MiniJson.GetBool(o, "BackupIncludePhotos", true);
+                c.BackupAutoRotate = MiniJson.GetBool(o, "BackupAutoRotate", true);
+                if (c.BackupKeep < 1) c.BackupKeep = 1;
+                if (c.BackupKeep > 1000) c.BackupKeep = 1000;
+                if (c.Port <= 0 || c.Port > 65535) throw new FormatException("Port mora biti 1-65535.");
                 if (c.CheckIntervalHours <= 0) throw new FormatException("CheckIntervalHours mora biti > 0.");
                 if (c.HttpTimeoutSeconds < 3 || c.HttpTimeoutSeconds > 300) c.HttpTimeoutSeconds = 30;
                 if (c.MinFreeSpaceReserveBytes < 0) c.MinFreeSpaceReserveBytes = 0;

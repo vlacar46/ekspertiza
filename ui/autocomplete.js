@@ -1,13 +1,33 @@
 'use strict';
-/* UI: autocomplete widget and form search wiring. */
-function ac(inp,items,pick){const box=document.createElement('div');box.className='ac';inp.parentNode.appendChild(box);let list=[],ix=0;
-  const close=()=>{box.style.display='none';list=[]},draw=()=>{box.innerHTML=list.map((x,i)=>`<div class="${i===ix?'on':''}" data-i="${i}">${x.html}</div>`).join('');box.style.display=list.length?'block':'none'};
+/* UI: autocomplete widget (ARIA combobox/listbox) and form search wiring. */
+let acSeq=0;
+function ac(inp,items,pick){
+  const box=document.createElement('div');box.className='ac';box.id='ac_'+(++acSeq);box.setAttribute('role','listbox');
+  inp.parentNode.appendChild(box);
+  inp.dataset.ac='1';
+  inp.setAttribute('role','combobox');inp.setAttribute('aria-autocomplete','list');inp.setAttribute('aria-expanded','false');inp.setAttribute('aria-controls',box.id);inp.setAttribute('autocomplete','off');
+  let list=[],ix=0;
+  const close=()=>{box.style.display='none';list=[];inp.setAttribute('aria-expanded','false');inp.removeAttribute('aria-activedescendant')};
+  const draw=()=>{
+    if(!list.length){close();box.innerHTML='';return}
+    box.innerHTML=list.map((x,i)=>`<div id="${box.id}_i${i}" class="${i===ix?'on':''}" role="option" aria-selected="${i===ix?'true':'false'}" data-i="${i}">${x.html}</div>`).join('');
+    box.style.display='block';inp.setAttribute('aria-expanded','true');inp.setAttribute('aria-activedescendant',box.id+'_i'+ix);
+    const on=box.querySelector('.on');if(on&&on.scrollIntoView)try{on.scrollIntoView({block:'nearest'})}catch(e){}
+  };
   inp.addEventListener('input',()=>{list=items(inp.value.toUpperCase().trim());ix=0;draw()});
-  inp.addEventListener('keydown',e=>{if(!list.length)return;
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();ix=(ix+(e.key==='ArrowDown'?1:-1)+list.length)%list.length;draw()}
-    else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();const x=list[ix];close();pick(x)}else if(e.key==='Escape'){e.stopPropagation();close()}});
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return}
+    if(!list.length)return;
+    if(e.key==='ArrowDown'){e.preventDefault();e.stopPropagation();ix=(ix+1)%list.length;draw()}
+    else if(e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();ix=(ix-1+list.length)%list.length;draw()}
+    else if(e.key==='Home'){e.preventDefault();e.stopPropagation();ix=0;draw()}
+    else if(e.key==='End'){e.preventDefault();e.stopPropagation();ix=list.length-1;draw()}
+    else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();e.stopPropagation();const x=list[ix];close();pick(x)}
+    else if(e.key==='Tab'){close()}
+  });
   box.addEventListener('mousedown',e=>{const d=e.target.closest('[data-i]');if(d){e.preventDefault();const x=list[+d.dataset.i];close();pick(x)}});
-  inp.addEventListener('blur',()=>setTimeout(close,120))}
+  inp.addEventListener('blur',()=>setTimeout(close,120));
+}
 function applyBatteryModel(name,force=false){
   const key=String(name||'').trim().toUpperCase(),b=bazaAkumulatora[key];if(!b)return false;
   $('f_model').value=key;

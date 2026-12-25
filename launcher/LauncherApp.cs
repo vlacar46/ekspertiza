@@ -18,99 +18,574 @@ namespace EkspertizaLauncher
         readonly Dictionary<string, string> opt;
         readonly Logger log;
         readonly UpdateService service;
+        readonly BackupService backup;
         HttpStaticServer server;
         HttpStaticServer pendingServer;
         MigrationService migration;
         CameraIntegrationService camera;
         WebView2Form appForm;
         System.Windows.Forms.Timer timer;
+        System.Windows.Forms.Timer uiTimer;
+        System.Windows.Forms.Timer fadeTimer;
         StagedUpdate staged;
-        bool checking, installing, rollingBack, postponed, appStarted;
+        bool checking, installing, rollingBack, postponed, appStarted, existingServerDetected, layingOut, disposed;
+        bool manualBusy, cameraQueryBusy, updateAvailable;
         string installedVersion = "0.0.0", availableVersion = "";
+        string serverRuntimeVersion = "";
+        string statusLine = "Status: pokretanje...";
+        string notesLine = "Napomena izdanja: —";
+        string lastCheckLine = "Poslednja provera: nikad";
+        string availableLine = "Dostupna verzija: —";
+        string manualNotice = "";
+        int manualNoticeTone = 0;
+        int uiTick;
+        string cameraState = "no_server", cameraError = "", cameraBridgeVersion = "";
+        long cameraDevices = 0;
+        readonly bool suppressCameraProbe;
+        Icon windowIcon;
+        Bitmap brandBitmap;
 
-        Label lblInstalled, lblAvailable, lblStatus, lblLastCheck;
+        // Top-level chrome and scrollable content
+        Panel headerPanel, stripPanel, footerPanel, scrollHost;
+        PictureBox brandPic;
+        Label lblBrand, lblSub, lblShortcut;
+
+        // Application/update card
+        RoundedPanel cardApp;
+        Label lblAppTitle, lblInstalled, lblAvailable, lblLastCheck, lblRoot, lblServer;
+        UiInfoLabel lblStatus;
         TextBox txtNotes;
-        Button btnOpen, btnCheck, btnInstall, btnPostpone, btnRollback;
+        UiButton btnOpen, btnCheck, btnInstall, btnPostpone, btnRollback;
+
+        // Backup card
+        RoundedPanel cardBackup;
+        Label lblBackupTitle, lblBackupDir, lblBackupAttempt, lblBackupHint;
+        UiInfoLabel lblBackupNext, lblBackupError, lblBackupNotice;
+        UiStatTile tileLast, tileSize, tileCount, tileNext;
+        UiButton btnBackupNow, btnOpenFolder, btnBackupSettings, btnRestore;
+
+        // Pills shared chrome
+        UiPill pillServer, pillSession, pillCamera, pillBackup;
+        UiButton btnTheme;
 
         public LauncherForm(string appRootPath, string exeDirPath, string stateDirPath, LauncherConfig config, Dictionary<string, string> options, Logger logger)
         {
-            appRoot = appRootPath; exeDir = exeDirPath; stateDir = stateDirPath; cfg = config; opt = options; log = logger;
+            appRoot = appRootPath;
+            exeDir = exeDirPath;
+            stateDir = stateDirPath;
+            cfg = config;
+            opt = options ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            log = logger;
             baseUrl = "http://127.0.0.1:" + cfg.Port + "/";
             service = new UpdateService(cfg, appRoot, stateDir, log);
+            bool explicitBridge = opt.ContainsKey("bridge-url") || opt.ContainsKey("bridge-data-dir");
+            bool legacyHooks = opt.ContainsKey("webview2-probe") || opt.ContainsKey("webview2-test-script")
+                || opt.ContainsKey("webview2-test-result") || opt.ContainsKey("browser-probe")
+                || opt.ContainsKey("browser-no-launch") || opt.ContainsKey("result")
+                || opt.ContainsKey("test-suppress-dialogs") || opt.ContainsKey("shortcut-test-delay-ms");
+            suppressCameraProbe = legacyHooks && !explicitBridge;
+            backup = new BackupService(stateDir, cfg, opt, log);
+            backup.Changed += delegate { SafeUi(delegate { RefreshBackupUi(); }); };
+
+            Text = "Ekspertiza Launcher " + LauncherInfo.LauncherVersion;
+            StartPosition = FormStartPosition.CenterScreen;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimizeBox = true;
+            MinimumSize = new Size(760, 600);
+            ClientSize = new Size(980, 900);
+            BackColor = LauncherTheme.Bg;
+            ForeColor = LauncherTheme.Text;
+            Font = LauncherTheme.Ui(9.2f);
+            DoubleBuffered = true;
+            AutoScaleMode = AutoScaleMode.None;
+            KeyPreview = true;
+
+            uiTimer = new System.Windows.Forms.Timer();
+            uiTimer.Interval = 1000;
+            uiTimer.Tick += delegate { OnUiTick(); };
+
             BuildUi();
-            Shown += async delegate { await OnShownAsync(); };
+            Shown += async delegate
+            {
+                FitToWorkingArea();
+                LauncherTheme.ApplyWindowTheme(this);
+                StartFadeIn();
+                await OnShownAsync();
+            };
             FormClosing += OnClosing;
+            Resize += delegate { LayoutUi(); };
+            KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.F5 && !checking && !installing && !rollingBack)
+                {
+                    e.Handled = true;
+                    StartUpdateCheck();
+                }
+            };
+        }
+
+        // ---------------- Theme / UI construction ----------------
+
+        void LoadBrand()
+        {
+            try
+            {
+                if (windowIcon != null) { windowIcon.Dispose(); windowIcon = null; }
+                if (brandBitmap != null) { brandBitmap.Dispose(); brandBitmap = null; }
+                string iconPath = DesktopShortcut.ResolveIconPathForWindow(exeDir, log);
+                if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
+                {
+                    windowIcon = new Icon(iconPath);
+                    Icon = windowIcon;
+                    brandBitmap = windowIcon.ToBitmap();
+                }
+            }
+            catch (Exception e) { try { log.Warn("Launcher window icon could not be loaded: " + e.Message); } catch { } }
+        }
+
+        Label MakeLabel(Control parent, string text, Font font, Color color, Color back)
+        {
+            var l = new Label();
+            l.Text = text ?? "";
+            l.Font = font;
+            l.ForeColor = color;
+            l.BackColor = back;
+            l.AutoSize = false;
+            l.UseMnemonic = false;
+            l.AutoEllipsis = true;
+            l.TextAlign = ContentAlignment.MiddleLeft;
+            parent.Controls.Add(l);
+            return l;
+        }
+
+        void HookTooltip(Control c, string tip)
+        {
+            try
+            {
+                var tt = new ToolTip();
+                tt.SetToolTip(c, tip);
+            }
+            catch { }
         }
 
         void BuildUi()
         {
-            Text = "Ekspertiza Launcher " + LauncherInfo.LauncherVersion;
-            StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
-            MinimizeBox = true;
-            ClientSize = new Size(700, 410);
-            Font = new Font("Segoe UI", 9F);
+            SuspendLayout();
+            try
+            {
+                if (Controls.Count > 0)
+                {
+                    var old = new List<Control>();
+                    foreach (Control c in Controls) old.Add(c);
+                    Controls.Clear();
+                    foreach (Control c in old) { try { c.Dispose(); } catch { } }
+                }
+                LoadBrand();
+                BackColor = LauncherTheme.Bg;
+                ForeColor = LauncherTheme.Text;
 
-            var title = new Label { Text = "Ekspertiza — lokalna aplikacija i ažuriranja", Font = new Font("Segoe UI", 13F, FontStyle.Bold), AutoSize = true, Location = new Point(18, 14) };
-            var lblRoot = new Label { Text = "Folder aplikacije: " + appRoot, AutoSize = true, ForeColor = SystemColors.GrayText, Location = new Point(20, 44) };
-            lblInstalled = new Label { Text = "Instalirana verzija: ...", AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold), Location = new Point(20, 78) };
-            lblAvailable = new Label { Text = "Dostupna verzija: —", AutoSize = true, Font = new Font("Segoe UI", 10F), Location = new Point(300, 78) };
-            lblStatus = new Label { Text = "Status: pokretanje...", AutoSize = false, Location = new Point(20, 108), Size = new Size(660, 42) };
-            lblLastCheck = new Label { Text = "Poslednja provera: nikad", AutoSize = true, ForeColor = SystemColors.GrayText, Location = new Point(20, 152) };
-            txtNotes = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Location = new Point(20, 178), Size = new Size(660, 96), BackColor = SystemColors.Window, Text = "Napomena izdanja: —" };
+                headerPanel = new Panel { BackColor = LauncherTheme.Bg };
+                stripPanel = new Panel { BackColor = LauncherTheme.Bg };
+                footerPanel = new Panel { BackColor = LauncherTheme.Bg };
+                scrollHost = new Panel { BackColor = LauncherTheme.Bg, AutoScroll = true };
+                Controls.AddRange(new Control[] { headerPanel, stripPanel, scrollHost, footerPanel });
 
-            int y = 292, x = 20;
-            btnOpen = MakeButton("Otvori aplikaciju", x, y, 160); x += 170;
-            btnCheck = MakeButton("Proveri ažuriranja", x, y, 160); x += 170;
-            btnInstall = MakeButton("Preuzmi i instaliraj", x, y, 170, true); x += 180;
-            btnPostpone = MakeButton("Odloži", x, y, 70); btnPostpone.Enabled = false;
-            btnRollback = MakeButton("Vrati prethodnu verziju", 20, y + 42, 200); btnRollback.Enabled = false;
-            var lblShortcuts = new Label { Text = "Prečice u aplikaciji: Ctrl+Alt+N novi nalog, Ctrl+Alt+F pretraga, Ctrl+Alt+H dokumenti, Ctrl+Alt+D početni ekran, Ctrl+Alt+O podešavanja, Esc zatvara dijalog.", AutoSize = false, Location = new Point(232, y + 46), Size = new Size(450, 36), ForeColor = SystemColors.GrayText };
+                brandPic = new PictureBox { BackColor = LauncherTheme.Bg, SizeMode = PictureBoxSizeMode.Zoom, Image = brandBitmap, TabStop = false };
+                headerPanel.Controls.Add(brandPic);
+                lblBrand = MakeLabel(headerPanel, "Ekspertiza", LauncherTheme.Ui(16f, FontStyle.Bold), LauncherTheme.Text, LauncherTheme.Bg);
+                lblSub = MakeLabel(headerPanel, "Launcher " + LauncherInfo.LauncherVersion + " · lokalna Windows aplikacija", LauncherTheme.Ui(8.6f), LauncherTheme.Muted, LauncherTheme.Bg);
+                btnTheme = new UiButton(LauncherTheme.Dark ? "Svetla tema" : "Tamna tema", UiButtonStyle.Ghost);
+                btnTheme.Click += delegate
+                {
+                    LauncherTheme.Dark = !LauncherTheme.Dark;
+                    RebuildForTheme();
+                };
+                HookTooltip(btnTheme, "Promeni svetlu/tamnu temu launcher-a (prati Windows 11 paletu)");
+                headerPanel.Controls.Add(btnTheme);
 
-            Controls.AddRange(new Control[] { title, lblRoot, lblInstalled, lblAvailable, lblStatus, lblLastCheck, txtNotes, btnOpen, btnCheck, btnInstall, btnPostpone, btnRollback, lblShortcuts });
+                pillServer = new UiPill();
+                pillSession = new UiPill();
+                pillCamera = new UiPill();
+                pillBackup = new UiPill();
+                stripPanel.Controls.AddRange(new Control[] { pillServer, pillSession, pillCamera, pillBackup });
 
-            btnOpen.Click += delegate { OpenBrowser(); };
-            btnCheck.Click += async delegate { await CheckUpdatesAsync(false); };
-            btnInstall.Click += async delegate { await InstallUpdatesAsync(); };
-            btnPostpone.Click += delegate {
-                if (staged == null) return;
-                postponed = true;
+                lblShortcut = MakeLabel(footerPanel,
+                    "Prečice u aplikaciji: Ctrl+Alt+N novi nalog, Ctrl+Alt+F pretraga, Ctrl+Alt+H dokumenti, Ctrl+Alt+D početni ekran, Ctrl+Alt+O podešavanja, Esc zatvara dijalog.",
+                    LauncherTheme.Ui(8.3f), LauncherTheme.Muted, LauncherTheme.Bg);
+                lblShortcut.TextAlign = ContentAlignment.MiddleLeft;
+
+                // --- Application / updates card ---
+                cardApp = new RoundedPanel { FillColor = LauncherTheme.Card, BorderColor = LauncherTheme.Border, Radius = 12 };
+                scrollHost.Controls.Add(cardApp);
+                lblAppTitle = MakeLabel(cardApp, "Aplikacija i ažuriranja", LauncherTheme.Ui(11.4f, FontStyle.Bold), LauncherTheme.Text, LauncherTheme.Card);
+                lblLastCheck = MakeLabel(cardApp, "", LauncherTheme.Ui(8.4f), LauncherTheme.Muted, LauncherTheme.Card);
+                lblLastCheck.TextAlign = ContentAlignment.MiddleRight;
+                lblStatus = new UiInfoLabel { Tone = UiInfoLabel.Kind.Default, Wrap = true, LineHeight = 19 };
+                lblStatus.BackColor = LauncherTheme.Card;
+                cardApp.Controls.Add(lblStatus);
+                lblInstalled = MakeLabel(cardApp, "Instalirana verzija: ...", LauncherTheme.Ui(12.3f, FontStyle.Bold), LauncherTheme.Text, LauncherTheme.Card);
+                lblAvailable = MakeLabel(cardApp, "Dostupna verzija: —", LauncherTheme.Ui(9.8f), LauncherTheme.Text, LauncherTheme.Card);
+                lblServer = MakeLabel(cardApp, "Server: pokretanje...", LauncherTheme.Ui(9.5f), LauncherTheme.Text, LauncherTheme.Card);
+                lblRoot = MakeLabel(cardApp, "Folder aplikacije: " + appRoot, LauncherTheme.Ui(8.2f), LauncherTheme.Muted2, LauncherTheme.Card);
+                txtNotes = new TextBox();
+                txtNotes.Multiline = true;
+                txtNotes.ReadOnly = true;
+                txtNotes.ScrollBars = ScrollBars.Vertical;
+                txtNotes.BorderStyle = BorderStyle.FixedSingle;
+                txtNotes.BackColor = LauncherTheme.Card2;
+                txtNotes.ForeColor = LauncherTheme.Muted;
+                txtNotes.Font = LauncherTheme.Ui(8.8f);
+                txtNotes.TabStop = false;
+                txtNotes.Text = notesLine;
+                cardApp.Controls.Add(txtNotes);
+
+                btnOpen = new UiButton("Otvori aplikaciju", UiButtonStyle.Primary);
+                btnCheck = new UiButton("Proveri ažuriranja", UiButtonStyle.Secondary);
+                btnInstall = new UiButton("Preuzmi i instaliraj", UiButtonStyle.Secondary);
+                btnPostpone = new UiButton("Odloži", UiButtonStyle.Ghost);
+                btnRollback = new UiButton("Vrati prethodnu verziju", UiButtonStyle.Ghost);
                 btnPostpone.Enabled = false;
-                SetStatus("Ažuriranje " + staged.Manifest.Version + " je preuzeto; instalacija je odložena. Možete je instalirati kasnije dugmetom „Preuzmi i instaliraj”.");
-                log.Info("Update postponed by user: " + staged.Manifest.Version);
-            };
-            btnRollback.Click += async delegate { await RollbackAsync(); };
+                btnRollback.Enabled = false;
+                HookTooltip(btnOpen, "Otvara Ekspertizu u WebView2 prozoru (ili fokusira već otvoren prozor)");
+                HookTooltip(btnCheck, "Proveri da li je dostupna novija verzija (F5)");
+                HookTooltip(btnInstall, "Preuzmi, verifikuj i instaliraj pripremljeno ažuriranje");
+                HookTooltip(btnPostpone, "Odloži instalaciju već preuzetog ažuriranja");
+                HookTooltip(btnRollback, "Vrati prethodnu instaliranu verziju iz launcher backup-a");
+                cardApp.Controls.AddRange(new Control[] { btnOpen, btnCheck, btnInstall, btnPostpone, btnRollback });
+                btnOpen.Click += delegate { OpenAppFromLauncher(); };
+                btnCheck.Click += delegate { StartUpdateCheck(); };
+                btnInstall.Click += async delegate { await InstallUpdatesAsync(); };
+                btnPostpone.Click += delegate
+                {
+                    if (staged == null) return;
+                    postponed = true;
+                    btnPostpone.Enabled = false;
+                    SetStatus("Ažuriranje " + staged.Manifest.Version + " je preuzeto; instalacija je odložena. Možete je instalirati kasnije dugmetom „Preuzmi i instaliraj”.");
+                    log.Info("Update postponed by user: " + staged.Manifest.Version);
+                };
+                btnRollback.Click += async delegate { await RollbackAsync(); };
+
+                // --- Backup card ---
+                cardBackup = new RoundedPanel { FillColor = LauncherTheme.Card, BorderColor = LauncherTheme.Border, Radius = 12 };
+                scrollHost.Controls.Add(cardBackup);
+                lblBackupTitle = MakeLabel(cardBackup, "Automatski backup", LauncherTheme.Ui(11.4f, FontStyle.Bold), LauncherTheme.Text, LauncherTheme.Card);
+                lblBackupDir = MakeLabel(cardBackup, "", LauncherTheme.Ui(8.5f), LauncherTheme.Muted, LauncherTheme.Card);
+                tileLast = new UiStatTile { Caption = "Poslednji backup", Value = "—" };
+                tileSize = new UiStatTile { Caption = "Veličina", Value = "—" };
+                tileCount = new UiStatTile { Caption = "Kopija u folderu", Value = "0" };
+                tileNext = new UiStatTile { Caption = "Sledeći backup", Value = "—" };
+                cardBackup.Controls.AddRange(new Control[] { tileLast, tileSize, tileCount, tileNext });
+                lblBackupNext = new UiInfoLabel { Tone = UiInfoLabel.Kind.Muted, Wrap = false, LineHeight = 18, Font = LauncherTheme.Ui(8.8f) };
+                lblBackupNext.BackColor = LauncherTheme.Card;
+                lblBackupAttempt = MakeLabel(cardBackup, "", LauncherTheme.Ui(8.5f), LauncherTheme.Muted, LauncherTheme.Card);
+                lblBackupError = new UiInfoLabel { Tone = UiInfoLabel.Kind.Error, Wrap = true, LineHeight = 17, Font = LauncherTheme.Ui(8.7f) };
+                lblBackupError.BackColor = LauncherTheme.Card;
+                lblBackupNotice = new UiInfoLabel { Tone = UiInfoLabel.Kind.Success, Wrap = true, LineHeight = 17, Font = LauncherTheme.Ui(8.7f) };
+                lblBackupNotice.BackColor = LauncherTheme.Card;
+                lblBackupHint = MakeLabel(cardBackup,
+                    "Najviše jedan uspešan automatski backup dnevno · format ekspertiza-backup v5 · rotiraju se samo Ekspertiza-auto kopije (podrazumevano 30); ručni i drugi backup-i se ne brišu.",
+                    LauncherTheme.Ui(8.1f), LauncherTheme.Muted2, LauncherTheme.Card);
+                cardBackup.Controls.AddRange(new Control[] { lblBackupNext, lblBackupAttempt, lblBackupError, lblBackupNotice, lblBackupHint });
+
+                btnBackupNow = new UiButton("Napravi backup sada", UiButtonStyle.Primary);
+                btnOpenFolder = new UiButton("Otvori folder backup-a", UiButtonStyle.Secondary);
+                btnBackupSettings = new UiButton("Podesi backup…", UiButtonStyle.Secondary);
+                btnRestore = new UiButton("Vrati iz backup-a…", UiButtonStyle.Danger);
+                HookTooltip(btnBackupNow, "Ručno sačuvaj kompletan backup u izabrani folder (odmah, van dnevne rotacije)");
+                HookTooltip(btnOpenFolder, "Otvara folder sa backup fajlovima u Windows Explorer-u");
+                HookTooltip(btnBackupSettings, "Uključi/isključi automatski backup, promeni folder, broj kopija i fotografije");
+                HookTooltip(btnRestore, "Otvara Podešavanja → Podaci → Vrati backup uz upozorenje o zameni podataka");
+                cardBackup.Controls.AddRange(new Control[] { btnBackupNow, btnOpenFolder, btnBackupSettings, btnRestore });
+                btnBackupNow.Click += async delegate { await RunManualBackupAsync(); };
+                btnOpenFolder.Click += delegate { OpenBackupFolder(); };
+                btnBackupSettings.Click += delegate { ShowBackupSettings(); };
+                btnRestore.Click += delegate { RestoreFromBackupEntry(); };
+
+                ApplyCameraPill();
+                RefreshAllUi();
+            }
+            finally { ResumeLayout(true); }
+            LayoutUi();
         }
 
-        Button MakeButton(string text, int x, int y, int w, bool primary = false)
+        void RebuildForTheme()
         {
-            var b = new Button { Text = text, Location = new Point(x, y), Size = new Size(w, 34), UseVisualStyleBackColor = true };
-            if (primary) b.Font = new Font(Font, FontStyle.Bold);
-            return b;
+            Size keep = ClientSize;
+            bool max = WindowState == FormWindowState.Maximized;
+            BuildUi();
+            try
+            {
+                if (!max) ClientSize = keep;
+                LauncherTheme.ApplyWindowTheme(this);
+                Invalidate(true);
+            }
+            catch { }
         }
+
+        void FitToWorkingArea()
+        {
+            try
+            {
+                Rectangle wa = Screen.FromControl(this).WorkingArea;
+                int maxW = Math.Max(620, wa.Width - 40);
+                int maxH = Math.Max(500, wa.Height - 40);
+                int w = Math.Min(Math.Max(Width, 860), maxW);
+                int h = Math.Min(Math.Max(Height, 680), maxH);
+                if (w != Width || h != Height)
+                {
+                    Size = new Size(w, h);
+                    Location = new Point(wa.Left + Math.Max(0, (wa.Width - w) / 2), wa.Top + Math.Max(0, (wa.Height - h) / 2));
+                }
+            }
+            catch { }
+        }
+
+        void ApplyWindowTheme()
+        {
+            LauncherTheme.ApplyWindowTheme(this);
+        }
+
+        void StartFadeIn()
+        {
+            try
+            {
+                if (fadeTimer != null) { fadeTimer.Stop(); fadeTimer.Dispose(); fadeTimer = null; }
+                if (Environment.UserInteractive && !DesignMode)
+                {
+                    Opacity = 0.01;
+                    fadeTimer = new System.Windows.Forms.Timer();
+                    fadeTimer.Interval = 15;
+                    fadeTimer.Tick += delegate
+                    {
+                        try
+                        {
+                            Opacity = Math.Min(1.0, Opacity + 0.13);
+                            if (Opacity >= 0.999)
+                            {
+                                Opacity = 1.0;
+                                if (fadeTimer != null) { fadeTimer.Stop(); fadeTimer.Dispose(); fadeTimer = null; }
+                            }
+                        }
+                        catch { if (fadeTimer != null) { fadeTimer.Stop(); fadeTimer.Dispose(); fadeTimer = null; } }
+                    };
+                    fadeTimer.Start();
+                }
+            }
+            catch { try { Opacity = 1.0; } catch { } }
+        }
+
+        int ButtonWidth(UiButton b, int fallback)
+        {
+            try { return Math.Max(fallback, b.GetPreferredSize(Size.Empty).Width); } catch { return fallback; }
+        }
+
+        void LayoutUi()
+        {
+            if (layingOut || disposed || scrollHost == null || scrollHost.IsDisposed) return;
+            layingOut = true;
+            try
+            {
+                int W = ClientSize.Width;
+                int H = ClientSize.Height;
+                if (W <= 0 || H <= 0) return;
+                int headerH = 66, stripH = 36, footerH = 36;
+                headerPanel.SetBounds(0, 0, W, headerH);
+                stripPanel.SetBounds(0, headerH, W, stripH);
+                footerPanel.SetBounds(0, H - footerH, W, footerH);
+                int scrollH = Math.Max(40, H - headerH - stripH - footerH);
+                scrollHost.SetBounds(0, headerH + stripH, W, scrollH);
+
+                brandPic.SetBounds(24, 14, 38, 38);
+                int brandW = Math.Max(180, W - 24 - 24 - 140 - 110);
+                lblBrand.SetBounds(72, 8, brandW, 28);
+                lblSub.SetBounds(72, 36, brandW, 20);
+                int themeW = ButtonWidth(btnTheme, 112);
+                btnTheme.SetBounds(W - 24 - themeW, 16, themeW, 34);
+
+                int px = 24;
+                int pServerW = pillServer.GetPreferredSize(Size.Empty).Width;
+                int pSessionW = pillSession.GetPreferredSize(Size.Empty).Width;
+                int pCamW = pillCamera.GetPreferredSize(Size.Empty).Width;
+                int pBkW = pillBackup.GetPreferredSize(Size.Empty).Width;
+                int pillGap = 8;
+                int maxPillRight = W - 24;
+                int totalPills = px + pServerW + pillGap + pSessionW + pillGap + pCamW + pillGap + pBkW;
+                if (totalPills > maxPillRight)
+                {
+                    // keep pills inside the window; shorten the camera label first, then the session label
+                    int over = totalPills - maxPillRight;
+                    int cut = Math.Min(over, Math.Max(0, pCamW - 96));
+                    pCamW -= cut; over -= cut;
+                    if (over > 0) pSessionW = Math.Max(104, pSessionW - over);
+                }
+                pillServer.SetBounds(px, 5, pServerW, 26); px += pServerW + pillGap;
+                pillSession.SetBounds(px, 5, pSessionW, 26); px += pSessionW + pillGap;
+                pillCamera.SetBounds(px, 5, pCamW, 26); px += pCamW + pillGap;
+                pillBackup.SetBounds(px, 5, pBkW, 26);
+
+                lblShortcut.SetBounds(24, 7, W - 48, 22);
+
+                int reserved = SystemInformation.VerticalScrollBarWidth + 18;
+                int viewW = Math.Max(0, scrollHost.ClientSize.Width - reserved);
+                int maxContent = 1180;
+                int cardW = Math.Min(maxContent, Math.Max(560, viewW - 48));
+                int cardX = Math.Max(24, (scrollHost.ClientSize.Width - cardW) / 2);
+                if (viewW - 48 < 560) { cardW = Math.Max(400, viewW - 32); cardX = 16; }
+                bool wide = cardW >= 720;
+
+                // ---- App card ----
+                cardApp.SetBounds(cardX, 12, cardW, 0);
+                int pad = 20;
+                lblAppTitle.SetBounds(pad, 14, 320, 26);
+                lblLastCheck.SetBounds(cardW - pad - 300, 16, 300, 22);
+                lblStatus.SetBounds(pad, 44, cardW - pad * 2, 40);
+                int appH;
+                if (wide)
+                {
+                    int btnW = 236;
+                    int leftW = Math.Max(260, cardW - pad * 2 - btnW - 24);
+                    lblInstalled.SetBounds(pad, 92, leftW, 30);
+                    lblAvailable.SetBounds(pad, 126, leftW, 22);
+                    lblServer.SetBounds(pad, 150, leftW, 22);
+                    lblRoot.SetBounds(pad, 175, leftW, 18);
+                    txtNotes.SetBounds(pad, 200, leftW, 82);
+                    int bx = pad + leftW + 24;
+                    btnOpen.SetBounds(bx, 92, btnW, 40);
+                    btnCheck.SetBounds(bx, 140, btnW, 36);
+                    btnInstall.SetBounds(bx, 184, btnW, 36);
+                    btnPostpone.SetBounds(bx, 228, btnW, 36);
+                    btnRollback.SetBounds(bx, 272, btnW, 36);
+                    appH = 328;
+                }
+                else
+                {
+                    int fullW = cardW - pad * 2;
+                    lblInstalled.SetBounds(pad, 90, fullW, 28);
+                    lblAvailable.SetBounds(pad, 122, fullW, 22);
+                    lblServer.SetBounds(pad, 146, fullW, 22);
+                    lblRoot.SetBounds(pad, 170, fullW, 18);
+                    txtNotes.SetBounds(pad, 194, fullW, 74);
+                    btnOpen.SetBounds(pad, 280, fullW, 40);
+                    int half = (fullW - 12) / 2;
+                    btnCheck.SetBounds(pad, 328, half, 36);
+                    btnInstall.SetBounds(pad + half + 12, 328, half, 36);
+                    btnPostpone.SetBounds(pad, 372, half, 36);
+                    btnRollback.SetBounds(pad + half + 12, 372, half, 36);
+                    appH = 424;
+                }
+                cardApp.Height = appH;
+
+                // ---- Backup card ----
+                int by = 12 + appH + 16;
+                cardBackup.SetBounds(cardX, by, cardW, 0);
+                lblBackupTitle.SetBounds(pad, 14, 360, 26);
+                lblBackupDir.SetBounds(pad, 40, cardW - pad * 2, 18);
+                int tileTop = 64;
+                int tileH = 64;
+                if (wide)
+                {
+                    int gap = 12;
+                    int tw = (cardW - pad * 2 - gap * 3) / 4;
+                    tileLast.SetBounds(pad, tileTop, tw, tileH);
+                    tileSize.SetBounds(pad + (tw + gap), tileTop, tw, tileH);
+                    tileCount.SetBounds(pad + (tw + gap) * 2, tileTop, tw, tileH);
+                    tileNext.SetBounds(pad + (tw + gap) * 3, tileTop, tw, tileH);
+                }
+                else
+                {
+                    int gap = 12;
+                    int tw = (cardW - pad * 2 - gap) / 2;
+                    tileLast.SetBounds(pad, tileTop, tw, tileH);
+                    tileSize.SetBounds(pad + tw + gap, tileTop, tw, tileH);
+                    tileCount.SetBounds(pad, tileTop + tileH + 10, tw, tileH);
+                    tileNext.SetBounds(pad + tw + gap, tileTop + tileH + 10, tw, tileH);
+                }
+                int afterTiles = wide ? tileTop + tileH + 10 : tileTop + tileH * 2 + 20;
+                int full = cardW - pad * 2;
+                lblBackupNext.SetBounds(pad, afterTiles, full, 18);
+                lblBackupAttempt.SetBounds(pad, afterTiles + 20, full, 18);
+                int msgY = afterTiles + 40;
+                int errH = lblBackupError.Visible ? 34 : 0;
+                int noticeH = lblBackupNotice.Visible ? 34 : 0;
+                lblBackupError.SetBounds(pad, msgY, full, 34);
+                lblBackupNotice.SetBounds(pad, msgY + errH, full, 34);
+                if (errH > 0 && noticeH > 0)
+                {
+                    lblBackupError.SetBounds(pad, msgY, full, 32);
+                    lblBackupNotice.SetBounds(pad, msgY + 34, full, 32);
+                }
+                int btnY = msgY + errH + noticeH + (errH + noticeH > 0 ? 10 : 4);
+                int w1 = ButtonWidth(btnBackupNow, 170);
+                int w2 = ButtonWidth(btnOpenFolder, 170);
+                int w3 = ButtonWidth(btnBackupSettings, 140);
+                int w4 = ButtonWidth(btnRestore, 160);
+                int gapB = 10;
+                int buttonsBottom;
+                if (w1 + w2 + w3 + w4 + gapB * 3 <= full)
+                {
+                    int bx = pad;
+                    btnBackupNow.SetBounds(bx, btnY, w1, 38); bx += w1 + gapB;
+                    btnOpenFolder.SetBounds(bx, btnY, w2, 36); bx += w2 + gapB;
+                    btnBackupSettings.SetBounds(bx, btnY, w3, 36); bx += w3 + gapB;
+                    btnRestore.SetBounds(bx, btnY, w4, 36);
+                    buttonsBottom = btnY + 38;
+                }
+                else
+                {
+                    int half = (full - gapB) / 2;
+                    btnBackupNow.SetBounds(pad, btnY, half, 38);
+                    btnOpenFolder.SetBounds(pad + half + gapB, btnY, half, 36);
+                    btnBackupSettings.SetBounds(pad, btnY + 46, half, 36);
+                    btnRestore.SetBounds(pad + half + gapB, btnY + 46, half, 36);
+                    buttonsBottom = btnY + 46 + 36;
+                }
+                int hintY = buttonsBottom + 12;
+                lblBackupHint.SetBounds(pad, hintY, full, 34);
+                int backupH = hintY + 34 + 16;
+                cardBackup.Height = backupH;
+
+                int totalH = by + backupH + 24;
+                scrollHost.AutoScrollMinSize = new Size(0, totalH);
+            }
+            finally { layingOut = false; }
+        }
+
+        // ---------------- UI state helpers ----------------
 
         void SafeUi(Action a)
         {
             try
             {
-                if (IsDisposed) return;
-                if (InvokeRequired) BeginInvoke(a); else a();
+                if (disposed || IsDisposed) return;
+                if (InvokeRequired) BeginInvoke(a);
+                else a();
             }
             catch { }
         }
 
         void SetStatus(string s)
         {
-            SafeUi(delegate { lblStatus.Text = "Status: " + s; });
+            statusLine = "Status: " + (s ?? "");
+            SafeUi(delegate { if (lblStatus != null && !lblStatus.IsDisposed) lblStatus.Text = statusLine; });
         }
 
         void RefreshVersions()
         {
             var vi = AppVersionInfo.ReadFromFile(appRoot);
             installedVersion = vi.Found ? vi.Version : "0.0.0";
-            lblInstalled.Text = "Instalirana verzija: " + (vi.Found ? vi.Version : "nepoznata (0.0.0)");
-            try { btnRollback.Enabled = !installing && !rollingBack && service.HasBackupForApp(); } catch { btnRollback.Enabled = false; }
+            string text = "Instalirana verzija: " + (vi.Found ? vi.Version : "nepoznata (0.0.0)");
+            if (lblInstalled != null && !lblInstalled.IsDisposed) lblInstalled.Text = text;
+            try { if (btnRollback != null && !btnRollback.IsDisposed) btnRollback.Enabled = !installing && !rollingBack && service.HasBackupForApp(); } catch { }
+        }
+
+        static string ShortVersionText(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return raw ?? "";
+            string s = raw.Trim();
+            int paren = s.IndexOf(" (", StringComparison.Ordinal);
+            if (paren > 0) s = s.Substring(0, paren);
+            return s;
         }
 
         void RefreshLastCheck()
@@ -118,27 +593,272 @@ namespace EkspertizaLauncher
             try
             {
                 string p = Path.Combine(stateDir, "updates", "last-check.json");
-                if (!File.Exists(p)) { lblLastCheck.Text = "Poslednja provera: nikad"; return; }
-                var o = MiniJson.AsObject(MiniJson.Parse(File.ReadAllText(p, Encoding.UTF8)));
-                string at = MiniJson.GetString(o, "checkedAtUtc", "");
-                string code = MiniJson.GetString(o, "code", "");
-                bool ok = MiniJson.GetBool(o, "ok", false);
-                lblLastCheck.Text = "Poslednja provera: " + (at.Length >= 19 ? at.Substring(0, 19).Replace('T', ' ') + " UTC" : "—") + (ok ? "" : " (" + code + ")");
+                if (!File.Exists(p)) { lastCheckLine = "Poslednja provera: nikad"; }
+                else
+                {
+                    var o = MiniJson.AsObject(MiniJson.Parse(File.ReadAllText(p, Encoding.UTF8)));
+                    string at = MiniJson.GetString(o, "checkedAtUtc", "");
+                    string code = MiniJson.GetString(o, "code", "");
+                    bool ok = MiniJson.GetBool(o, "ok", false);
+                    lastCheckLine = "Poslednja provera: " + (at.Length >= 19 ? at.Substring(0, 19).Replace('T', ' ') + " UTC" : "—") + (ok ? "" : " (" + code + ")");
+                }
             }
-            catch { lblLastCheck.Text = "Poslednja provera: —"; }
+            catch { lastCheckLine = "Poslednja provera: —"; }
+            if (lblLastCheck != null && !lblLastCheck.IsDisposed) lblLastCheck.Text = lastCheckLine;
+        }
+
+        bool ServerAvailable()
+        {
+            return (server != null && server.IsRunning) || existingServerDetected;
+        }
+
+        void RefreshServerUi()
+        {
+            if (lblServer == null || lblServer.IsDisposed) return;
+            if (server != null && server.IsRunning)
+            {
+                lblServer.Text = "Server radi na " + baseUrl;
+                lblServer.ForeColor = LauncherTheme.Text;
+                pillServer.SetState("Server: radi", LauncherTheme.Good, LauncherTheme.GoodSoft, LauncherTheme.Text);
+            }
+            else if (existingServerDetected)
+            {
+                lblServer.Text = "Aplikacija već radi na " + baseUrl + " (postojeći server)";
+                lblServer.ForeColor = LauncherTheme.Text;
+                pillServer.SetState("Server: postojeći", LauncherTheme.Accent, LauncherTheme.AccentSoft, LauncherTheme.Text);
+            }
+            else
+            {
+                lblServer.Text = "Server nije pokrenut";
+                lblServer.ForeColor = LauncherTheme.Muted;
+                pillServer.SetState("Server: zaustavljen", LauncherTheme.Danger, LauncherTheme.DangerSoft, LauncherTheme.Text);
+            }
+        }
+
+        void ApplyCameraPill()
+        {
+            if (pillCamera == null || pillCamera.IsDisposed) return;
+            if (cameraState == "connected")
+            {
+                string extra = cameraDevices > 0 ? " · " + cameraDevices.ToString(CultureInfo.InvariantCulture) + " uređ." : "";
+                pillCamera.SetState("Kamera Bridge: povezan" + extra, LauncherTheme.Good, LauncherTheme.GoodSoft, LauncherTheme.Text);
+                pillCamera.AccessibleDescription = "Bridge " + (string.IsNullOrEmpty(cameraBridgeVersion) ? "" : "v" + cameraBridgeVersion + ", ") + cameraDevices + " uređaja";
+            }
+            else if (cameraState == "disconnected" || cameraState == "error")
+            {
+                pillCamera.SetState("Kamera Bridge: nije dostupan", LauncherTheme.Warn, LauncherTheme.WarnSoft, LauncherTheme.Text);
+                pillCamera.AccessibleDescription = string.IsNullOrEmpty(cameraError) ? "Bridge nije dostupan" : cameraError;
+            }
+            else if (cameraState == "waiting")
+            {
+                pillCamera.SetState("Kamera Bridge: proveravam…", LauncherTheme.Accent, LauncherTheme.AccentSoft, LauncherTheme.Text);
+                pillCamera.AccessibleDescription = "Provera lokalnog Camera Bridge statusa";
+            }
+            else if (cameraState == "skipped")
+            {
+                pillCamera.SetState("Kamera Bridge: test režim", LauncherTheme.Muted2, LauncherTheme.Card2, LauncherTheme.Muted);
+                pillCamera.AccessibleDescription = "Camera Bridge provera je isključena za test/dijagnostički režim bez izričite bridge konfiguracije";
+            }
+            else
+            {
+                pillCamera.SetState("Kamera Bridge: čeka server", LauncherTheme.Muted2, LauncherTheme.Card2, LauncherTheme.Muted);
+                pillCamera.AccessibleDescription = "Lokalni server još nije pokrenut";
+            }
+        }
+
+        void QueryCameraStatus()
+        {
+            if (suppressCameraProbe) { cameraState = "skipped"; ApplyCameraPill(); return; }
+            if (cameraQueryBusy || camera == null) return;
+            if (!ServerAvailable()) { cameraState = "no_server"; ApplyCameraPill(); return; }
+            cameraQueryBusy = true;
+            var svc = camera;
+            Task.Run(delegate { return svc.QueryUiStatus(2500); }).ContinueWith(delegate(Task<Dictionary<string, object>> t)
+            {
+                cameraQueryBusy = false;
+                if (t.IsFaulted || t.IsCanceled) return;
+                var d = t.Result;
+                SafeUi(delegate { ApplyCameraStatus(d); });
+            });
+        }
+
+        void ApplyCameraStatus(Dictionary<string, object> d)
+        {
+            if (d == null) return;
+            bool ok = MiniJson.GetBool(d, "ok", false);
+            bool connected = MiniJson.GetBool(d, "bridgeConnected", false);
+            string err = MiniJson.GetString(d, "lastError", "") ?? "";
+            cameraDevices = MiniJson.GetLong(d, "devicesCount", 0L);
+            cameraBridgeVersion = MiniJson.GetString(d, "bridgeVersion", "") ?? "";
+            cameraError = err;
+            if (!ok) cameraState = "error";
+            else if (connected) cameraState = "connected";
+            else cameraState = "disconnected";
+            ApplyCameraPill();
+        }
+
+        void ApplySessionPill(BackupUiStatus u)
+        {
+            if (pillSession == null || pillSession.IsDisposed) return;
+            bool webOpen = appForm != null && !appForm.IsDisposed;
+            if (u != null && u.AppReady)
+            {
+                string state = webOpen ? "Aplikacija: aktivna" : "Aplikacija: aktivna (pregledač)";
+                pillSession.SetState(state, LauncherTheme.Good, LauncherTheme.GoodSoft, LauncherTheme.Text);
+                pillSession.AccessibleDescription = "Aplikaciona sesija je aktivna; backup agent je dostupan (WebView2: " + (webOpen ? "otvoren" : "nije aktivan") + ").";
+            }
+            else if (webOpen && u != null && u.AppSessionState == "expired")
+            {
+                pillSession.SetState("Aplikacija: sesija istekla", LauncherTheme.Warn, LauncherTheme.WarnSoft, LauncherTheme.Text);
+                pillSession.AccessibleDescription = "WebView2 proces je otvoren, ali aplikaciona sesija ne šalje heartbeat i nije spremna.";
+            }
+            else if (webOpen)
+            {
+                pillSession.SetState("Aplikacija: učitava…", LauncherTheme.Accent, LauncherTheme.AccentSoft, LauncherTheme.Text);
+                pillSession.AccessibleDescription = "WebView2 proces je otvoren, ali aplikaciona sesija još nije spremna.";
+            }
+            else
+            {
+                pillSession.SetState("Aplikacija: zatvorena", LauncherTheme.Muted2, LauncherTheme.Card2, LauncherTheme.Muted);
+                pillSession.AccessibleDescription = "WebView2 proces nije aktivan i aplikaciona sesija nije dostupna.";
+            }
+        }
+
+        void RefreshBackupUi()
+        {
+            if (lblBackupNext == null || lblBackupNext.IsDisposed) return;
+            BackupUiStatus u;
+            try { u = backup.GetUiStatus(); }
+            catch (Exception e) { log.Warn("Backup status failed: " + e.Message); return; }
+            string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string state; Color dot, fill, txt;
+            // Never present an active/ready/success-current backup state while the application session is unavailable.
+            if (u.Running && u.AppReady) { state = "Backup: u toku…"; dot = LauncherTheme.Accent; fill = LauncherTheme.AccentSoft; txt = LauncherTheme.Text; }
+            else if (!u.Settings.Enabled) { state = "Backup: isključen"; dot = LauncherTheme.Muted2; fill = LauncherTheme.Card2; txt = LauncherTheme.Muted; }
+            else if (!u.AppReady) { state = "Backup: čeka aplikaciju"; dot = LauncherTheme.Warn; fill = LauncherTheme.WarnSoft; txt = LauncherTheme.Text; }
+            else if (!string.IsNullOrEmpty(u.LastError)) { state = "Backup: greška"; dot = LauncherTheme.Danger; fill = LauncherTheme.DangerSoft; txt = LauncherTheme.Text; }
+            else if ((u.LastAutoSuccessDate ?? "") == today) { state = "Backup: danas sačuvan"; dot = LauncherTheme.Good; fill = LauncherTheme.GoodSoft; txt = LauncherTheme.Text; }
+            else { state = "Backup: uključen"; dot = LauncherTheme.Accent; fill = LauncherTheme.AccentSoft; txt = LauncherTheme.Text; }
+            pillBackup.SetState(state, dot, fill, txt);
+            pillBackup.AccessibleDescription = u.LastError ?? "";
+            ApplySessionPill(u);
+
+            lblBackupDir.Text = "Folder: " + u.DirectoryPath;
+            string shortLast = "—";
+            DateTime lastUtc;
+            if (!string.IsNullOrEmpty(u.LastSuccessAtUtc)
+                && DateTime.TryParse(u.LastSuccessAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out lastUtc))
+            {
+                DateTime local = lastUtc.ToLocalTime();
+                shortLast = (local.Date == DateTime.Today ? "danas " : local.ToString("dd.MM. ", CultureInfo.InvariantCulture)) + local.ToString("HH:mm", CultureInfo.InvariantCulture);
+            }
+            else if (!string.IsNullOrEmpty(u.LastSuccessDate)) shortLast = u.LastSuccessDate;
+            tileLast.Value = shortLast;
+            tileLast.ValueColor = string.IsNullOrEmpty(u.LastError) ? LauncherTheme.Text : LauncherTheme.Text;
+            tileSize.Value = u.LastSizeText;
+            tileCount.Value = u.BackupCountText;
+            string shortNext;
+            if (!u.Settings.Enabled) shortNext = "—";
+            else if (!u.AppReady) shortNext = "čeka app";
+            else if (u.Running) shortNext = "u toku";
+            else if ((u.LastAutoSuccessDate ?? "") == today) shortNext = "sutra";
+            else if (!string.IsNullOrEmpty(u.NextExpectedText) && u.NextExpectedText.IndexOf("ponovni", StringComparison.OrdinalIgnoreCase) >= 0) shortNext = "ponovni";
+            else shortNext = "odmah";
+            tileNext.Value = shortNext;
+            if (!string.IsNullOrEmpty(u.LastError)) tileNext.ValueColor = LauncherTheme.Danger; else tileNext.ValueColor = LauncherTheme.Text;
+
+            lblBackupNext.Text = u.NextExpectedText;
+            lblBackupNext.Tone = (!string.IsNullOrEmpty(u.LastError) && u.Settings.Enabled) ? UiInfoLabel.Kind.Error : UiInfoLabel.Kind.Muted;
+            lblBackupAttempt.Text = "Poslednji pokušaj: " + u.LastAttemptText;
+            lblBackupError.Text = string.IsNullOrEmpty(u.LastError) ? "" : "Poslednja greška: " + u.LastError;
+            lblBackupNotice.Text = manualNotice ?? "";
+            lblBackupNotice.Tone = manualNoticeTone == 1 ? UiInfoLabel.Kind.Success : UiInfoLabel.Kind.Error;
+            bool errVisible = !string.IsNullOrEmpty(lblBackupError.Text);
+            bool noticeVisible = !string.IsNullOrEmpty(lblBackupNotice.Text);
+            bool visibilityChanged = lblBackupError.Visible != errVisible || lblBackupNotice.Visible != noticeVisible;
+            if (lblBackupError.Visible != errVisible) lblBackupError.Visible = errVisible;
+            if (lblBackupNotice.Visible != noticeVisible) lblBackupNotice.Visible = noticeVisible;
+            if (visibilityChanged) LayoutUi();
+
+            if (btnBackupNow != null && !btnBackupNow.IsDisposed)
+            {
+                btnBackupNow.Text = manualBusy ? "Backup je u toku…" : "Napravi backup sada";
+                btnBackupNow.Enabled = !manualBusy && !u.Running;
+            }
+            if (btnBackupSettings != null && !btnBackupSettings.IsDisposed) btnBackupSettings.Enabled = !u.Running;
+            if (btnOpenFolder != null && !btnOpenFolder.IsDisposed) btnOpenFolder.Enabled = true;
+            if (btnRestore != null && !btnRestore.IsDisposed) btnRestore.Enabled = !installing && !rollingBack;
+        }
+
+        void RefreshAllUi()
+        {
+            if (lblInstalled == null || lblInstalled.IsDisposed) return;
+            RefreshVersions();
+            RefreshLastCheck();
+            lblAvailable.Text = availableLine;
+            if (txtNotes != null && !txtNotes.IsDisposed) txtNotes.Text = notesLine;
+            if (lblStatus != null && !lblStatus.IsDisposed) lblStatus.Text = statusLine;
+            RefreshServerUi();
+            RefreshBackupUi();
+            ApplyCameraPill();
+            if (btnInstall != null && !btnInstall.IsDisposed && staged == null && string.IsNullOrEmpty(availableVersion))
+            {
+                // keep initial text
+            }
+        }
+
+        void RefreshUpdateButtons()
+        {
+            if (btnCheck == null || btnCheck.IsDisposed) return;
+            btnCheck.Enabled = !checking && !installing && !rollingBack;
+            btnOpen.Enabled = !installing && !rollingBack;
+            btnInstall.Enabled = !checking && !installing && !rollingBack && (staged != null || updateAvailable);
+            if (staged != null) btnInstall.Text = "Instaliraj " + staged.Manifest.Version;
+            else btnInstall.Text = "Preuzmi i instaliraj";
+            btnPostpone.Enabled = staged != null && !postponed && !installing && !rollingBack;
+            btnPostpone.Visible = true;
+            try { btnRollback.Enabled = !installing && !rollingBack && !checking && service.HasBackupForApp(); } catch { btnRollback.Enabled = false; }
+        }
+
+        void OnUiTick()
+        {
+            try
+            {
+                uiTick++;
+                RefreshServerUi();
+                RefreshBackupUi();
+                if (uiTick == 1 || uiTick % 5 == 0) QueryCameraStatus();
+            }
+            catch { }
+        }
+
+        // ---------------- App URL / windows ----------------
+
+        string BuildAppUrl(bool restore)
+        {
+            EnsureApiServices();
+            var parts = new List<string>();
+            bool migrationPending = migration != null && !migration.IsCompleted;
+            if (migrationPending)
+            {
+                parts.Add("target=" + Uri.EscapeDataString(migration.Token));
+                if (camera != null) parts.Add("camera=" + Uri.EscapeDataString(camera.Token));
+                if (backup != null && backup.AgentTokenExposed) parts.Add("backup=" + Uri.EscapeDataString(backup.Token));
+                return baseUrl + "ui/migration.html#" + string.Join("&", parts.ToArray());
+            }
+            if (camera != null) parts.Add("camera=" + Uri.EscapeDataString(camera.Token));
+            if (backup != null && backup.AgentTokenExposed) parts.Add("backup=" + Uri.EscapeDataString(backup.Token));
+            if (restore) parts.Add("restore=1");
+            return baseUrl + (parts.Count > 0 ? "#" + string.Join("&", parts.ToArray()) : "");
         }
 
         void OpenBrowser()
         {
-            EnsureApiServices();
-            string url = baseUrl;
-            if (camera != null)
-            {
-                if (migration != null && !migration.IsCompleted)
-                    url = baseUrl + "ui/migration.html#target=" + Uri.EscapeDataString(migration.Token) + "&camera=" + Uri.EscapeDataString(camera.Token);
-                else
-                    url = baseUrl + "#camera=" + Uri.EscapeDataString(camera.Token);
-            }
+            OpenBrowserUrl(BuildAppUrl(false));
+        }
+
+        void OpenBrowserUrl(string url)
+        {
             string probe = opt.ContainsKey("browser-probe") ? opt["browser-probe"] : null;
             if (!string.IsNullOrEmpty(probe))
             {
@@ -150,18 +870,52 @@ namespace EkspertizaLauncher
                 return;
             }
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception e) { MessageBox.Show(this, "Ne mogu da otvorim pregledač:\n" + e.Message + "\n\nOtvorite ručno: " + url, "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception e) { ShowMessageBox("Ne mogu da otvorim pregledač:\n" + e.Message + "\n\nOtvorite ručno: " + url, "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+
+        void OpenAppFromLauncher()
+        {
+            if (installing || rollingBack) return;
+            EnsureApiServices();
+            if (appForm != null && !appForm.IsDisposed)
+            {
+                try
+                {
+                    if (appForm.WindowState == FormWindowState.Minimized) appForm.WindowState = FormWindowState.Normal;
+                    appForm.Show();
+                    appForm.Activate();
+                    appForm.BringToFront();
+                }
+                catch { }
+                return;
+            }
+            if (opt.ContainsKey("external-browser") || opt.ContainsKey("webview2-simulate-missing"))
+            {
+                OpenBrowser();
+                return;
+            }
+            string rv = "", re = "";
+            if (WebView2Support.IsRuntimeAvailable(out rv, out re))
+            {
+                string startUrl = BuildAppUrl(false);
+                ShowWebView2Window(startUrl, rv);
+                appStarted = true;
+            }
+            else
+            {
+                OpenBrowser();
+            }
         }
 
         bool StartServerIfNeeded(bool quiet)
         {
-            if (server != null && server.IsRunning) return true;
+            if (server != null && server.IsRunning) { RefreshServerUi(); return true; }
             if (!Directory.Exists(appRoot) || !File.Exists(Path.Combine(appRoot, "index.html")))
             {
                 string msg = "Aplikacija (index.html) nije pronađena u folderu: " + appRoot;
                 log.Error("GUI app-not-found: " + msg);
                 SetStatus(msg);
-                if (!quiet) MessageBox.Show(this, msg, "Ekspertiza — greška pokretanja", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!quiet) ShowMessageBox(msg, "Ekspertiza — greška pokretanja", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
             var s = new HttpStaticServer(appRoot, cfg.Port);
@@ -169,32 +923,45 @@ namespace EkspertizaLauncher
             {
                 s.Start();
                 server = s;
+                existingServerDetected = false;
                 EnsureApiServices();
                 log.Info("GUI static server listening on http://127.0.0.1:" + cfg.Port + "/");
+                RefreshServerUi();
                 return true;
             }
             catch (LauncherException e)
             {
                 if (e.Code == "port-in-use" && Program.ProbeExistingApp(cfg.Port))
                 {
+                    existingServerDetected = true;
                     SetStatus("Aplikacija već radi na http://127.0.0.1:" + cfg.Port + "/ preko postojećeg servera (npr. x.bat). Launcher ne pokreće drugi server; ažuriranje zahteva zatvaranje tog servera.");
+                    RefreshServerUi();
                     return true;
                 }
                 log.Error("GUI server start failed [" + e.Code + "]: " + e.Message);
                 SetStatus(e.Message);
-                if (!quiet) MessageBox.Show(this, e.Message + "\n\nAplikacija mora ostati na http://127.0.0.1:" + cfg.Port + "/ (isti origin) da bi IndexedDB podaci ostali dostupni. Launcher neće promeniti port automatski.", "Ekspertiza — greška pokretanja", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!quiet) ShowMessageBox(e.Message + "\n\nAplikacija mora ostati na http://127.0.0.1:" + cfg.Port + "/ (isti origin) da bi IndexedDB podaci ostali dostupni. Launcher neće promeniti port automatski.", "Ekspertiza — greška pokretanja", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
         }
 
         void StopServer()
         {
+            try { if (backup != null) backup.MarkAppUnavailable("Lokalni server je zaustavljen (ažuriranje/rollback)."); } catch { }
             if (server != null) { try { server.Stop(); } catch { } server = null; }
+            existingServerDetected = false;
+            RefreshServerUiSafe();
+        }
+
+        void RefreshServerUiSafe()
+        {
+            SafeUi(delegate { RefreshServerUi(); });
         }
 
         async Task OnShownAsync()
         {
             SetStatus("Priprema...");
+            uiTimer.Start();
             try
             {
                 if (service.RecoverInterruptedInstall()) SetStatus("Prekinuta instalacija je oporavljena; proverite instaliranu verziju.");
@@ -202,10 +969,12 @@ namespace EkspertizaLauncher
             catch (Exception e) { log.Warn("Recovery warning: " + e.Message); }
             RefreshVersions();
             RefreshLastCheck();
+            RefreshUpdateButtons();
+            RefreshAllUi();
 
             await RunStartupUpdateAsync();
 
-            if (!StartServerIfNeeded(false)) return;
+            if (!StartServerIfNeeded(false)) { RefreshAllUi(); return; }
             EnsureApiServices();
             if (server != null && server.IsRunning) SetStatus("Aplikacija je pokrenuta na http://127.0.0.1:" + cfg.Port + "/");
             if (cfg.CheckIntervalHours > 0)
@@ -218,7 +987,9 @@ namespace EkspertizaLauncher
                 timer.Tick += async delegate { if (!checking && !installing && !rollingBack) await CheckUpdatesAsync(true); };
                 timer.Start();
             }
+            RefreshAllUi();
             StartAppUi();
+            try { if (btnOpen != null && !btnOpen.IsDisposed && btnOpen.CanFocus) btnOpen.Focus(); } catch { }
         }
 
         bool StartupHealthCheck()
@@ -260,6 +1031,7 @@ namespace EkspertizaLauncher
                 SetStatus("Pronađeno ažuriranje " + version + "; preuzimam, proveravam i instališem pre pokretanja...");
                 string simulateFailure = opt.ContainsKey("simulate-failure") ? opt["simulate-failure"] : null;
                 installing = true;
+                RefreshUpdateButtons();
                 try
                 {
                     var outcome = await Task.Run(delegate { return service.InstallLatest(false, delegate(string m) { SetStatus(m); }, delegate { return StartupHealthCheck(); }, simulateFailure, null); });
@@ -269,7 +1041,7 @@ namespace EkspertizaLauncher
                     log.Info("Startup update installed before application launch: " + outcome.FromVersion + " -> " + outcome.ToVersion);
                     SetStatus("Ažuriranje je instalirano: " + outcome.FromVersion + " -> " + outcome.ToVersion + ". Pokrećem aplikaciju...");
                 }
-                finally { installing = false; }
+                finally { installing = false; RefreshUpdateButtons(); }
             }
             catch (LauncherException e)
             {
@@ -285,7 +1057,7 @@ namespace EkspertizaLauncher
                 SetStatus("Ažuriranje nije uspelo; prethodna verzija je zadržana. Pokrećem instaliranu verziju.");
                 if (e.Code != "signature-invalid" && e.Code != "manifest-invalid" && !opt.ContainsKey("test-suppress-dialogs"))
                 {
-                    MessageBox.Show(this, "Ažuriranje nije instalirano:\n" + e.Message + "\n\nPrethodna ispravna verzija je sačuvana i biće pokrenuta.", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ShowMessageBox("Ažuriranje nije instalirano:\n" + e.Message + "\n\nPrethodna ispravna verzija je sačuvana i biće pokrenuta.", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             catch (Exception e)
@@ -306,7 +1078,7 @@ namespace EkspertizaLauncher
                 migration = new MigrationService(stateDir, cfg.Port, log, token);
             }
             if (camera == null) camera = new CameraIntegrationService(stateDir, cfg.Port, cfg, opt, log);
-            server.ApiHandler = new CompositeLocalHttpHandler(migration, camera);
+            server.ApiHandler = new CompositeLocalHttpHandler(migration, camera, backup);
         }
 
         string WebView2UserDataFolder()
@@ -323,6 +1095,16 @@ namespace EkspertizaLauncher
 
         void StartAppUi()
         {
+            if (appStarted && appForm != null && !appForm.IsDisposed)
+            {
+                try { appForm.Activate(); } catch { }
+                return;
+            }
+            if (appStarted && appForm == null && !opt.ContainsKey("external-browser") && !opt.ContainsKey("webview2-simulate-missing"))
+            {
+                // App window was closed by the user; allow reopening.
+                appStarted = false;
+            }
             if (appStarted) return;
             appStarted = true;
             if (opt.ContainsKey("external-browser"))
@@ -340,10 +1122,8 @@ namespace EkspertizaLauncher
                 return;
             }
             EnsureApiServices();
-            string startUrl = baseUrl + (camera != null ? "#camera=" + Uri.EscapeDataString(camera.Token) : "");
-            if (migration != null && !migration.IsCompleted)
-                startUrl = baseUrl + "ui/migration.html#target=" + Uri.EscapeDataString(migration.Token)
-                    + (camera != null ? "&camera=" + Uri.EscapeDataString(camera.Token) : "");
+            serverRuntimeVersion = runtimeVersion;
+            string startUrl = BuildAppUrl(false);
             ShowWebView2Window(startUrl, runtimeVersion);
         }
 
@@ -355,12 +1135,18 @@ namespace EkspertizaLauncher
                 delegate(string message)
                 {
                     log.Error("WebView2 startup failed: " + message);
-                    if (appForm == f) appForm = null;
+                    bool current = appForm == f;
+                    if (current)
+                    {
+                        appForm = null;
+                        try { backup.MarkAppUnavailable("WebView2 aplikacija se nije uspela pokrenuti."); } catch { }
+                    }
                     SafeUi(delegate
                     {
-                        ShowInTaskbar = true;
+                        appStarted = false;
                         Show();
-                        MessageBox.Show(this, message + "\n\nAplikacija će biti otvorena u podrazumevanom pregledaču.", "Ekspertiza — WebView2", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        ShowInTaskbar = true;
+                        ShowMessageBox(message + "\n\nAplikacija će biti otvorena u podrazumevanom pregledaču.", "Ekspertiza — WebView2", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         OpenBrowser();
                     });
                 });
@@ -370,12 +1156,19 @@ namespace EkspertizaLauncher
                 if (appForm == f)
                 {
                     appForm = null;
-                    if (!IsDisposed) Close();
+                    appStarted = false;
+                    try { backup.MarkAppUnavailable("WebView2 aplikacija je zatvorena."); } catch { }
+                    SafeUi(delegate
+                    {
+                        SetStatus("Aplikacija je zatvorena. Možete je ponovo otvoriti dugmetom „Otvori aplikaciju”.");
+                        RefreshAllUi();
+                    });
                 }
             };
-            ShowInTaskbar = false;
-            Hide();
+            ShowInTaskbar = true;
+            if (!Visible) Show();
             f.Show();
+            try { f.Activate(); } catch { }
         }
 
         void WebView2Unavailable(string detail)
@@ -386,7 +1179,7 @@ namespace EkspertizaLauncher
                 OpenBrowser();
                 return;
             }
-            DialogResult r = MessageBox.Show(this,
+            DialogResult r = ShowMessageBox(
                 "Ekspertiza koristi Microsoft Edge WebView2 Runtime, koji nije dostupan na ovom računaru.\n\n" +
                 "Da — otvori Microsoft stranicu za instalaciju WebView2 Runtime-a\n" +
                 "Ne — pokreni aplikaciju u podrazumevanom pregledaču\n" +
@@ -412,23 +1205,34 @@ namespace EkspertizaLauncher
             if (r == null) return;
             if (r.UpdateAvailable)
             {
+                updateAvailable = true;
                 availableVersion = r.Manifest.Version;
-                lblAvailable.Text = "Dostupna verzija: " + availableVersion;
-                txtNotes.Text = "Napomena izdanja (" + r.Manifest.Version + ", " + r.Manifest.ReleaseDate + "):\r\n" + (r.Manifest.Notes ?? "");
+                availableLine = "Dostupna verzija: " + availableVersion;
+                notesLine = "Napomena izdanja (" + r.Manifest.Version + ", " + r.Manifest.ReleaseDate + "):\r\n" + (r.Manifest.Notes ?? "");
             }
             else
             {
+                updateAvailable = false;
                 availableVersion = r.Manifest.Version;
-                lblAvailable.Text = "Dostupna verzija: " + availableVersion + (r.UpToDate ? " (ažurno)" : " (starija — nije dozvoljena bez rollback-a)");
-                txtNotes.Text = "Napomena izdanja: —";
+                availableLine = "Dostupna verzija: " + availableVersion + (r.UpToDate ? " (ažurno)" : " (starija — nije dozvoljena bez rollback-a)");
+                notesLine = "Napomena izdanja: —";
             }
+            if (lblAvailable != null && !lblAvailable.IsDisposed) lblAvailable.Text = availableLine;
+            if (txtNotes != null && !txtNotes.IsDisposed) txtNotes.Text = notesLine;
+            RefreshUpdateButtons();
+        }
+
+        void StartUpdateCheck()
+        {
+            if (checking || installing || rollingBack) return;
+            var ignored = CheckUpdatesAsync(false);
         }
 
         async Task CheckUpdatesAsync(bool automatic)
         {
             if (checking || installing || rollingBack) return;
             checking = true;
-            SafeUi(delegate { btnCheck.Enabled = false; });
+            RefreshUpdateButtons();
             SetStatus("Provera ažuriranja...");
             try
             {
@@ -437,7 +1241,7 @@ namespace EkspertizaLauncher
                 if (res.UpdateAvailable && res.Staged != null)
                 {
                     staged = res.Staged;
-                    SafeUi(delegate { btnInstall.Enabled = true; btnPostpone.Enabled = !postponed; btnInstall.Text = "Instaliraj " + res.Manifest.Version; });
+                    RefreshUpdateButtons();
                     if (!postponed)
                     {
                         SetStatus("Ažuriranje " + res.Manifest.Version + " je preuzeto, verifikovano i spremno za instalaciju.");
@@ -447,12 +1251,12 @@ namespace EkspertizaLauncher
                 }
                 else if (res.UpdateAvailable)
                 {
-                    SafeUi(delegate { btnInstall.Enabled = true; btnInstall.Text = "Preuzmi i instaliraj " + res.Manifest.Version; });
+                    RefreshUpdateButtons();
                     SetStatus("Dostupna je nova verzija " + res.Manifest.Version + " (preuzimanje je isključeno u konfiguraciji).");
                 }
                 else
                 {
-                    SafeUi(delegate { btnInstall.Enabled = false; btnPostpone.Enabled = false; });
+                    RefreshUpdateButtons();
                     SetStatus(res.Message);
                 }
             }
@@ -462,12 +1266,12 @@ namespace EkspertizaLauncher
                 if (e.Code == "update-source-missing" || e.Code == "config-error")
                 {
                     SetStatus(e.Message);
-                    if (!automatic) MessageBox.Show(this, e.Message, "Ekspertiza — ažuriranja", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!automatic) ShowMessageBox(e.Message, "Ekspertiza — ažuriranja", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 else
                 {
                     SetStatus("Provera ažuriranja nije uspela: " + e.Message);
-                    if (!automatic) MessageBox.Show(this, e.Message, "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    if (!automatic) ShowMessageBox(e.Message, "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             catch (Exception e)
@@ -475,7 +1279,11 @@ namespace EkspertizaLauncher
                 SetStatus("Provera ažuriranja nije uspela: " + e.Message);
                 log.Warn("GUI check exception: " + e.Message);
             }
-            finally { checking = false; SafeUi(delegate { btnCheck.Enabled = true; }); }
+            finally
+            {
+                checking = false;
+                SafeUi(delegate { RefreshUpdateButtons(); RefreshAllUi(); });
+            }
         }
 
         async Task InstallUpdatesAsync()
@@ -483,16 +1291,19 @@ namespace EkspertizaLauncher
             if (installing || rollingBack || checking) return;
             if (staged == null)
             {
-                MessageBox.Show(this, "Nema preuzetog ažuriranja. Kliknite „Proveri ažuriranja” (ili je preuzimanje isključeno u konfiguraciji).", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowMessageBox("Nema preuzetog ažuriranja. Kliknite „Proveri ažuriranja” (ili je preuzimanje isključeno u konfiguraciji).", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             var st = staged;
             string ver = st.Manifest.Version;
-            if (MessageBox.Show(this,
+            if (ShowMessageBox(
                 "Ažuriranje " + ver + " zamenjuje fajlove aplikacije (podaci u pregledaču/IndexedDB se ne diraju).\n\nSačuvajte trenutni rad i zatvorite druge kartice aplikacije pre nastavka.\nInstalirati ažuriranje sada?",
                 "Ekspertiza — instalacija ažuriranja", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             installing = true;
-            SafeUi(delegate { btnOpen.Enabled = btnCheck.Enabled = btnInstall.Enabled = btnPostpone.Enabled = btnRollback.Enabled = false; });
+            SafeUi(delegate
+            {
+                btnOpen.Enabled = btnCheck.Enabled = btnInstall.Enabled = btnPostpone.Enabled = btnRollback.Enabled = false;
+            });
             SetStatus("Zaustavljam lokalni server i instaliram ažuriranje " + ver + "...");
             StopServer();
             log.Info("GUI installing update " + ver);
@@ -516,7 +1327,7 @@ namespace EkspertizaLauncher
                     catch (Exception e) { log.Warn("GUI health check failed: " + e.Message); try { ns.Stop(); } catch { } return false; }
                 };
                 var outcome = await Task.Run(delegate { return service.InstallStaged(st, false, delegate(string m) { SetStatus(m); }, health, null, null); });
-                if (pendingServer != null) { server = pendingServer; pendingServer = null; }
+                if (pendingServer != null) { server = pendingServer; pendingServer = null; EnsureApiServices(); }
                 staged = null; postponed = false;
                 ApplyInstallSuccess(outcome);
             }
@@ -529,7 +1340,7 @@ namespace EkspertizaLauncher
                 RefreshVersions();
                 SetStatus("Instalacija ažuriranja nije uspela: " + e.Message);
                 if (oldStarted && server != null) SetStatus("Instalacija nije uspela; prethodna verzija " + installedVersion + " je vraćena i server radi.");
-                MessageBox.Show(this, "Ažuriranje nije instalirano:\n" + e.Message + "\n\nPrethodna verzija je sačuvana/vraćena.", "Ekspertiza — greška ažuriranja", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowMessageBox("Ažuriranje nije instalirano:\n" + e.Message + "\n\nPrethodna verzija je sačuvana/vraćena.", "Ekspertiza — greška ažuriranja", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch (Exception e)
             {
@@ -539,16 +1350,15 @@ namespace EkspertizaLauncher
                 StartServerIfNeeded(true);
                 RefreshVersions();
                 SetStatus("Instalacija ažuriranja nije uspela: " + e.Message);
-                MessageBox.Show(this, "Ažuriranje nije instalirano:\n" + e.Message, "Ekspertiza — greška ažuriranja", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowMessageBox("Ažuriranje nije instalirano:\n" + e.Message, "Ekspertiza — greška ažuriranja", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
                 installing = false;
-                SafeUi(delegate {
-                    btnOpen.Enabled = btnCheck.Enabled = true;
-                    btnInstall.Enabled = staged != null; btnInstall.Text = staged != null ? "Instaliraj " + staged.Manifest.Version : "Preuzmi i instaliraj";
-                    btnPostpone.Enabled = staged != null && !postponed;
-                    btnRollback.Enabled = service.HasBackupForApp();
+                SafeUi(delegate
+                {
+                    RefreshUpdateButtons();
+                    RefreshAllUi();
                 });
             }
         }
@@ -557,17 +1367,20 @@ namespace EkspertizaLauncher
         {
             RefreshVersions();
             RefreshLastCheck();
-            lblAvailable.Text = "Dostupna verzija: " + outcome.ToVersion + " (instalirano)";
+            updateAvailable = false;
+            availableVersion = outcome.ToVersion;
+            availableLine = "Dostupna verzija: " + outcome.ToVersion + " (instalirano)";
             SetStatus("Ažuriranje je instalirano: " + outcome.FromVersion + " -> " + outcome.ToVersion + ". Aplikacija je pokrenuta; kliknite \"Otvori aplikaciju\" ili osvežite otvorenu karticu.");
             try { SystemSounds.Asterisk.Play(); } catch { }
-            MessageBox.Show(this, "Ažuriranje " + outcome.ToVersion + " je uspešno instalirano.\nPodaci u IndexedDB nisu dirani; kliknite \"Otvori aplikaciju\" ili osvežite staru karticu (F5).", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            RefreshAllUi();
+            ShowMessageBox("Ažuriranje " + outcome.ToVersion + " je uspešno instalirano.\nPodaci u IndexedDB nisu dirani; kliknite \"Otvori aplikaciju\" ili osvežite staru karticu (F5).", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         async Task RollbackAsync()
         {
             if (installing || rollingBack || checking) return;
-            if (!service.HasBackupForApp()) { MessageBox.Show(this, "Nema sačuvane prethodne verzije za rollback.", "Ekspertiza — rollback", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-            if (MessageBox.Show(this, "Vratiti prethodnu verziju aplikacije? Server će biti kratko zaustavljen; podaci u IndexedDB se ne diraju.", "Ekspertiza — rollback", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (!service.HasBackupForApp()) { ShowMessageBox("Nema sačuvane prethodne verzije za rollback.", "Ekspertiza — rollback", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (ShowMessageBox("Vratiti prethodnu verziju aplikacije? Server će biti kratko zaustavljen; podaci u IndexedDB se ne diraju.", "Ekspertiza — rollback", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             rollingBack = true;
             SafeUi(delegate { btnOpen.Enabled = btnCheck.Enabled = btnInstall.Enabled = btnPostpone.Enabled = btnRollback.Enabled = false; });
             SetStatus("Vraćam prethodnu verziju...");
@@ -578,20 +1391,142 @@ namespace EkspertizaLauncher
                 StartServerIfNeeded(true);
                 RefreshVersions();
                 SetStatus("Vraćena je verzija " + outcome.ToVersion + " (bila " + outcome.FromVersion + "). Kliknite \"Otvori aplikaciju\".");
-                MessageBox.Show(this, "Vraćena je prethodna verzija " + outcome.ToVersion + ".", "Ekspertiza — rollback", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                RefreshAllUi();
+                ShowMessageBox("Vraćena je prethodna verzija " + outcome.ToVersion + ".", "Ekspertiza — rollback", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception e)
             {
                 StartServerIfNeeded(true);
                 RefreshVersions();
                 SetStatus("Rollback nije uspeo: " + e.Message);
-                MessageBox.Show(this, "Rollback nije uspeo:\n" + e.Message, "Ekspertiza — rollback", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowMessageBox("Rollback nije uspeo:\n" + e.Message, "Ekspertiza — rollback", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
                 rollingBack = false;
-                SafeUi(delegate { btnOpen.Enabled = btnCheck.Enabled = true; btnRollback.Enabled = service.HasBackupForApp(); btnInstall.Enabled = staged != null; btnPostpone.Enabled = staged != null && !postponed; });
+                SafeUi(delegate { RefreshUpdateButtons(); RefreshAllUi(); });
             }
+        }
+
+        // ---------------- Backup actions ----------------
+
+        async Task RunManualBackupAsync()
+        {
+            if (manualBusy) return;
+            manualBusy = true;
+            manualNotice = "";
+            RefreshBackupUi();
+            try
+            {
+                bool includePhotos = backup.GetSettings().IncludePhotos;
+                BackupRunResult r = await backup.RequestBackupAsync("manual", "manual", includePhotos);
+                if (r.Ok)
+                {
+                    manualNoticeTone = 1;
+                    manualNotice = "Ručni backup je sačuvan: " + r.FileName + " (" + FormatSizeUi(r.Size) + ").";
+                    log.Info("Manual backup saved from launcher UI: " + r.FileName);
+                }
+                else
+                {
+                    manualNoticeTone = 0;
+                    manualNotice = "Ručni backup nije sačuvan: " + (r.Message ?? r.Code ?? "nepoznata greška");
+                    log.Warn("Manual backup failed from launcher UI [" + r.Code + "]: " + r.Message);
+                }
+            }
+            catch (Exception e)
+            {
+                manualNoticeTone = 0;
+                manualNotice = "Ručni backup nije sačuvan: " + e.Message;
+                log.Warn("Manual backup exception: " + e.Message);
+            }
+            finally
+            {
+                manualBusy = false;
+                SafeUi(delegate { RefreshBackupUi(); });
+            }
+        }
+
+        static string FormatSizeUi(long n)
+        {
+            if (n <= 0) return "0 B";
+            if (n < 1024) return n.ToString(CultureInfo.InvariantCulture) + " B";
+            if (n < 1024L * 1024L) return (n / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + " KB";
+            if (n < 1024L * 1024L * 1024L) return (n / (1024.0 * 1024.0)).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
+            return (n / (1024.0 * 1024.0 * 1024.0)).ToString("0.00", CultureInfo.InvariantCulture) + " GB";
+        }
+
+        void OpenBackupFolder()
+        {
+            try { backup.OpenFolder(); }
+            catch (Exception e)
+            {
+                log.Warn("Backup folder could not be opened: " + e.Message);
+                ShowMessageBox("Folder backup-a nije mogao da se otvori:\n" + e.Message, "Ekspertiza — backup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        void ShowBackupSettings()
+        {
+            try
+            {
+                using (var dlg = new BackupSettingsDialog(backup, log, Icon))
+                {
+                    dlg.ShowDialog(this);
+                }
+                RefreshBackupUi();
+            }
+            catch (Exception e)
+            {
+                log.Warn("Backup settings dialog failed: " + e.Message);
+                ShowMessageBox("Podešavanja backup-a nije moguće otvoriti:\n" + e.Message, "Ekspertiza — backup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        void RestoreFromBackupEntry()
+        {
+            if (installing || rollingBack) return;
+            if (migration != null && !migration.IsCompleted)
+            {
+                ShowMessageBox("Prvo završite početno podešavanje i prenos podataka, a zatim vratite backup iz Podešavanja → Podaci.", "Ekspertiza — vraćanje backup-a", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            DialogResult r = ShowMessageBox(
+                "Vrati podatke iz backup-a?\n\n" +
+                "Ovo otvara Podešavanja → Podaci → „Vrati backup”. Trenutni podaci, istorija, podešavanja i fotografije biće zamenjeni tek kada izaberete backup fajl i potvrdite u aplikaciji.\n\n" +
+                "Preporuka: napravite backup sada (ili kopirajte trenutni backup fajl) pre vraćanja.\n\nNastaviti?",
+                "Ekspertiza — vraćanje backup-a", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (r != DialogResult.Yes) return;
+            EnsureApiServices();
+            string url = BuildAppUrl(true);
+            if (appForm != null && !appForm.IsDisposed)
+            {
+                appForm.NavigateTo(url);
+                try { appForm.Show(); appForm.Activate(); } catch { }
+                return;
+            }
+            if (opt.ContainsKey("external-browser") || opt.ContainsKey("webview2-simulate-missing"))
+            {
+                OpenBrowserUrl(url);
+                return;
+            }
+            string rv = "", re = "";
+            if (WebView2Support.IsRuntimeAvailable(out rv, out re))
+            {
+                ShowWebView2Window(url, rv);
+                appStarted = true;
+            }
+            else OpenBrowserUrl(url);
+        }
+
+        DialogResult ShowMessageBox(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
+        {
+            if (opt.ContainsKey("test-suppress-dialogs"))
+            {
+                log.Info("Dialog suppressed by test option: " + caption + " / " + (buttons == MessageBoxButtons.YesNo || buttons == MessageBoxButtons.YesNoCancel ? "Yes" : "OK"));
+                if (buttons == MessageBoxButtons.YesNo || buttons == MessageBoxButtons.YesNoCancel) return DialogResult.Yes;
+                return DialogResult.OK;
+            }
+            return MessageBox.Show(this, text, caption, buttons, icon);
         }
 
         void OnClosing(object sender, FormClosingEventArgs e)
@@ -599,11 +1534,154 @@ namespace EkspertizaLauncher
             if (installing)
             {
                 e.Cancel = true;
-                MessageBox.Show(this, "Instalacija ažuriranja je u toku. Sačekajte da se završi.", "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowMessageBox("Instalacija ažuriranja je u toku. Sačekajte da se završi.", "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            if (timer != null) { try { timer.Stop(); timer.Dispose(); } catch { } }
+            disposed = true;
+            if (fadeTimer != null) { try { fadeTimer.Stop(); fadeTimer.Dispose(); } catch { } fadeTimer = null; }
+            if (uiTimer != null) { try { uiTimer.Stop(); uiTimer.Dispose(); } catch { } uiTimer = null; }
+            if (timer != null) { try { timer.Stop(); timer.Dispose(); } catch { } timer = null; }
+            try { if (appForm != null && !appForm.IsDisposed) appForm.Close(); } catch { }
             StopServer();
+            try { backup.Dispose(); } catch { }
+            if (windowIcon != null) { try { windowIcon.Dispose(); } catch { } windowIcon = null; }
+            if (brandBitmap != null) { try { brandBitmap.Dispose(); } catch { } brandBitmap = null; }
+        }
+    }
+
+    internal class BackupSettingsDialog : Form
+    {
+        readonly BackupService service;
+        readonly Logger log;
+        RoundedPanel card;
+        Label lblTitle, lblDir, lblKeep, lblHint, lblKeepHint;
+        UiInfoLabel lblIntro, lblError;
+        CheckBox chkEnabled, chkPhotos, chkRotate;
+        TextBox txtDir;
+        NumericUpDown numKeep;
+        UiButton btnBrowse, btnSave, btnCancel;
+
+        public BackupSettingsDialog(BackupService backupService, Logger logger, Icon ownerIcon)
+        {
+            service = backupService;
+            log = logger;
+            Text = "Ekspertiza — podešavanja backup-a";
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ShowInTaskbar = false;
+            ClientSize = new Size(640, 540);
+            BackColor = LauncherTheme.Bg;
+            ForeColor = LauncherTheme.Text;
+            Font = LauncherTheme.Ui(9.2f);
+            AutoScaleMode = AutoScaleMode.None;
+            KeyPreview = true;
+            try { if (ownerIcon != null) Icon = ownerIcon; } catch { }
+            BuildDialog();
+            LoadFrom(service.GetSettings());
+            Shown += delegate { try { LauncherTheme.ApplyWindowTheme(this); chkEnabled.Focus(); } catch { } };
+            KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Escape) { e.Handled = true; Close(); }
+                else if (e.KeyCode == Keys.Enter && !(ActiveControl is TextBox)) { e.Handled = true; Save(); }
+            };
+        }
+
+        Label DialogLabel(Control parent, string text, Font font, Color color)
+        {
+            return new Label
+            {
+                Text = text ?? "", Font = font, ForeColor = color, BackColor = parent.BackColor,
+                AutoSize = false, UseMnemonic = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft
+            };
+        }
+
+        void BuildDialog()
+        {
+            lblTitle = new Label { Text = "Automatski backup", Font = LauncherTheme.Ui(15f, FontStyle.Bold), ForeColor = LauncherTheme.Text, BackColor = LauncherTheme.Bg, AutoSize = false, Bounds = new Rectangle(24, 18, 560, 32), UseMnemonic = false };
+            lblIntro = new UiInfoLabel
+            {
+                Tone = UiInfoLabel.Kind.Muted, Wrap = true, LineHeight = 18, Font = LauncherTheme.Ui(8.9f), BackColor = LauncherTheme.Bg,
+                Bounds = new Rectangle(24, 52, 592, 40),
+                Text = "Launcher pravi najviše jedan uspešan automatski backup dnevno koristeći postojeći Ekspertiza izvoz (format ekspertiza-backup v5)."
+            };
+            card = new RoundedPanel { Bounds = new Rectangle(24, 100, 592, 304), FillColor = LauncherTheme.Card, BorderColor = LauncherTheme.Border, Radius = 12 };
+            chkEnabled = new CheckBox { Text = "Uključi automatski dnevni backup", AutoSize = true, BackColor = LauncherTheme.Card, ForeColor = LauncherTheme.Text, Font = LauncherTheme.Ui(9.4f), FlatStyle = FlatStyle.Standard, Location = new Point(20, 18) };
+            lblDir = DialogLabel(card, "Folder za backup fajlove", LauncherTheme.Ui(8.7f), LauncherTheme.Muted);
+            lblDir.SetBounds(20, 54, 420, 20);
+            txtDir = new TextBox { BorderStyle = BorderStyle.FixedSingle, BackColor = LauncherTheme.Card2, ForeColor = LauncherTheme.Text, Font = LauncherTheme.Ui(9.2f), Location = new Point(20, 76), Size = new Size(452, 28) };
+            btnBrowse = new UiButton("Izaberi…", UiButtonStyle.Secondary);
+            btnBrowse.SetBounds(482, 72, 90, 34);
+            btnBrowse.Click += delegate
+            {
+                using (var fb = new FolderBrowserDialog())
+                {
+                    fb.Description = "Izaberite folder za automatske backup-e";
+                    fb.ShowNewFolderButton = true;
+                    try
+                    {
+                        string cur = (txtDir.Text ?? "").Trim();
+                        if (cur.Length > 0 && Directory.Exists(cur)) fb.SelectedPath = cur;
+                    }
+                    catch { }
+                    if (fb.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(fb.SelectedPath)) txtDir.Text = fb.SelectedPath;
+                }
+            };
+            lblKeep = DialogLabel(card, "Najviše automatskih kopija", LauncherTheme.Ui(8.7f), LauncherTheme.Muted);
+            lblKeep.SetBounds(20, 122, 240, 20);
+            numKeep = new NumericUpDown { Minimum = 1, Maximum = 1000, Value = 30, BorderStyle = BorderStyle.FixedSingle, BackColor = LauncherTheme.Card2, ForeColor = LauncherTheme.Text, Font = LauncherTheme.Ui(9.2f), Location = new Point(20, 144), Size = new Size(96, 28) };
+            lblKeepHint = DialogLabel(card, "1–1000 · podrazumevano 30", LauncherTheme.Ui(8.4f), LauncherTheme.Muted2);
+            lblKeepHint.SetBounds(126, 148, 220, 20);
+            chkPhotos = new CheckBox { Text = "Uključi fotografije i priloge u backup", AutoSize = true, BackColor = LauncherTheme.Card, ForeColor = LauncherTheme.Text, Font = LauncherTheme.Ui(9.2f), Location = new Point(20, 186) };
+            chkRotate = new CheckBox { Text = "Automatski rotiraj stare automatske kopije (Ekspertiza-auto-*.json)", AutoSize = true, BackColor = LauncherTheme.Card, ForeColor = LauncherTheme.Text, Font = LauncherTheme.Ui(9.2f), Location = new Point(20, 218) };
+            lblHint = DialogLabel(card, "Ručni backup-i, sigurnosne kopije i drugi fajlovi se ne rotiraju. Promena foldera važi za sledeće backup-e.", LauncherTheme.Ui(8.3f), LauncherTheme.Muted2);
+            lblHint.SetBounds(20, 252, 552, 38);
+            card.Controls.AddRange(new Control[] { chkEnabled, lblDir, txtDir, btnBrowse, lblKeep, numKeep, lblKeepHint, chkPhotos, chkRotate, lblHint });
+
+            lblError = new UiInfoLabel { Tone = UiInfoLabel.Kind.Error, Wrap = true, LineHeight = 17, Font = LauncherTheme.Ui(8.8f), BackColor = LauncherTheme.Bg };
+            lblError.SetBounds(24, 414, 592, 42);
+            lblError.Visible = false;
+
+            btnCancel = new UiButton("Otkaži", UiButtonStyle.Secondary);
+            btnSave = new UiButton("Sačuvaj", UiButtonStyle.Primary);
+            btnCancel.SetBounds(420, 478, 96, 38);
+            btnSave.SetBounds(528, 478, 96, 38);
+            btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+            btnSave.Click += delegate { Save(); };
+
+            Controls.AddRange(new Control[] { lblTitle, lblIntro, card, lblError, btnCancel, btnSave });
+        }
+
+        void LoadFrom(BackupSettings s)
+        {
+            chkEnabled.Checked = s.Enabled;
+            txtDir.Text = s.Directory ?? "";
+            try { numKeep.Value = Math.Max(1, Math.Min(1000, s.Keep)); } catch { numKeep.Value = 30; }
+            chkPhotos.Checked = s.IncludePhotos;
+            chkRotate.Checked = s.AutoRotate;
+        }
+
+        void Save()
+        {
+            try
+            {
+                var ns = new BackupSettings();
+                ns.Enabled = chkEnabled.Checked;
+                ns.Directory = (txtDir.Text ?? "").Trim();
+                ns.Keep = (int)numKeep.Value;
+                ns.IncludePhotos = chkPhotos.Checked;
+                ns.AutoRotate = chkRotate.Checked;
+                service.UpdateSettings(ns);
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception e)
+            {
+                lblError.Text = "Podešavanja nisu sačuvana: " + e.Message;
+                lblError.Visible = true;
+                try { log.Warn("Backup settings were not saved: " + e.Message); } catch { }
+            }
         }
     }
 }

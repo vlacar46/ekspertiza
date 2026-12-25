@@ -1,10 +1,12 @@
 'use strict';
 /* Documents: validation and export coordination (PDF/Word specific rendering lives in pdf/ and documents/word-export.js). */
 /* ---------- izvoz ---------- */
-function validate(){Q('.err').forEach(x=>x.classList.remove('err'));
+function validate(){const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux&&ux.clearFormErrors)ux.clearFormErrors();else Q('.err').forEach(x=>x.classList.remove('err'));
   const need=requiredDocumentFields(DOC);
   const bad=need.filter(i=>!$(i).value.trim());Q('#form .d').forEach(x=>{if(x.value&&!pd(x.value))bad.push(x.id)});
-  bad.forEach(i=>$(i).classList.add('err'));if(bad.length){const f=$(bad[0]);f.scrollIntoView({block:'center'});f.focus();toast('Dopunite označena polja ('+bad.length+').')}return!bad.length}
+  if(bad.length){const msg='Dopunite označena polja ('+bad.length+').';if(ux&&ux.showFieldErrors)ux.showFieldErrors(bad,msg);else bad.forEach(i=>$(i).classList.add('err'));const f=$(bad[0]);f.scrollIntoView({block:'center'});f.focus();toast(msg);return false}
+  if(DOC==='OPRAVDANA'&&!document.querySelector('[name=o_odluka]:checked')){if(ux&&ux.showFieldErrors)ux.showFieldErrors([],'Izaberite odluku o reklamaciji.',{decision:true});const r=$('od_kratak');if(r)r.focus();toast('Izaberite odluku o reklamaciji.');return false}
+  return true}
 const _c=GeneratorDOCX.collect.bind(GeneratorDOCX);
 GeneratorDOCX.collect=function(){const d=_c(),m=mode();
   if(m==='KAPACITET'||m==='BEZ')d.tUOpt=d.tStruja='';

@@ -53,6 +53,7 @@ namespace EkspertizaLauncher
             pendingMetaPath = Path.Combine(migrationDir, "pending-meta.json");
             baseUrl = "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
             Token = string.IsNullOrEmpty(tokenOverride) ? GenerateToken() : tokenOverride.Trim();
+            LogSanitizer.RegisterSecret(Token);
             try
             {
                 Directory.CreateDirectory(migrationDir);

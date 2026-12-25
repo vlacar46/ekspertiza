@@ -265,8 +265,12 @@ const GeneratorPDF = {
         const title = document.title; document.title = filename.replace(/\.pdf$/i, ''); // predlog imena fajla u prozoru za štampu
         await new Promise(r => setTimeout(r, 50));
         await Promise.all([...w.document.images].map(i => i.decode ? i.decode().catch(() => {}) : 0));
-        const done = () => { document.title = title; setTimeout(() => fr.remove(), 500); };
+        const prevFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+        const restoreFocus = () => { if (prevFocus && prevFocus.isConnected && document.activeElement !== prevFocus) { try { prevFocus.focus({ preventScroll: true }); } catch (_) {} } };
+        let cleaned = false;
+        const done = () => { if (cleaned) return; cleaned = true; document.title = title; setTimeout(() => { fr.remove(); restoreFocus(); }, 500); };
         w.addEventListener('afterprint', done); setTimeout(done, 10 * 60 * 1000);
         w.focus(); w.print();
+        restoreFocus();
     }
 };

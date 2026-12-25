@@ -1,13 +1,13 @@
 # Ekspertiza Camera — source snapshot
 
 This directory contains the reproducible source for the Camera components released with
-Ekspertiza **v5.2.0** (releaseId `2026.12.25-camera1`):
+Ekspertiza **v5.3.0** (releaseId `2026.12.25-backup1`); Camera components unchanged from v5.2.0 (originally released with `2026.12.25-camera1`):
 
 | Component | Version | Location |
 |---|---|---|
 | Windows Bridge | **1.1.0** (self-contained Windows x64) | `camera/bridge/` |
 | Android Ekspertiza Camera | **1.0.0** (`versionCode 2`, `com.ekspertizacamera.poc`) | `camera/android/` |
-| Packaging and installers | 5.2.0 / 1.1.0 | `camera/packaging/` |
+| Packaging and installers | 5.3.0 / 1.1.0 | `camera/packaging/` |
 | Bridge and real-device test harnesses | — | `camera/tests/` |
 | Synthetic test fixtures | — | `camera/testdata/` |
 

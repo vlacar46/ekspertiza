@@ -1,0 +1,259 @@
+/* Ekspertiza UX/accessibility improvements (loaded after theme/look CSS). */
+
+/* Visible focus for keyboard users on form fields (inputs previously only 1px bottom line). */
+input:not([type=checkbox]):not([type=radio]):not([type=hidden]):focus-visible,
+select:focus-visible, textarea:focus-visible{
+  outline:2px solid var(--a)!important;
+  outline-offset:1px!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 22%,transparent)!important;
+}
+:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+button.pri:focus-visible,.cmdbar .pri:focus-visible{outline-color:var(--t)}
+
+/* Section headings stay visible on desktop; compact, no extra vertical bulk. */
+@media(min-width:901px){
+  #form .card>h3{display:flex!important;align-items:center;gap:8px;margin:0 0 8px;font-size:12px;line-height:16px;letter-spacing:.02em;color:var(--m)}
+  #form .card:not(.ttl){padding-top:12px}
+}
+#form .card>h3{display:flex}
+#sec-nalaz>h3>span:empty{display:none}
+
+/* Required marker and inline validation. */
+.f.req::before{content:"* ";color:var(--r);font-weight:700}
+.ferr{display:block;color:var(--r);font-size:12px;line-height:16px;margin-top:3px;font-weight:500}
+.formerrors{margin:0 0 10px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--r) 50%,var(--b));border-left:4px solid var(--r);border-radius:6px;background:color-mix(in srgb,var(--r) 10%,var(--c));color:var(--t);font-size:13px;line-height:18px}
+.formerrors ul{margin:4px 0 0;padding-left:18px}
+.formerrors strong{color:var(--r)}
+.datehint{margin:-2px 0 8px;font-size:12px;line-height:16px}
+.err-group{outline:2px solid var(--r);outline-offset:2px;border-radius:4px}
+
+/* Inline toast action (undo). */
+#toast{display:flex;align-items:center;gap:10px}
+#toast .toast-act{height:26px;padding:0 10px;border:1px solid var(--a);background:transparent;color:var(--a);font-weight:600;flex:none}
+#toast .toast-act:hover{background:color-mix(in srgb,var(--a) 14%,transparent)}
+/* Move toast out of bottom action bars where possible. */
+@media(min-width:901px){#toast{left:auto;right:18px;bottom:38px;transform:translateY(12px)}#toast.show{transform:translateY(0)}}
+
+/* Skip link for keyboard users. */
+.skip-link{position:fixed;left:10px;top:-60px;z-index:5000;padding:8px 12px;background:var(--a);color:var(--oa);border-radius:6px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25);text-decoration:none;transition:top .15s ease}
+.skip-link:focus,.skip-link:focus-visible{top:10px}
+body:not([data-view=dash]) .skip-link{display:none}
+
+/* Help dialog. */
+#dHelp{width:min(720px,95vw)}
+#dHelp .helpbar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+#dHelp .helpbar input{flex:1 1 260px;margin:0}
+#dHelp .helpctx{font-size:12px;color:var(--m);white-space:nowrap}
+#dHelp .helplist{max-height:56vh;overflow:auto;border:1px solid var(--b);border-radius:6px;padding:4px;background:var(--c)}
+#dHelp .help-row{display:flex;width:100%;height:auto;min-height:34px;padding:7px 10px;border:0;border-radius:4px;background:transparent;text-align:left;justify-content:flex-start;gap:10px;white-space:normal;color:var(--t)}
+#dHelp .help-row:hover,#dHelp .help-row:focus-visible{background:var(--sel)}
+#dHelp .help-row kbd{display:inline-flex;align-items:center;justify-content:center;min-width:58px;height:24px;padding:0 7px;border:1px solid var(--b);border-bottom-color:var(--bb);border-radius:4px;background:var(--c2);font:600 11px/1 var(--font);white-space:nowrap;color:var(--t);flex:none}
+#dHelp .help-row .ht{font-weight:600;font-size:13px}
+#dHelp .help-row .hd{font-size:12px;color:var(--m);margin-left:4px}
+#dHelp .help-row .hdesc{display:block;font-weight:400;font-size:12px;color:var(--m);margin-top:1px}
+#dHelp .help-empty{padding:16px;text-align:center;color:var(--m)}
+
+/* Three-way leave dialog and safe confirm. */
+#dLeave,#dConfirm{width:min(520px,94vw)}
+#dLeave .dact,#dConfirm .dact{gap:8px}
+#dConfirm .dangerbtn{background:var(--r);color:#fff;border-color:var(--r);font-weight:600}
+#dConfirm .dangerbtn:hover{filter:brightness(1.08)}
+
+/* Camera status pill in statusbar and status dialog. */
+.cam-pill{display:inline-flex;align-items:center;gap:6px;height:22px;min-height:0;padding:0 8px;border:1px solid var(--b);border-radius:11px;background:var(--c);color:var(--t);font-size:11px;font-weight:600;white-space:nowrap;flex:none}
+.cam-pill:hover{background:var(--c2h)}
+.cam-dot{width:7px;height:7px;border-radius:50%;background:var(--m2);display:inline-block;flex:none}
+.cam-pill.ok .cam-dot{background:var(--g)}
+.cam-pill.warn .cam-dot{background:var(--amber)}
+.cam-pill.err .cam-dot{background:var(--r)}
+.cam-pill.warn{border-color:color-mix(in srgb,var(--amber) 50%,var(--b))}
+.cam-pill.err{border-color:color-mix(in srgb,var(--r) 50%,var(--b))}
+#dCamera{width:min(640px,95vw)}
+.camdetails{display:grid;grid-template-columns:1fr;gap:6px;font-size:13px;line-height:19px;margin-bottom:4px}
+.camdetails .crow{display:flex;gap:8px;justify-content:space-between;padding:6px 9px;border-bottom:1px solid var(--b);flex-wrap:wrap}
+.camdetails .crow b{font-weight:600;min-width:130px}
+.camdetails .crow span{color:var(--m);text-align:right;overflow-wrap:anywhere;flex:1}
+.camdetails .crow span.errtext{color:var(--r)}
+.camdetails .crow span.oktext{color:var(--g)}
+
+/* Photo gallery lightbox. */
+#dPhotoView{width:min(900px,96vw)}
+.photo-stage{display:flex;align-items:center;justify-content:center;min-height:220px;max-height:64vh;background:var(--hover);border:1px solid var(--b);border-radius:6px;overflow:auto;padding:8px}
+.photo-stage img{display:block;max-width:100%;max-height:60vh;width:auto;height:auto;object-fit:contain;background:#111}
+#photoViewInfo{font-size:12px;color:var(--m);margin:8px 0 0;min-height:18px}
+#dPhotoView .dact button{min-width:100px}
+#photoPrev:disabled,#photoNext:disabled{opacity:.4;pointer-events:none}
+
+/* Photo thumbnails: image is a real keyboard-focusable button. */
+.thumbs .th{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;border:1px solid var(--b)}
+.thumbs .th .th-open{display:block;width:100%;height:100%;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer}
+.thumbs .th .th-open img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs .th .th-open:focus-visible{outline:2px solid var(--a);outline-offset:-3px}
+.thumbs .th button[data-rm]{position:absolute;top:4px;right:4px;width:24px;height:24px;padding:0;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;border:0;font-size:14px;line-height:1;z-index:2}
+.thumbs .th button[data-rm]:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.thumbs .th .th-src{position:absolute;left:4px;bottom:4px;max-width:calc(100% - 8px);padding:0 5px;border-radius:4px;background:rgba(0,0,0,.62);color:#fff;font-size:10px;line-height:15px;pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Document status dots in dashboard rows. */
+.docdots{display:inline-flex;gap:2px;margin-right:6px;vertical-align:middle;flex:none}
+.docdots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--m2);opacity:.35}
+.docdots i.wip{background:var(--amber);opacity:1}
+.docdots i.done{background:var(--g);opacity:1}
+.docdots i.off{background:var(--m2);opacity:.35}
+.docdots i.opr{background:var(--opr);opacity:1}
+.docdots i.rev{background:var(--a);opacity:1}
+
+/* Accessibility/readability adjustments for small labels. */
+.ohead{font-size:11px;color:var(--m)}
+.hhead{font-size:11px;color:var(--m)}
+.bdg{font-size:11px}
+[data-theme="light"]{--m2:#6b7280}
+
+/* Responsive: compact dashboard rows earlier, readable at 800px. */
+@media(max-width:1100px){
+  .ord{grid-template-columns:34px 44px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z";gap:0 8px;padding:5px 8px}
+  .ord .o-st{grid-area:st}.ord .o-b{grid-area:b}.ord .o-n{grid-area:n}.ord .o-v{grid-area:v}.ord .o-m{grid-area:m}.ord .o-s{grid-area:s}.ord .o-p{grid-area:p}.ord .o-d{grid-area:d}.ord .o-z{grid-area:z}
+  .ord .o-v,.ord .o-m,.ord .o-s,.ord .o-p,.ord .o-d,.ord .o-z{font-size:12px;color:var(--m)}
+  .ord .o-z:empty{display:none}.ord .o-p::before,.ord .o-d::before,.ord .o-z::before{content:attr(data-l) " ";font-size:10px;color:var(--m2)}
+  .ohead{display:none!important}
+  /* History dialog: card rows instead of squeezed 6-column grid. */
+  .hhead{display:none}
+  #dHist{width:min(720px,96vw)}
+  .hg{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:0 8px}
+  .hgh .hk{grid-column:2/4}.hgh .hm{grid-column:1/3}.hgh .hs2{display:none}.hgh .hd{grid-column:3}
+  .hdoc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hdoc>span:nth-child(1),.hdoc>span:nth-child(5){display:none}
+  .hdoc .hn{grid-column:1/3}.hdoc .ht{grid-column:1}.hdoc .hst{grid-column:2;text-align:right}.hdoc .hbt{grid-column:1/3;margin-top:4px}.hbt button{flex:1}
+  /* Keep current document type readable in the command bar. */
+  .cmdbar button:not(#bDocType) .lbl-x{display:none}
+  #bDocType .lbl-x{display:inline!important;font-size:0}
+  #bDocType .lbl-x b{font-size:12px}
+}
+@media(max-width:900px){
+  .statusbar{gap:10px;padding:0 10px}
+  .statusbar>span:last-child{display:none!important}
+  .wrap{display:flex;flex-direction:column}
+  .side{order:-1;position:static;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .side .card{margin-bottom:0}
+  /* Compact checks summary row before form; remains visible as user starts at top. */
+  .side .card{padding:10px 12px}
+  #checks{font-size:12px}
+}
+@media(max-width:560px){
+  .statusbar #sbCount{display:none}
+  .side{grid-template-columns:1fr}
+  .skip-link{font-size:13px}
+  #dCamera .dact button,#dPhotoView .dact button,#dLeave .dact button,#dConfirm .dact button{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .skip-link{transition:none}
+  #toast{transition:none}
+}
+
+/* Template menu rows: separate main button and keyboard-focusable delete button. */
+#tplmenu .tplrow{display:flex;align-items:center;gap:2px}
+#tplmenu .tplrow>button[data-t]{flex:1;min-width:0}
+#tplmenu .tplrow>.tpl-del{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;min-height:30px;padding:0;color:var(--r);font-size:16px;line-height:1;text-align:center}
+#tplmenu .tplrow>.tpl-del:hover{background:color-mix(in srgb,var(--r) 12%,transparent)}
+
+/* Autocomplete panel: cap height and keep the active option visible without covering the whole form. */
+.ac{max-height:min(250px,38vh);overflow:auto;overscroll-behavior:contain}
+
+/* Signature upload button/label reset: real button trigger. */
+.sigrow .sbtn[data-sigpick]{cursor:pointer}
+
+/* ---------- v5.2 UX additions (help, dashboard, order modal, settings, photos) ---------- */
+#dHelp .help-ctxbox{margin:0 0 8px;padding:9px 11px;border:1px solid var(--b);border-left:3px solid var(--a);border-radius:6px;background:var(--c2)}
+#dHelp .help-sect{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--m);margin-bottom:3px}
+#dHelp .help-tip{margin:3px 0;font-size:12.5px;line-height:18px;color:var(--t)}
+#dHelp .help-list{gap:1px}
+
+/* Command/search result and recent rows. */
+.drecent{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 6px;font-size:12px;color:var(--m)}
+.drecent[hidden]{display:none}
+.drecent-lbl{font-weight:600}
+.drecent-btn{height:26px;padding:0 9px;font-size:12px;gap:4px;border-radius:13px;background:var(--c);border:1px solid var(--b)}
+.drecent-btn b{font-weight:600}
+.dadvg #dAdvLbl{display:inline}
+.dtools #dAdvBtn{width:auto;min-width:34px;padding:0 10px;gap:6px}
+@media(max-width:700px){.dtools #dAdvBtn .lbl-x{display:none}}
+
+/* Row doc dots should not be clipped by ellipsis; keep row text readable. */
+.ord .o-n{display:flex;align-items:center;gap:0;min-width:0}
+.ord .o-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ord .o-n .docdots{flex:none}
+
+/* Order chooser: logical DOM order (documents, then order actions), toolbar stays visually top-right. */
+#dOrder{position:fixed}
+#dOrder .ordhead{padding-right:158px}
+#dOrder .ordtools{position:absolute;top:22px;right:24px;z-index:4}
+.ordtools .sbtn{position:relative}
+.ordtools .sbtn[data-tip]:hover::after,.ordtools .sbtn[data-tip]:focus-visible::after{
+  content:attr(data-tip);position:absolute;top:calc(100% + 5px);right:0;z-index:30;padding:3px 7px;border-radius:4px;
+  background:var(--t);color:var(--c);font-size:11px;line-height:16px;font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px var(--shadow)}
+.ordtools #ordDel{margin-left:4px;border-left-color:color-mix(in srgb,var(--r) 45%,var(--b))}
+#ordHist{margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#ordHist[hidden]{display:none}
+.ordhist-lbl{font-size:11px;font-weight:600;color:var(--m);letter-spacing:.02em}
+.ordhist-btn{height:28px;padding:0 9px;font-size:11.5px;gap:4px;border-radius:14px;background:var(--c);border:1px solid var(--b)}
+.ordhist-btn b{font-weight:600}
+.ordhist-btn small{color:var(--m);font-size:11px}
+.ordicons button .ddesc{display:block;font-size:10.5px;line-height:1.25;color:var(--m);font-weight:400;white-space:normal;max-width:130px}
+.ordicons button b{line-height:1.25}
+@media(max-width:560px){
+  #dOrder .ordhead{padding-right:0}
+  #dOrder .ordtools{position:static;justify-content:flex-end;margin:0 0 8px;flex-wrap:wrap}
+  .ordicons button .ddesc{max-width:none}
+}
+
+/* History dialog filter. */
+.hfilter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.hfilter #hq{flex:1 1 240px;min-width:0;margin:0}
+.hfilter #hType{flex:0 1 190px;min-width:130px;margin:0;height:32px}
+#dHist .hbt button{min-height:32px;padding:0 9px;font-size:12px}
+#dHist .dact button{min-height:32px}
+
+/* Settings: document text search, tab semantics helper. */
+.setsearch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 2px}
+.setsearch input{flex:1 1 240px;margin:0;height:30px}
+.setsearch small{min-height:16px}
+.sigrow img{max-width:88px}
+.sigrow .sbtn[data-sigpick]{cursor:pointer}
+
+/* Camera status note inside photo section. */
+.camnote{margin:4px 0 8px;padding:6px 9px;border:1px solid var(--b);border-left:3px solid var(--a);border-radius:0 4px 4px 0;background:var(--c2);font-size:12px;line-height:17px;white-space:normal}
+.camnote[hidden]{display:none}
+.camnote.warn{border-left-color:var(--r);color:var(--r)}
+
+/* Photo gallery lightbox and keyboard zoom. */
+.photo-stage img{transform-origin:center center;transition:transform .12s ease}
+#photoZoomReset{min-width:72px!important}
+#dPhotoView .dact{flex-wrap:wrap;gap:6px}
+#dPhotoView .dact button{min-width:0;padding:0 11px}
+#photoDelete{color:var(--r);border-color:color-mix(in srgb,var(--r) 45%,var(--b))}
+#photoDelete:hover{background:color-mix(in srgb,var(--r) 12%,var(--c2))}
+@media(prefers-reduced-motion:reduce){.photo-stage img{transition:none}}
+
+/* Balanced wide dashboard columns: give the customer cell room for the document dots. */
+.ord,body[data-look=linear] .ord{grid-template-columns:40px 50px minmax(0,1.75fr) 84px minmax(0,.9fr) minmax(0,1fr) 64px 64px 108px;gap:8px}
+/* Responsive dashboard rows also for Linear/Classic look (higher specificity overrides look-linear grid). */
+@media(max-width:1100px){
+  body .ord,body[data-look] .ord{grid-template-columns:34px 50px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z";gap:0 8px;padding:5px 8px}
+  body .ord .o-st,body[data-look] .ord .o-st{grid-area:st}
+  body .ord .o-b,body[data-look] .ord .o-b{grid-area:b}
+  body .ord .o-n,body[data-look] .ord .o-n{grid-area:n;display:flex}
+  body .ord .o-v,body[data-look] .ord .o-v{grid-area:v}
+  body .ord .o-m,body[data-look] .ord .o-m{grid-area:m}
+  body .ord .o-s,body[data-look] .ord .o-s{grid-area:s}
+  body .ord .o-p,body[data-look] .ord .o-p{grid-area:p}
+  body .ord .o-d,body[data-look] .ord .o-d{grid-area:d}
+  body .ord .o-z,body[data-look] .ord .o-z{grid-area:z}
+  body[data-look=linear] .ord{grid-template-columns:34px 50px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z"}
+  .dhead{flex-wrap:wrap}
+  .drecent{margin-top:-2px}
+}
+@media(max-width:700px){
+  .dtools input{flex:1 1 160px}
+  .hfilter #hType{flex:1 1 100%}
+}
+@media(max-width:400px){
+  .ordicons{grid-template-columns:1fr}
+}

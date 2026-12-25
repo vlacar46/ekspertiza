@@ -398,7 +398,8 @@ namespace EkspertizaLauncher
             var server = new HttpStaticServer(appRoot, cfg.Port);
             var migrationServe = new MigrationService(stateDir, cfg.Port, log, opt.ContainsKey("migration-token") ? opt["migration-token"] : null);
             var cameraServe = new CameraIntegrationService(stateDir, cfg.Port, cfg, opt, log);
-            server.ApiHandler = new CompositeLocalHttpHandler(migrationServe, cameraServe);
+            var backupServe = new BackupService(stateDir, cfg, opt, log);
+            server.ApiHandler = new CompositeLocalHttpHandler(migrationServe, cameraServe, backupServe);
             try { server.Start(); }
             catch (LauncherException e)
             {
@@ -468,6 +469,8 @@ namespace EkspertizaLauncher
                 "--desktop-dir <folder> / --no-desktop-shortcut / --browser-probe <file> / --shortcut-test-delay-ms <n> : testni hook-ovi\n" +
                 "--webview2-probe <file> / --webview2-test-script <file> / --webview2-test-result <file> / --migration-token <token> : testni hook-ovi\n" +
                 "--camera-token <token> / --bridge-url <http://127.0.0.1:8444> / --bridge-data-dir <folder> / --bridge-token <token> : camera API konfiguracija/test hookovi\n" +
+                "--backup-token <token> / --backup-dir <folder> / --backup-keep <n> / --no-auto-backup / --backup-no-photos / --backup-no-rotate : backup API/test hookovi\n" +
+                "--backup-tick-ms <n> / --backup-session-stale-ms <n> / --backup-validation-delay-ms <n> / --backup-finalize-delay-ms <n> : backup dijagnosticki/test hookovi\n" +
                 "--external-browser : pokreni aplikaciju u podrazumevanom pregledaču umesto WebView2 prozora\n" +
                 "--no-startup-update : preskoči proveru ažuriranja pre pokretanja (testno/dijagnostički)\n" +
                 "--serve            : samo lokalni server (za testove/headless), bez GUI\n" +

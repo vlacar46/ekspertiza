@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -6,18 +7,128 @@ using System.Net.Cache;
 using System.Net.Security;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace EkspertizaLauncher
 {
     internal static class LauncherInfo
     {
-        public const string LauncherVersion = "1.0.0";
+        public const string LauncherVersion = "5.3.0";
         public static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         public static void InitTls()
         {
             try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; } catch {}
             try { ServicePointManager.Expect100Continue = false; } catch {}
+        }
+    }
+
+    /// <summary>
+    /// Central scrubber for everything written by the launcher logger.
+    /// Removes registered session secrets, URL fragments/queries (including camera/backup/migration
+    /// tokens), token-bearing headers/JSON fields and line breaks before a log line reaches disk.
+    /// </summary>
+    internal static class LogSanitizer
+    {
+        static readonly object SecretGate = new object();
+        static readonly HashSet<string> Secrets = new HashSet<string>(StringComparer.Ordinal);
+        static readonly Regex UrlRegex = new Regex(@"(?i)\bhttps?://[^\s""'<>]+", RegexOptions.Compiled);
+        static readonly Regex UrlParamRegex = new Regex(@"(?i)(?<pre>[?&#;])(?<key>(?:camera|backup|migration|target|token|access[_-]?token|refresh[_-]?token|adapter[_-]?token|bridge[_-]?token)[A-Za-z0-9_-]*=)(?<val>[^&#\s""'<>]+)", RegexOptions.Compiled);
+        static readonly Regex HeaderRegex = new Regex(@"(?i)(?<key>\b(?:x-backup-token|x-camera-token|x-migration-token|authorization)\b\s*:\s*)(?<val>[^\r\n]+)", RegexOptions.Compiled);
+        static readonly Regex JsonRegex = new Regex(@"(?i)(?<key>""(?:camera|backup|migration|target|token|access[_-]?token|refresh[_-]?token|adapter[_-]?token|bridge[_-]?token)[A-Za-z0-9_-]*""\s*:\s*)(?<val>""(?:[^""\\]|\\.)*""|'[^']*'|[^\s,}]+)", RegexOptions.Compiled);
+        static readonly Regex PlainTokenRegex = new Regex(@"(?i)(?<pre>(?:^|[\s(\[{,;]))(?<key>(?:backup|camera|migration|target|token|access[_-]?token|refresh[_-]?token|adapter[_-]?token|bridge[_-]?token)[A-Za-z0-9_-]*=)(?<val>[^\s&,;}\]" + "\"" + @"']+)", RegexOptions.Compiled);
+        static readonly Regex BearerRegex = new Regex(@"(?i)\b(Bearer)\s+[A-Za-z0-9._~+/=-]+", RegexOptions.Compiled);
+
+        public static void RegisterSecret(string secret)
+        {
+            if (string.IsNullOrEmpty(secret)) return;
+            string s = secret.Trim();
+            if (s.Length < 4) return;
+            lock (SecretGate)
+            {
+                Secrets.Add(s);
+                try
+                {
+                    string encoded = Uri.EscapeDataString(s);
+                    if (!string.IsNullOrEmpty(encoded) && !string.Equals(encoded, s, StringComparison.Ordinal)) Secrets.Add(encoded);
+                }
+                catch { }
+            }
+        }
+
+        /// <summary>Safe representation of a URL for logs: no userinfo, query string or fragment.</summary>
+        public static string SafeUrl(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return "";
+            string raw = url.Trim();
+            try
+            {
+                Uri u;
+                if (Uri.TryCreate(raw, UriKind.Absolute, out u))
+                {
+                    if (string.Equals(u.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(u.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string authority = u.Host;
+                        if (!u.IsDefaultPort) authority += ":" + u.Port.ToString(CultureInfo.InvariantCulture);
+                        string path = string.IsNullOrEmpty(u.AbsolutePath) ? "/" : u.AbsolutePath;
+                        return u.Scheme.ToLowerInvariant() + "://" + authority + path;
+                    }
+                    // Other schemes: drop query/fragment and userinfo-like credentials.
+                    int cut = raw.IndexOfAny(new[] { '?', '#' });
+                    if (cut >= 0) raw = raw.Substring(0, cut);
+                }
+            }
+            catch { }
+            return SanitizeCore(raw, false);
+        }
+
+        /// <summary>Sanitize arbitrary log/exception text.</summary>
+        public static string Sanitize(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return "";
+            return SanitizeCore(message, true);
+        }
+
+        static string SanitizeCore(string message, bool replaceUrls)
+        {
+            if (string.IsNullOrEmpty(message)) return "";
+            string s = message;
+            lock (SecretGate)
+            {
+                foreach (string secret in Secrets)
+                {
+                    if (!string.IsNullOrEmpty(secret) && s.IndexOf(secret, StringComparison.Ordinal) >= 0)
+                        s = s.Replace(secret, "[redacted]");
+                }
+            }
+            if (replaceUrls)
+            {
+                s = UrlRegex.Replace(s, delegate(Match m)
+                {
+                    string raw = m.Value;
+                    string trailing = "";
+                    while (raw.Length > 0 && ".,;:)]}".IndexOf(raw[raw.Length - 1]) >= 0)
+                    {
+                        trailing = raw[raw.Length - 1] + trailing;
+                        raw = raw.Substring(0, raw.Length - 1);
+                    }
+                    return SafeUrl(raw) + trailing;
+                });
+            }
+            s = UrlParamRegex.Replace(s, delegate(Match m) { return m.Groups["pre"].Value + m.Groups["key"].Value + "[redacted]"; });
+            s = HeaderRegex.Replace(s, delegate(Match m) { return m.Groups["key"].Value + "[redacted]"; });
+            s = JsonRegex.Replace(s, delegate(Match m)
+            {
+                string val = m.Groups["val"].Value;
+                bool quoted = val.Length >= 2 && ((val[0] == '"' && val[val.Length - 1] == '"') || (val[0] == '\'' && val[val.Length - 1] == '\''));
+                return m.Groups["key"].Value + (quoted ? "\"[redacted]\"" : "[redacted]");
+            });
+            s = PlainTokenRegex.Replace(s, delegate(Match m) { return m.Groups["pre"].Value + m.Groups["key"].Value + "[redacted]"; });
+            s = BearerRegex.Replace(s, "$1 [redacted]");
+            // One log entry must stay on one line (prevents log injection via app/error messages).
+            s = s.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
+            return s;
         }
     }
 
@@ -40,7 +151,8 @@ namespace EkspertizaLauncher
         public void Error(string msg) { Write("ERROR", msg); }
         void Write(string level, string msg)
         {
-            string line = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture) + " [" + level + "] " + msg + Environment.NewLine;
+            string safe = LogSanitizer.Sanitize(msg);
+            string line = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture) + " [" + level + "] " + safe + Environment.NewLine;
             lock (gate)
             {
                 try

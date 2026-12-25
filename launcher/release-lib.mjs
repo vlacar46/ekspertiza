@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 export const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const APP_ROOT_FILES = [
-  'index.html', 'style.css', 'look-linear.css', 'look-classic.css', 'manifest.json', 'sw.js',
+  'index.html', 'style.css', 'ux.css', 'look-linear.css', 'look-classic.css', 'manifest.json', 'sw.js',
   'icon-192.png', 'icon-512.png', 'icon.ico', 'README.txt', 'version.json',
 ];
 export const APP_DIRS = ['core', 'orders', 'customers', 'batteries', 'testing', 'storage', 'history', 'statistics', 'documents', 'pdf', 'settings', 'ui', 'js', 'data', 'fonts', 'img'];

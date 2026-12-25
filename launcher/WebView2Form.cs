@@ -49,8 +49,10 @@ namespace EkspertizaLauncher
         readonly Dictionary<string, string> opt;
         readonly Logger log;
         readonly Action<string> onStartupFailure;
+        readonly int testCloseMs;
         WebView2 webView;
         Icon windowIcon;
+        System.Windows.Forms.Timer testCloseTimer;
         bool initialized, scriptExecuted, closingByFailure;
 
         public WebView2Form(string appRootPath, string exeDirPath, string stateDirPath, string webViewDataFolder,
@@ -67,6 +69,12 @@ namespace EkspertizaLauncher
             opt = options;
             log = logger;
             onStartupFailure = onFailure;
+            if (opt != null && opt.ContainsKey("webview2-test-close-ms"))
+            {
+                int parsed;
+                if (int.TryParse(opt["webview2-test-close-ms"], NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed) && parsed > 0)
+                    testCloseMs = Math.Max(50, Math.Min(120000, parsed));
+            }
 
             Text = "Ekspertiza";
             Name = "Ekspertiza";
@@ -98,6 +106,25 @@ namespace EkspertizaLauncher
 
             Shown += async delegate { FitToWorkingArea(); await InitializeAsync(); };
             FormClosing += OnFormClosing;
+        }
+
+        public void NavigateTo(string url)
+        {
+            try
+            {
+                if (IsDisposed || string.IsNullOrEmpty(url)) return;
+                if (InvokeRequired)
+                {
+                    BeginInvoke(new Action<string>(NavigateTo), url);
+                    return;
+                }
+                log.Info("WebView2 navigation requested: " + LogSanitizer.SafeUrl(url));
+                if (webView != null && webView.CoreWebView2 != null)
+                    webView.CoreWebView2.Navigate(url);
+                else if (webView != null)
+                    webView.Source = new Uri(url);
+            }
+            catch (Exception e) { log.Warn("WebView2 navigation failed: " + e.Message); }
         }
 
         void FitToWorkingArea()
@@ -135,7 +162,7 @@ namespace EkspertizaLauncher
                 core.DownloadStarting += OnDownloadStarting;
                 webView.CoreWebView2InitializationCompleted += delegate { };
                 webView.ZoomFactor = 1.0;
-                log.Info("WebView2 initialized; opening " + startUrl);
+                log.Info("WebView2 initialized; opening " + LogSanitizer.SafeUrl(startUrl));
                 webView.Source = new Uri(startUrl);
             }
             catch (Exception e)
@@ -188,11 +215,11 @@ namespace EkspertizaLauncher
                 string externalProbe = opt.ContainsKey("webview2-external-probe") ? opt["webview2-external-probe"] : null;
                 if (!string.IsNullOrEmpty(externalProbe))
                 {
-                    File.AppendAllText(Path.GetFullPath(externalProbe), uriText + Environment.NewLine, Encoding.UTF8);
-                    log.Info("External URI recorded by test option: " + uriText);
+                    File.AppendAllText(Path.GetFullPath(externalProbe), LogSanitizer.SafeUrl(uriText) + Environment.NewLine, Encoding.UTF8);
+                    log.Info("External URI recorded by test option: " + LogSanitizer.SafeUrl(uriText));
                     return;
                 }
-                log.Info("Opening external URI in default browser: " + uriText);
+                log.Info("Opening external URI in default browser: " + LogSanitizer.SafeUrl(uriText));
                 Process.Start(new ProcessStartInfo(uriText) { UseShellExecute = true });
             }
             catch (Exception e) { log.Warn("Could not open external URI: " + e.Message); }
@@ -202,7 +229,7 @@ namespace EkspertizaLauncher
         {
             if (IsLocalAppUri(e.Uri)) return;
             if (IsExternalUri(e.Uri)) OpenExternal(e.Uri);
-            else log.Warn("Blocked WebView2 navigation: " + e.Uri);
+            else log.Warn("Blocked WebView2 navigation: " + LogSanitizer.SafeUrl(e.Uri));
             e.Cancel = true;
         }
 
@@ -215,7 +242,7 @@ namespace EkspertizaLauncher
                 return;
             }
             if (IsExternalUri(e.Uri)) OpenExternal(e.Uri);
-            else log.Warn("Blocked WebView2 popup: " + e.Uri);
+            else log.Warn("Blocked WebView2 popup: " + LogSanitizer.SafeUrl(e.Uri));
         }
 
         void OnPermissionRequested(object sender, CoreWebView2PermissionRequestedEventArgs e)
@@ -252,13 +279,25 @@ namespace EkspertizaLauncher
             try
             {
                 string current = webView.CoreWebView2.Source;
-                log.Info("WebView2 navigation completed: " + current);
+                string safeCurrent = LogSanitizer.SafeUrl(current);
+                log.Info("WebView2 navigation completed: " + safeCurrent);
+                if (testCloseMs > 0 && testCloseTimer == null)
+                {
+                    testCloseTimer = new System.Windows.Forms.Timer();
+                    testCloseTimer.Interval = testCloseMs;
+                    testCloseTimer.Tick += delegate
+                    {
+                        try { if (testCloseTimer != null) { testCloseTimer.Stop(); testCloseTimer.Dispose(); testCloseTimer = null; } } catch { }
+                        try { Close(); } catch { }
+                    };
+                    testCloseTimer.Start();
+                }
                 string probe = opt.ContainsKey("webview2-probe") ? opt["webview2-probe"] : null;
                 if (!string.IsNullOrEmpty(probe))
                 {
                     var o = new Dictionary<string, object>();
                     o["ok"] = true;
-                    o["url"] = current;
+                    o["url"] = safeCurrent;
                     o["windowTitle"] = Text;
                     o["windowHasIcon"] = Icon != null;
                     o["title"] = webView.CoreWebView2.DocumentTitle ?? "";
@@ -306,6 +345,7 @@ namespace EkspertizaLauncher
 
         void OnFormClosing(object sender, FormClosingEventArgs e)
         {
+            if (testCloseTimer != null) { try { testCloseTimer.Stop(); testCloseTimer.Dispose(); } catch { } testCloseTimer = null; }
             try
             {
                 if (webView != null)

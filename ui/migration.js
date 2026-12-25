@@ -8,12 +8,16 @@
   const targetToken = params.get('target');
   const token = sourceToken || targetToken || '';
   const mode = sourceToken ? 'source' : targetToken ? 'target' : '';
-  // Preserve the camera integration token (if present) across migration redirects back to the app.
+  // Preserve camera integration and launcher backup tokens across migration redirects back to the app.
   function appUrl() {
     try {
       const p = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+      const parts = [];
       const cam = p.get('camera');
-      return '/index.html' + (cam ? '#camera=' + encodeURIComponent(cam) : '');
+      const bak = p.get('backup');
+      if (cam) parts.push('camera=' + encodeURIComponent(cam));
+      if (bak) parts.push('backup=' + encodeURIComponent(bak));
+      return '/index.html' + (parts.length ? '#' + parts.join('&') : '');
     } catch (e) { return '/index.html'; }
   }
 

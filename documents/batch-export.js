@@ -29,7 +29,7 @@ const PA={run:false,stop:false,finished:false,
     PA.run=true;PA.stop=false;PA.finished=false;window.__batchPdf=true;
     const prevView=VIEW,prevDoc=DOC,prev=Hist.snap();if(prevDoc!=='NALOG')Hist.save();
     PA.after=()=>{if(prevView==='form'&&prevDoc!=='NALOG'&&Hist.hasContent(prev))Hist.apply(prev);else if(prevView==='form'){newDoc(false);setDoc('NALOG',1);showView('form')}else showView(prevView)};
-    $('dSet').close();const dl=$('dPdfAll');$('pa_log').innerHTML='';$('pa_bar').style.width='0';$('pa_cur').textContent='';$('pa_st').textContent=dir?'Snimanje u izabrani folder…':'Pravi se ZIP sa PDF-ovima…';$('pa_stop').textContent='Prekini';dl.showModal();
+    $('dSet').close();const dl=$('dPdfAll');$('pa_log').innerHTML='';$('pa_bar').style.width='0';$('pa_cur').textContent='';$('pa_st').textContent=dir?'Snimanje u izabrani folder…':'Pravi se ZIP sa PDF-ovima…';$('pa_stop').textContent='Prekini';const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux&&ux.showModalSafe)ux.showModalSafe(dl,'#pa_stop');else dl.showModal();
     const used=new Set(),zip=[];let ok=0,fail=0,cur='';
     GeneratorPDF.sink=async({html,filename,footer,header,photos,G})=>{const bytes=await VectorPDF.build({html,header,footer,photos,G});
       let nm=PA.safe(filename.replace(/\.pdf$/i,'')),n=nm,k=2;while(used.has(n.toLowerCase()))n=`${nm} (${k++})`;used.add(n.toLowerCase());const fn=n+'.pdf';

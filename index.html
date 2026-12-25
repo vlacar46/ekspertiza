@@ -2,7 +2,7 @@
 <html lang="sr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BATTERY SERVIS</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#f3f3f3">
-<link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="look-linear.css">
+<link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="look-linear.css"><link rel="stylesheet" href="ux.css">
 <script defer src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -17,6 +17,7 @@
 </head><body data-doc="E" data-mode="OPTERECENJE" data-theme="light" data-look="modern" data-fx="off" data-view="dash">
 <script>try{var _t=localStorage.getItem('tema_hint');document.body.dataset.theme=(_t==='dark'||_t==='graphite'||_t==='midnight'||_t==='emerald')?'dark':'light';var __ac=JSON.parse(localStorage.getItem('akcent_hint')||'null');if(__ac)for(var __k in __ac)document.body.style.setProperty('--'+__k,__ac[__k]);document.body.dataset.fx=localStorage.getItem('efekti_hint')==='on'?'on':'off';var _l=localStorage.getItem('izgled_hint');document.body.dataset.look=(_l==='linear'||_l==='classic')?'linear':'modern'}catch(e){document.body.dataset.look='modern'}</script>
 <div id="splash" aria-hidden="true"><div class="sp-box"><img src="icon-192.png" alt=""><div class="sp-ring"></div></div></div>
+<a href="#dList" class="skip-link" id="skipToOrders">Preskoči na listu radnih naloga</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <!-- ikonice: Lucide (https://github.com/lucide-icons/lucide), ISC licenca -->
 <symbol id="i-battery" viewBox="0 0 24 24"><path d="m11 7-3 5h4l-3 5"/><path d="M14.856 6H16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.935"/><path d="M22 14v-4"/><path d="M5.14 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.936"/></symbol>
@@ -78,17 +79,18 @@
 <div class="cmdbar" role="toolbar" aria-label="Komande">
 <div class="menuwrap no-n" id="docMenuWrap"><button id="bDocType" type="button" title="Tip dokumenta" aria-haspopup="true" aria-expanded="false"><svg class="ic" id="dtIc"><use href="#i-d-ekspertiza"/></svg><span class="lbl-x">Tip dokumenta: <b id="dtCur">Ekspertiza</b></span><svg class="ic dt-chev" aria-hidden="true"><use href="#i-chev"/></svg></button><div id="docs" class="docmenu" role="menu" hidden></div></div>
 <span class="vsep no-n"></span>
-<button id="bSnap" type="button" class="no-n" title="Sačuvaj u istoriju (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg><span class="lbl-x">Sačuvaj</span></button>
+<button id="bSnap" type="button" class="no-n" title="Sačuvaj u istoriju (Ctrl+S / F2)"><svg class="ic"><use href="#i-save"/></svg><span class="lbl-x">Sačuvaj</span></button>
 <button id="bMail" type="button" class="no-n" title="Obaveštenje kupcu"><svg class="ic"><use href="#i-mail"/></svg><span class="lbl-x">Obaveštenje kupcu</span></button>
 <span class="sp"></span>
 <button id="bDocx" type="button" class="no-n" title="Word dokument (Ctrl+E)"><svg class="ic"><use href="#i-word"/></svg><span class="lbl-x">Word</span></button>
-<button id="bNalSave" type="button" class="pri only-n" title="Sačuvaj nalog (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg><span>Sačuvaj nalog</span></button>
+<button id="bNalSave" type="button" class="pri only-n" title="Sačuvaj nalog (Ctrl+S / F2)"><svg class="ic"><use href="#i-save"/></svg><span>Sačuvaj nalog</span></button>
 <button id="bPdf" type="button" class="pri no-n" title="Izvezi PDF (Ctrl+Shift+P)"><svg class="ic"><use href="#i-pdf"/></svg><span>Izvezi PDF</span></button>
 </div>
 <main class="layer dash" id="dash" aria-label="Radni nalozi">
 <div class="dhead"><h2>Radni nalozi</h2><button id="dXls" type="button" title="Izvezi prikazane naloge u Excel"><svg class="ic"><use href="#i-xls"/></svg>Excel</button><button id="dNew" type="button" class="pri" title="Novi nalog (Ctrl+Alt+N)"><svg class="ic"><use href="#i-add"/></svg>Novi nalog</button></div>
 <div id="dBento" class="bento" aria-label="Pregled"></div>
-<div class="dtools"><input id="dq" title="Pretraga (Ctrl+Alt+F ili /)" placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br…"><button id="dAdvBtn" type="button" class="ibtn" title="Sortiranje i filteri" aria-label="Sortiranje i filteri"><svg class="ic"><use href="#i-filter"/></svg></button><div id="dFilters" class="seg"></div></div><details id="dAdv" class="dadv"><summary hidden></summary><div class="dadvg">
+<div id="dRecent" class="drecent" aria-label="Nedavno otvoreni nalozi" hidden></div>
+<div class="dtools"><input id="dq" title="Pretraga (Ctrl+F, Ctrl+Alt+F ili /): broj, korisnik, mesto, telefon, model, serijski br." placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br."><button id="dAdvBtn" type="button" class="ibtn" title="Sortiranje i filteri" aria-label="Sortiranje i filteri" aria-expanded="false" aria-controls="dAdv"><svg class="ic"><use href="#i-filter"/></svg><span id="dAdvLbl" class="lbl-x">Filteri</span></button><div id="dFilters" class="seg"></div></div><details id="dAdv" class="dadv"><summary hidden></summary><div class="dadvg">
 <label class="f">Sortiraj po<select id="dSort"><option value="rok">Hitnost (rok)</option><option value="broj" selected>Broj naloga</option><option value="korisnik">Korisnik</option><option value="v">Nominalni napon</option><option value="ah">Nominalni kapacitet</option><option value="serijski">Serijski broj</option><option value="prodaja">Datum prodaje</option><option value="prijem">Datum prijema</option><option value="zavrsetak">Završetak servisa</option></select></label>
 <label class="f">Redosled<select id="dDir"><option value="1">Rastuće</option><option value="-1" selected>Opadajuće</option></select></label>
 <label class="f">Napon<select id="dV"></select></label><label class="f">Kapacitet<select id="dAh"></select></label>
@@ -96,10 +98,11 @@
 <label class="f">Prodaja od<input type="date" id="dSf"></label><label class="f">Prodaja do<input type="date" id="dSt"></label>
 <button id="dReset" type="button">Poništi</button></div></details>
 
-<div class="ord ohead" aria-hidden="true"><span>Rok</span><span>Nalog</span><span>Korisnik</span><span>Napon · kap.</span><span>Serijski broj</span><span>Model</span><span>Prodaja</span><span>Prijem</span><span>Završetak servisa</span></div><div id="dList"></div><div class="dmore"><button id="dMore" type="button" hidden>Prikaži još</button></div>
+<div class="ord ohead" aria-hidden="true"><span>Rok</span><span>Nalog</span><span>Korisnik</span><span>Napon · kap.</span><span>Serijski broj</span><span>Model</span><span>Prodaja</span><span>Prijem</span><span title="Završetak servisa">Završetak</span></div><div id="dList"></div><div class="dmore"><button id="dMore" type="button" hidden>Prikaži još</button></div>
 </main>
 <main class="layer" id="layer">
 <div class="wrap"><form id="form" onsubmit="return false" autocomplete="off"><div>
+<div id="formErrors" class="formerrors" role="alert" hidden></div>
 
 <section class="card" id="sec-1"><h3><span class="only-n">Novi radni nalog</span><span class="no-n">Predmet</span></h3><p class="mute nalhint only-n">Unesite samo osnovne podatke. Revers, izveštaj, ekspertiza i opravdana se prave iz naloga na početnom ekranu i preuzimaju ove podatke.</p><div class="grid">
 <label class="f c2">Broj<input id="f_id_br" inputmode="numeric"></label>
@@ -120,7 +123,7 @@
 <label class="f c3">Datum prijema<input id="f_d_prijem" class="d" placeholder="ddmmgg"></label>
 <label class="f c3">Napon pri prijemu (V)<input id="t_u_prijem" class="n" inputmode="decimal"></label>
 <label class="f c12 only-n">Komentar<textarea id="f_komentar" rows="2" placeholder="Napomena o nalogu (npr. hitno, dogovor sa kupcem…)"></textarea></label>
-</div></section>
+</div><p class="datehint mute" id="formDateHint">Datumi se unose u formatu <b>ddmmgg</b> (npr. <b>251225</b>). Obavezna polja su označena sa <b>*</b>.</p></section>
 
 <section class="card" id="sec-test"><div class="card-head"><div id="modes" class="seg"></div><button type="button" id="bMasa" class="mini" title="Prikaži / sakrij merenje težine">＋ Težina</button></div>
 <input type="hidden" id="test-type-select" value="OPTERECENJE">
@@ -161,7 +164,7 @@
 <label class="f c4">Pražnjenje (mA)<input id="r_praznjenje" class="n" inputmode="decimal"></label></div></div>
 <div class="rtxt" id="rTxt"></div></section>
 
-<section class="card" id="sec-nalaz"><h3>Nalaz</h3>
+<section class="card" id="sec-nalaz"><h3 id="nalazTitle">Nalaz</h3>
 <div class="only-e"><div id="reco"></div>
 
 <div class="fhead"><label class="lbl" for="m_misljenje">Mišljenje servisa</label>
@@ -184,7 +187,8 @@
 </section>
 
 <section class="card" id="sec-photo"><h3>Fotografije <span id="phCount" class="mute"></span></h3>
-<div id="photoDrop" class="drop"><label class="btn"><svg class="ic"><use href="#i-add"/></svg>Dodaj fotografije<input type="file" data-ph accept="image/*" multiple hidden></label><span class="mute">ili ih prevucite ovde · idu samo u PDF, na jednu stranu</span></div>
+<div id="photoDrop" class="drop"><button type="button" data-ph-add class="btn" title="Dodaj fotografije (otvara izbor fajlova)"><svg class="ic"><use href="#i-add"/></svg>Dodaj fotografije</button><input type="file" data-ph accept="image/*" multiple hidden><span class="mute">ili ih prevucite ovde · čuvaju se uz nalog · u PDF idu na kraju</span></div>
+<div id="camNote" class="camnote mute" hidden></div>
 <div id="thumbs" class="thumbs"></div></section></div></form>
 
 <aside class="side"><div class="card"><h3>Provere</h3><div id="checks"></div></div>
@@ -192,7 +196,7 @@
 <label class="chk"><input type="checkbox" id="show-age" checked> Prikaži na dokumentu</label></div>
 </aside></div>
 </main>
-<footer class="statusbar"><span><i class="sdot"></i><span id="sbDraft">Nacrt se automatski čuva</span></span><span id="sbCount"></span><span class="sp"></span><span>Ctrl+S čuva · Ctrl+Shift+P PDF · Ctrl+E Word</span></footer>
+<footer class="statusbar"><span><i class="sdot"></i><span id="sbDraft">Nacrt se automatski čuva</span></span><span id="sbCount"></span><span class="sp"></span><button type="button" id="bCameraStatus" class="cam-pill" aria-haspopup="dialog" aria-controls="dCamera" title="Camera status i fotografije"><i class="cam-dot" aria-hidden="true"></i><span id="camPill">Kamera: nije aktivna</span></button><span>F1 Pomoć · F2 Sačuvaj · Ctrl+S · Ctrl+Shift+P PDF · Ctrl+E Word</span></footer>
 </div></div></div>
 
 <dialog id="dSet" autofocus><h2>Podešavanja servisa</h2>
@@ -207,11 +211,12 @@
 <h4 class="sigh">Logo na PDF-u <span class="mute">štampa se levo u zaglavlju svake strane</span></h4>
 <div class="logorow"><img id="s_logo_prev" alt="Logo" width="56" height="56"><div class="logoctl">
 <label class="chk"><input type="checkbox" id="s_logo_on"> Štampaj logo u PDF-u</label>
-<div class="bk"><button type="button" id="bLogoPick">Izaberi drugi logo…</button><button type="button" id="bLogoReset">Vrati podrazumevani (js/logo.png)</button></div>
+<div class="bk"><button type="button" id="bLogoPick">Izaberi drugi logo…</button><button type="button" id="bLogoReset">Vrati podrazumevani logo</button></div>
 <input type="file" id="s_logo_file" accept="image/*" hidden></div></div>
 </div>
 
 <div class="tabpane" data-pane="dokumenti" hidden>
+<div class="setsearch"><input id="setDocSearch" type="search" placeholder="Pretraži tekstove dokumenata…" aria-label="Pretraži tekstove dokumenata" autocomplete="off"><small id="setDocSearchInfo" class="mute"></small></div>
 <h4 class="sigh">Tekstovi u dokumentima</h4><div class="grid">
 <label class="f c12">Oprema za test opterećenja <small>(štampa se ispod naslova testa)</small><input id="s_oprema"></label>
 <label class="f c12">Obaveštenje o vansudskom rešavanju sporova <small>(štampa se na kraju ekspertize)</small><textarea id="s_vansud" rows="8"></textarea></label></div>
@@ -225,7 +230,7 @@
 <p class="mute">Predlozi za polje „Prodavac“ u nalogu. Izmene se čuvaju odmah (ne treba „Sačuvaj“).</p>
 <div class="pvadd"><textarea id="pv_new" rows="2" placeholder="Naziv prodavca. Više njih odjednom: svaki u novom redu."></textarea><button type="button" id="pv_add" class="pri">Dodaj</button></div>
 <div class="pvbar"><input id="pv_q" type="search" placeholder="Pretraži listu…" autocomplete="off"><small id="pv_info" class="mute"></small></div>
-<div id="pv_list" class="pvlist" role="list"></div>
+<div id="pv_list" class="pvlist" role="list" tabindex="-1"></div>
 <div class="bk"><button type="button" id="pv_imp">Uvezi iz .txt</button><button type="button" id="pv_exp">Izvezi listu (.txt)</button><button type="button" id="pv_restore" hidden>Vrati uklonjene</button><input type="file" id="pv_file" accept=".txt,text/plain" hidden></div>
 </div>
 <div class="tabpane" data-pane="granice" hidden>
@@ -247,7 +252,7 @@
 <div class="pdfall"><label class="f">Tip dokumenta<select id="pa_tip"><option value="">Svi tipovi</option></select></label><label class="f">Od datuma<input id="pa_od" type="date"></label><label class="f">Do datuma<input id="pa_do" type="date"></label></div>
 <div class="bk"><label class="chk"><input type="checkbox" id="pa_pon"> uključi poništene dokumente</label></div>
 <div class="bk"><button type="button" id="pa_start" class="pri">Izvezi sve PDF-ove</button><small id="pa_info" class="mute"></small></div>
-<h4 class="sigh">Kompletna baza i rezervne kopije (IndexedDB)</h4>
+<h4 class="sigh">Kompletna baza i rezervne kopije</h4>
 <p class="mute">Podaci, istorija, nacrti, podešavanja i fotografije čuvaju se lokalno. Istorija naloga se čuva bez ograničenja broja (desetine hiljada naloga). Automatski backup (bez fotografija) se pravi najviše jednom na sat ako je baza menjana (inače jednom dnevno), uz čuvanje poslednjih 12 kopija. Preuzeti backup čuvajte odvojeno.</p>
 <div class="bk"><button type="button" id="bkNow">Napravi backup sada</button><button type="button" id="bkDownload">Preuzmi backup (bez fotografija)</button><button type="button" id="bkDownloadPh">Preuzmi backup sa fotografijama</button><button type="button" id="bkRestore">Vrati backup</button><input type="file" id="bkRestoreFile" accept=".json,application/json" hidden></div>
 <small id="bkInfo" class="mute">Učitavanje statusa IndexedDB…</small>
@@ -257,33 +262,67 @@
 
 <div class="dact"><button data-close>Otkaži</button><button class="pri" id="bSetSave">Sačuvaj</button></div></dialog>
 
-<dialog id="dPdfAll"><h2>Izvoz PDF-ova</h2><p id="pa_cur" class="pa-cur"></p><div class="pa-bar"><i id="pa_bar"></i></div><p id="pa_st" class="mute"></p><ul id="pa_log" class="pa-log"></ul>
+<dialog id="dPdfAll"><h2 id="paTitle">Izvoz PDF-ova</h2><p id="pa_cur" class="pa-cur"></p><div class="pa-bar"><i id="pa_bar"></i></div><p id="pa_st" class="mute"></p><ul id="pa_log" class="pa-log" tabindex="-1"></ul>
 <div class="dact"><button type="button" id="pa_stop">Prekini</button></div></dialog>
+
+<dialog id="dHelp" aria-labelledby="helpTitle">
+<h2 id="helpTitle">Pomoć i prečice</h2>
+<div class="helpbar"><input id="helpQ" type="search" placeholder="Pretraži funkcije i prečice…" autocomplete="off" aria-label="Pretraži pomoć i prečice"><small id="helpCtx" class="helpctx"></small></div>
+<div id="helpList" class="helplist" role="list"></div>
+<div class="dact"><button type="button" data-close>Zatvori (Esc)</button></div>
+</dialog>
+
+<dialog id="dLeave" aria-labelledby="leaveTitle">
+<h2 id="leaveTitle">Nesačuvan unos</h2>
+<p id="leaveMsg" class="mute"></p>
+<div class="dact"><button type="button" id="leaveCancel">Otkaži</button><button type="button" id="leaveDiscard">Odbaci</button><button type="button" id="leaveSave" class="pri">Sačuvaj</button></div>
+</dialog>
+
+<dialog id="dConfirm" aria-labelledby="confirmTitle">
+<h2 id="confirmTitle">Potvrda</h2>
+<p id="confirmMsg" class="mute"></p>
+<div class="dact"><button type="button" id="confirmCancel">Otkaži</button><button type="button" id="confirmOk" class="dangerbtn">Potvrdi</button></div>
+</dialog>
+
+<dialog id="dCamera" aria-labelledby="camTitle">
+<h2 id="camTitle">Ekspertiza Camera</h2>
+<div id="camDetails" class="camdetails"></div>
+<div class="dact"><button type="button" id="camRefresh">Ponovi prenos / osveži</button><button type="button" data-close>Zatvori</button></div>
+</dialog>
+
+<dialog id="dPhotoView" class="photodlg" aria-labelledby="photoViewTitle">
+<h2 id="photoViewTitle">Fotografija</h2>
+<div class="photo-stage"><img id="photoViewImg" alt=""></div>
+<p id="photoViewInfo" class="mute"></p>
+<div class="dact"><button type="button" id="photoPrev" title="Prethodna fotografija (←)">← Prethodna</button><button type="button" id="photoNext" title="Sledeća fotografija (→)">Sledeća →</button><button type="button" id="photoZoomOut" title="Umanji (−)" aria-label="Umanji fotografiju">−</button><button type="button" id="photoZoomReset" title="Vrati na 100% (0)">100%</button><button type="button" id="photoZoomIn" title="Uvećaj (+)" aria-label="Uvećaj fotografiju">+</button><button type="button" id="photoDelete" class="dangerbtn" title="Ukloni fotografiju iz naloga">Ukloni</button><button type="button" data-close id="photoClose">Zatvori (Esc)</button></div>
+</dialog>
 
 <dialog id="dSetup"><h2>Dobrodošli · podešavanje servisa</h2>
 <div id="st1"><p class="mute">Korak 1 od 2 · podaci o servisu (štampaju se u zaglavlju dokumenata)</p><div class="grid">
 <label class="f c12">Pun naziv servisa<input id="su_naziv" placeholder="npr. AUTO SERVIS DOO"></label>
 <label class="f c6">Adresa<input id="su_adresa"></label><label class="f c6">Mesto<input id="su_mesto"></label>
 <label class="f c6">Telefon<input id="su_tel" type="tel"></label><label class="f c6">Email<input id="su_email" type="email"></label></div>
-<div class="dact"><button id="stSkip" type="button">Preskoči</button><button class="pri" id="stNext" type="button">Dalje →</button></div></div>
+<div class="dact"><button id="stSkip" type="button" title="Koristi podrazumevana podešavanja; kasnije ih promenite u Podešavanja (Ctrl+Alt+O)">Preskoči (podrazumevana podešavanja)</button><button class="pri" id="stNext" type="button">Dalje →</button></div></div>
 <div id="st2" hidden><p class="mute">Korak 2 od 2 · serviseri i njihovi potpisi</p>
 <textarea id="su_serv" hidden></textarea>
 <div id="su_sig"></div>
 <div class="dact"><button id="stBack" type="button">← Nazad</button><button class="pri" id="stDone" type="button">Završi</button></div></div></dialog>
 
-<dialog id="dStat" autofocus><h2>Statistika</h2><div id="statBody"></div><div class="dact"><button data-close>Zatvori</button></div></dialog>
+<dialog id="dStat" autofocus><h2 id="statTitle">Statistika</h2><div id="statBody" tabindex="-1"></div><div class="dact"><button data-close>Zatvori</button></div></dialog>
 
-<dialog id="dHist"><h2>Dokumenti</h2><input id="hq" placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br…"><small id="hCount" class="mute"></small>
-<div id="hl"></div><div class="dact"><button data-close>Zatvori</button></div></dialog>
+<dialog id="dHist"><h2>Dokumenti</h2><div class="hfilter"><input id="hq" placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br…" aria-label="Pretraži dokumente"><select id="hType" aria-label="Tip dokumenta"><option value="">Svi tipovi dokumenata</option></select></div><small id="hCount" class="mute"></small>
+<div id="hl" tabindex="-1"></div><div class="dact"><button data-close>Zatvori</button></div></dialog>
 
-<dialog id="dOrder"><div class="ordhead"><h2 id="ordT"></h2><div class="ordtools">
-<button id="ordEdit" type="button" class="sbtn" title="Izmeni podatke naloga" aria-label="Izmeni podatke naloga"><svg class="ic"><use href="#i-edit"/></svg></button>
-<button id="ordSame" type="button" class="sbtn" title="Novi nalog za istog korisnika" aria-label="Novi nalog za istog korisnika"><svg class="ic"><use href="#i-userplus"/></svg></button>
-<button id="ordClose" type="button" class="sbtn" title="Zatvori nalog bez dokumenta" aria-label="Zatvori nalog bez dokumenta"><svg class="ic"><use href="#i-lock"/></svg></button>
-<button id="ordDel" type="button" class="sbtn danger" title="Obriši nalog (trajno, sa dokumentima)" aria-label="Obriši nalog"><svg class="ic"><use href="#i-trash"/></svg></button></div></div>
+<dialog id="dOrder"><div class="ordhead"><h2 id="ordT"></h2></div>
 <p id="ordS" class="mute"></p>
+<div id="ordHist" class="ordhist" hidden></div>
 <p id="ordK" class="ordkom" hidden></p>
 <div id="ordBtns" class="ordicons"></div>
+<div class="ordtools" aria-label="Akcije naloga">
+<button id="ordEdit" type="button" class="sbtn" title="Izmeni podatke naloga" aria-label="Izmeni podatke naloga" data-tip="Izmeni nalog"><svg class="ic"><use href="#i-edit"/></svg></button>
+<button id="ordSame" type="button" class="sbtn" title="Novi nalog za istog korisnika" aria-label="Novi nalog za istog korisnika" data-tip="Novi nalog za istog kupca"><svg class="ic"><use href="#i-userplus"/></svg></button>
+<button id="ordClose" type="button" class="sbtn" title="Zatvori nalog bez dokumenta" aria-label="Zatvori nalog bez dokumenta" aria-description="Označava nalog kao zatvoren ručno, bez dokumenta." data-tip="Zatvori bez dokumenta"><svg class="ic"><use href="#i-lock"/></svg></button>
+<button id="ordDel" type="button" class="sbtn danger" title="Obriši nalog (trajno, sa dokumentima)" aria-label="Obriši nalog" data-tip="Obriši nalog"><svg class="ic"><use href="#i-trash"/></svg></button></div>
 <div class="ordprez" id="ordPrez"><label class="chk"><input type="checkbox" id="op_ok"> <b>Akumulator preuzet</b> <span class="mute">korisnik je došao po akumulator</span></label>
 <div class="grid" id="op_box"><label class="f c4">Datum preuzimanja<input id="op_dat" class="d" placeholder="ddmmgg"></label><label class="f c8">Napomena<input id="op_nap" placeholder="npr. preuzeo vlasnik / ovlašćeno lice"></label></div></div>
 <div class="dact ordact"><button id="ordBack" type="button" class="ordback" data-close title="Nazad na glavni ekran"><svg class="ic"><use href="#i-back"/></svg>NAZAD NA GLAVNI EKRAN</button></div></dialog>
@@ -291,8 +330,8 @@
 <dialog id="dMail" autofocus><h2>Obaveštenje kupcu</h2><div class="grid">
 <label class="f c4">Radni nalog<input id="mn"></label>
 <label class="f c8">Ishod<select id="mi"><option value="uvazena">UVAŽENA – zamena akumulatora</option><option value="ispravan">ODBIJENA – ispravan akumulator</option><option value="neadekvatno">ODBIJENA – neadekvatno održavanje</option><option value="ostecenje">ODBIJENA – fizičko oštećenje</option></select></label></div>
-<div id="mprev"></div><div class="dact"><button data-close>Zatvori</button><button id="bMailMail">Otvori mejl</button><button class="pri" id="bMailCopy">Kopiraj</button></div></dialog>
-<div id="toast"></div>
+<div id="mprev" tabindex="-1"></div><div class="dact"><button data-close>Zatvori</button><button id="bMailMail">Otvori mejl</button><button class="pri" id="bMailCopy">Kopiraj</button></div></dialog>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script src="ui/dom.js"></script>
 <script src="storage/local-store.js"></script><script src="storage/signatures.js"></script>
 <script src="orders/order-store.js"></script><script src="customers/sellers.js"></script>
@@ -303,8 +342,10 @@
 <script src="documents/excel.js"></script><script src="documents/batch-export.js"></script><script src="documents/mail.js"></script>
 <script src="documents/word-export.js"></script><script src="pdf/pdf-export.js"></script><script src="documents/exporter.js"></script>
 <script src="storage/backups.js"></script><script src="settings/settings-transfer.js"></script>
+<script src="ui/ux.js"></script>
 <script src="ui/shortcuts.js"></script>
 <script src="ui/camera.js"></script>
+<script src="ui/backup-agent.js"></script>
 <script src="js/app.js"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW',e)))</script>
 </body></html>

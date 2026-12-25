@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "app": "ekspertiza",
-  "version": "5.2.0",
-  "releaseId": "2026.12.25-camera1",
+  "version": "5.3.0",
+  "releaseId": "2026.12.25-backup1",
   "releaseDate": "2026-12-25",
-  "notes": "Version 5.2.0: Ekspertiza Camera integration (local launcher /api/camera adapter, atomic IndexedDB photo append with target guard, order catalog, automatic/manual delivery, Android 1.0.0 compatible WAITING->ACK flow) and packaging for the Windows Bridge integration."
+  "notes": "Version 5.3.0: refreshed Windows launcher with automatic daily local backup (kept v5 snapshot format), backup settings/rotation and safe upload transaction, application session heartbeat/defer until the app is available, log/URL token sanitization, plus UX and keyboard navigation improvements. Camera Bridge 1.1.0 / Android Camera 1.0.0 compatibility preserved."
 }

@@ -14,6 +14,8 @@
   let started = false;
   let targetTimer = null;
   let deliveryTimer = null;
+  let statusTimer = null;
+  let statusInFlight = false;
   let deliveryInFlight = false;
   let deliveryAgain = false;
   let targetInFlight = false;
@@ -34,6 +36,11 @@
     lastNack: '',
     lastAck: null,
     processedCount: 0,
+    pendingCount: 0,
+    devicesCount: 0,
+    bridgeVersion: '',
+    bridgeId: '',
+    statusUpdatedAt: 0,
   };
 
   function takeTokenFromHash() {
@@ -273,6 +280,29 @@
     } finally { catalogInFlight = false; }
   }
 
+  /* Read-only status refresh for the UI (Bridge/phone/pending/error visibility); uses the existing status endpoint. */
+  async function pollStatus() {
+    if (!started || !token || statusInFlight) return;
+    statusInFlight = true;
+    try {
+      const res = await callApi('/api/camera/status');
+      state.bridgeConnected = res.bridgeConnected !== false;
+      if (typeof res.devicesCount === 'number') state.devicesCount = res.devicesCount;
+      if (typeof res.pendingCount === 'number' && !deliveryInFlight) state.pendingCount = res.pendingCount;
+      state.bridgeVersion = String(res.bridgeVersion || state.bridgeVersion || '');
+      state.bridgeId = String(res.bridgeId || state.bridgeId || '');
+      state.statusUpdatedAt = Date.now();
+      if (res.lastError) state.lastError = String(res.lastError);
+      else if (state.bridgeConnected && (state.lastError === 'bridge_unavailable' || state.lastError === 'network_error')) state.lastError = '';
+    } catch (e) {
+      const code = (e && (e.code || e.message)) || 'status_error';
+      if (code === 'bridge_unavailable' || code === 'network_error' || (e && e.transient) || e.status >= 500) {
+        state.bridgeConnected = false;
+        if (!state.lastError) state.lastError = code;
+      }
+    } finally { statusInFlight = false; }
+  }
+
   function hexBytes(buf) {
     return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
@@ -483,9 +513,11 @@
       const res = await callApi('/api/camera/pending');
       state.bridgeConnected = true;
       const list = Array.isArray(res.deliveries) ? res.deliveries : [];
+      state.pendingCount = list.length;
+      let processedInRound = 0;
       for (const delivery of list) {
         if (!started || state.suspended) break;
-        if (!delivery || !delivery.deliveryId || processing.has(delivery.deliveryId)) continue;
+        if (!delivery || !delivery.deliveryId || processing.has(delivery.deliveryId)) { processedInRound++; continue; }
         processing.add(delivery.deliveryId);
         try {
           const result = await processDelivery(delivery);
@@ -494,7 +526,11 @@
           const code = (e && (e.code || e.message)) || 'delivery_error';
           state.lastError = code;
           if (code === 'bridge_unavailable' || code === 'network_error' || (e && e.transient)) { state.bridgeConnected = false; break; }
-        } finally { processing.delete(delivery.deliveryId); }
+        } finally {
+          processing.delete(delivery.deliveryId);
+          processedInRound++;
+          state.pendingCount = Math.max(0, list.length - processedInRound);
+        }
       }
     } catch (e) {
       const code = (e && (e.code || e.message)) || 'pending_error';
@@ -530,6 +566,9 @@
     }, TICK_MS);
     tickTarget().catch(() => {});
     tickCatalog(true).catch(() => {});
+    pollStatus().catch(() => {});
+    if (statusTimer) clearInterval(statusTimer);
+    statusTimer = setInterval(() => { pollStatus().catch(() => {}); }, 2000);
     wakeDeliveries(120);
   }
 
@@ -537,6 +576,7 @@
     started = false;
     if (targetTimer) { clearInterval(targetTimer); targetTimer = null; }
     if (deliveryTimer) { clearTimeout(deliveryTimer); deliveryTimer = null; }
+    if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
   }
 
   function suspend(reason) {
@@ -578,6 +618,10 @@
         clientId: state.published.clientId,
       } : null,
       catalogCount: state.catalogCount,
+      devicesCount: state.devicesCount,
+      pendingCount: state.pendingCount,
+      processingCount: processing.size,
+      bridgeVersion: state.bridgeVersion,
       lastDelivery: state.lastDelivery,
       lastNack: state.lastNack,
       lastAck: state.lastAck ? Object.assign({}, state.lastAck) : null,

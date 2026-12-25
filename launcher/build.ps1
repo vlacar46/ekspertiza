@@ -16,9 +16,9 @@ foreach ($p in @($coreDll, $winFormsDll, $loaderDll)) {
   if (-not (Test-Path -LiteralPath $p)) { throw "Missing WebView2 SDK/runtime file: $p" }
 }
 $src = @(
-  'MiniJson.cs','Models.cs','TrustedPublicKey.cs','LauncherCore.cs','HttpStaticServer.cs','MigrationService.cs','CameraIntegrationService.cs','UpdateService.cs','LauncherApp.cs','WebView2Form.cs','DesktopShortcut.cs','Program.cs'
+  'MiniJson.cs','Models.cs','TrustedPublicKey.cs','LauncherCore.cs','HttpStaticServer.cs','MigrationService.cs','CameraIntegrationService.cs','BackupService.cs','LauncherUi.cs','UpdateService.cs','LauncherApp.cs','WebView2Form.cs','DesktopShortcut.cs','Program.cs'
 ) | ForEach-Object { Join-Path $PSScriptRoot $_ }
-& $csc /nologo /target:winexe /optimize+ "/out:$out" `
+& $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$out" `
   /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
   /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Security.dll `
   "/reference:$coreDll" "/reference:$winFormsDll" @src
