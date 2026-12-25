@@ -528,7 +528,7 @@ test('Phase 3.3 migration interruption: aborted export/upload and killed target 
   const token = 'interrupt-' + Date.now();
   const jpegs = await makeJpegs([{ w: 64, h: 48, q: 55, n: 10, seed: 31 }, { w: 64, h: 48, q: 55, n: 10, seed: 32 }]);
   const probe = path.join(temp, 'probe.json'), result = path.join(temp, 'result.json');
-  const targetScript = await makeScript(temp, `(async()=>{ try { const orig=EkspertizaDB.importMigrationStores; EkspertizaDB.importMigrationStores=async function(stores){ window.__EKS_TEST_RESULT={phase:'importing',kv:stores.kv.length,photos:stores.photos.length}; return await orig.call(this,stores); }; for(let i=0;i<3000;i++){ const st=await fetch('/api/migration/status',{cache:'no-store',headers:{'X-Migration-Token':${JSON.stringify(token)}}}).then(r=>r.json()).catch(()=>null); if(st&&st.pending) break; await new Promise(r=>setTimeout(r,100)); } await window.MigrationPage.importPending({navigate:false}); window.__EKS_TEST_RESULT={phase:'completed'}; }catch(e){ window.__EKS_TEST_RESULT={phase:'error',error:String(e&&e.stack||e)}; } })()`, 'interrupt-target.js');
+  const targetScript = await makeScript(temp, `(async()=>{ try { const orig=EkspertizaDB.importMigrationStores; EkspertizaDB.importMigrationStores=async function(stores){ window.__EKS_TEST_RESULT={phase:'importing',kv:stores.kv.length,photos:stores.photos.length}; await new Promise(r=>setTimeout(r,4000)); return await orig.call(this,stores); }; for(let i=0;i<3000;i++){ const st=await fetch('/api/migration/status',{cache:'no-store',headers:{'X-Migration-Token':${JSON.stringify(token)}}}).then(r=>r.json()).catch(()=>null); if(st&&st.pending) break; await new Promise(r=>setTimeout(r,100)); } await window.MigrationPage.importPending({navigate:false}); window.__EKS_TEST_RESULT={phase:'completed'}; }catch(e){ window.__EKS_TEST_RESULT={phase:'error',error:String(e&&e.stack||e)}; } })()`, 'interrupt-target.js');
   const child = spawnGui(['--root', app, '--state', state, '--config', cfg, '--port', String(PORT), '--no-desktop-shortcut', '--no-startup-update', '--migration-token', token, '--webview2-probe', probe, '--webview2-test-script', targetScript, '--webview2-test-result', result]);
   const browser = await new BrowserSession({}).launch();
   let childStopped = false;
@@ -565,6 +565,8 @@ test('Phase 3.3 migration interruption: aborted export/upload and killed target 
     const srcCheck = await page.evaluate("(async()=>await window.MigrationPage.summarize(await window.MigrationPage.readRawStores()))()");
     assert.equal(srcCheck.digest, sourceSummary.digest);
     await browser.close();
+    // Let the killed launcher/WebView2 process tree release the shared user-data profile before restart.
+    await new Promise((r) => setTimeout(r, 1200));
     // restart: detect state, recover (import or verify existing), verify exact equality/no duplicates
     const result2 = path.join(temp, 'result2.json');
     const recoveryScript = await makeScript(temp, `(async()=>{ try { if(!window.MigrationPage) throw new Error('MigrationPage not loaded after interruption'); const rec=await window.MigrationPage.recoverPending({navigate:false}); const raw=await window.MigrationPage.readRawStores(); const sum=await window.MigrationPage.summarize(raw); window.__EKS_TEST_RESULT={ok:true,rec,sum,counts:{kv:raw.kv.length,photos:raw.photos.length,backups:raw.backups.length}}; }catch(e){ window.__EKS_TEST_RESULT={ok:false,error:String(e&&e.stack||e)}; } })()`, 'interrupt-recovery.js');
@@ -623,6 +625,7 @@ test('Phase 3.3 migration interruption before completion: kill during final conf
     const src = await page.evaluate("(async()=>await window.MigrationPage.summarize(await window.MigrationPage.readRawStores()))()");
     assert.equal(src.digest, sourceSummary.digest);
     await browser.close();
+    await new Promise((r) => setTimeout(r, 1200));
     const result2 = path.join(temp, 'result2.json');
     const recoveryScript = await makeScript(temp, `(async()=>{ try { if(!window.MigrationPage) throw new Error('MigrationPage not loaded'); const rec=await window.MigrationPage.recoverPending({navigate:false}); const raw=await window.MigrationPage.readRawStores(); const sum=await window.MigrationPage.summarize(raw); window.__EKS_TEST_RESULT={ok:true,rec,sum,counts:{kv:raw.kv.length,photos:raw.photos.length,backups:raw.backups.length}}; }catch(e){ window.__EKS_TEST_RESULT={ok:false,error:String(e&&e.stack||e)}; } })()`, 'final-recovery.js');
     const child2 = spawnGui(['--root', app, '--state', state, '--config', cfg, '--port', String(PORT), '--no-desktop-shortcut', '--no-startup-update', '--migration-token', token, '--webview2-test-script', recoveryScript, '--webview2-test-result', result2]);
