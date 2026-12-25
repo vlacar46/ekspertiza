@@ -397,7 +397,8 @@ namespace EkspertizaLauncher
             var vi = AppVersionInfo.ReadFromFile(appRoot);
             var server = new HttpStaticServer(appRoot, cfg.Port);
             var migrationServe = new MigrationService(stateDir, cfg.Port, log, opt.ContainsKey("migration-token") ? opt["migration-token"] : null);
-            server.ApiHandler = migrationServe;
+            var cameraServe = new CameraIntegrationService(stateDir, cfg.Port, cfg, opt, log);
+            server.ApiHandler = new CompositeLocalHttpHandler(migrationServe, cameraServe);
             try { server.Start(); }
             catch (LauncherException e)
             {
@@ -466,6 +467,7 @@ namespace EkspertizaLauncher
                 "Opcije: --root <app folder> --state <folder> --config <json> --port <n> --manifest-url <url> --public-key <xml> --result <json>\n" +
                 "--desktop-dir <folder> / --no-desktop-shortcut / --browser-probe <file> / --shortcut-test-delay-ms <n> : testni hook-ovi\n" +
                 "--webview2-probe <file> / --webview2-test-script <file> / --webview2-test-result <file> / --migration-token <token> : testni hook-ovi\n" +
+                "--camera-token <token> / --bridge-url <http://127.0.0.1:8444> / --bridge-data-dir <folder> / --bridge-token <token> : camera API konfiguracija/test hookovi\n" +
                 "--external-browser : pokreni aplikaciju u podrazumevanom pregledaču umesto WebView2 prozora\n" +
                 "--no-startup-update : preskoči proveru ažuriranja pre pokretanja (testno/dijagnostički)\n" +
                 "--serve            : samo lokalni server (za testove/headless), bez GUI\n" +

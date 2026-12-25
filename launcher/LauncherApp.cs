@@ -13,7 +13,7 @@ namespace EkspertizaLauncher
 {
     internal class LauncherForm : Form
     {
-        readonly string appRoot, exeDir, stateDir;
+        readonly string appRoot, exeDir, stateDir, baseUrl;
         readonly LauncherConfig cfg;
         readonly Dictionary<string, string> opt;
         readonly Logger log;
@@ -21,6 +21,7 @@ namespace EkspertizaLauncher
         HttpStaticServer server;
         HttpStaticServer pendingServer;
         MigrationService migration;
+        CameraIntegrationService camera;
         WebView2Form appForm;
         System.Windows.Forms.Timer timer;
         StagedUpdate staged;
@@ -34,6 +35,7 @@ namespace EkspertizaLauncher
         public LauncherForm(string appRootPath, string exeDirPath, string stateDirPath, LauncherConfig config, Dictionary<string, string> options, Logger logger)
         {
             appRoot = appRootPath; exeDir = exeDirPath; stateDir = stateDirPath; cfg = config; opt = options; log = logger;
+            baseUrl = "http://127.0.0.1:" + cfg.Port + "/";
             service = new UpdateService(cfg, appRoot, stateDir, log);
             BuildUi();
             Shown += async delegate { await OnShownAsync(); };
@@ -128,7 +130,15 @@ namespace EkspertizaLauncher
 
         void OpenBrowser()
         {
-            string url = "http://127.0.0.1:" + cfg.Port + "/";
+            EnsureApiServices();
+            string url = baseUrl;
+            if (camera != null)
+            {
+                if (migration != null && !migration.IsCompleted)
+                    url = baseUrl + "ui/migration.html#target=" + Uri.EscapeDataString(migration.Token) + "&camera=" + Uri.EscapeDataString(camera.Token);
+                else
+                    url = baseUrl + "#camera=" + Uri.EscapeDataString(camera.Token);
+            }
             string probe = opt.ContainsKey("browser-probe") ? opt["browser-probe"] : null;
             if (!string.IsNullOrEmpty(probe))
             {
@@ -159,6 +169,7 @@ namespace EkspertizaLauncher
             {
                 s.Start();
                 server = s;
+                EnsureApiServices();
                 log.Info("GUI static server listening on http://127.0.0.1:" + cfg.Port + "/");
                 return true;
             }
@@ -195,7 +206,7 @@ namespace EkspertizaLauncher
             await RunStartupUpdateAsync();
 
             if (!StartServerIfNeeded(false)) return;
-            EnsureMigrationService();
+            EnsureApiServices();
             if (server != null && server.IsRunning) SetStatus("Aplikacija je pokrenuta na http://127.0.0.1:" + cfg.Port + "/");
             if (cfg.CheckIntervalHours > 0)
             {
@@ -286,12 +297,16 @@ namespace EkspertizaLauncher
             }
         }
 
-        void EnsureMigrationService()
+        void EnsureApiServices()
         {
-            if (migration != null || server == null) return;
-            string token = opt.ContainsKey("migration-token") ? opt["migration-token"] : null;
-            migration = new MigrationService(stateDir, cfg.Port, log, token);
-            server.ApiHandler = migration;
+            if (server == null) return;
+            if (migration == null)
+            {
+                string token = opt.ContainsKey("migration-token") ? opt["migration-token"] : null;
+                migration = new MigrationService(stateDir, cfg.Port, log, token);
+            }
+            if (camera == null) camera = new CameraIntegrationService(stateDir, cfg.Port, cfg, opt, log);
+            server.ApiHandler = new CompositeLocalHttpHandler(migration, camera);
         }
 
         string WebView2UserDataFolder()
@@ -324,10 +339,11 @@ namespace EkspertizaLauncher
                 WebView2Unavailable(runtimeError);
                 return;
             }
-            string baseUrl = "http://127.0.0.1:" + cfg.Port + "/";
-            string startUrl = baseUrl;
+            EnsureApiServices();
+            string startUrl = baseUrl + (camera != null ? "#camera=" + Uri.EscapeDataString(camera.Token) : "");
             if (migration != null && !migration.IsCompleted)
-                startUrl = baseUrl + "ui/migration.html#target=" + Uri.EscapeDataString(migration.Token);
+                startUrl = baseUrl + "ui/migration.html#target=" + Uri.EscapeDataString(migration.Token)
+                    + (camera != null ? "&camera=" + Uri.EscapeDataString(camera.Token) : "");
             ShowWebView2Window(startUrl, runtimeVersion);
         }
 

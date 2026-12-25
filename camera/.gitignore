@@ -1,0 +1,64 @@
+# Camera source safety rules. Never commit build outputs, local configuration, secrets,
+# runtime state, test databases or customer/test photos. Use explicit file lists when staging.
+
+# Build outputs
+bin/
+obj/
+build/
+.gradle/
+.kotlin/
+.idea/
+.vs/
+**/bin/
+**/obj/
+**/build/
+**/.gradle/
+**/.kotlin/
+**/.idea/
+**/.vs/
+local.properties
+**/local.properties
+
+# Generated packages and release metadata
+*.apk
+*.aab
+*.zip
+*.part
+dist/
+out/
+
+# Runtime state, local configuration and secrets
+artifacts/
+state.json
+adapter.token
+*.token
+*.dpapi
+*.pfx
+*.p12
+*.pem
+*.key
+*.jks
+*.keystore
+*.db
+*.sqlite
+*.sqlite3
+*.ldb
+*.bak
+*.log
+backups/
+backup/
+secrets/
+.env
+.env.*
+launcher.config.json
+
+# Local captures, mock storage and E2E outputs (synthetic testdata/ is tracked explicitly)
+photos/
+uploads/
+mock-adapter/
+phone-files/
+real-phone-e2e/
+test-output/
+camera-test-output/
+Thumbs.db
+.DS_Store

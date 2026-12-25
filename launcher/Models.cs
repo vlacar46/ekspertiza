@@ -27,6 +27,8 @@ namespace EkspertizaLauncher
         public bool AutoOpenBrowser = false;
         public bool LegacyAutoOpenBrowserIgnored = false;
         public string StateDir = "";
+        public string BridgeUrl = "";
+        public string BridgeDataDir = "";
         public string ConfigPath = "";
         public string ConfigError = "";
 
@@ -75,6 +77,8 @@ namespace EkspertizaLauncher
                 c.LegacyAutoOpenBrowserIgnored = MiniJson.GetBool(o, "AutoOpenBrowser", false);
                 c.AutoOpenBrowser = false;
                 c.StateDir = MiniJson.GetString(o, "StateDir", "") ?? "";
+                c.BridgeUrl = MiniJson.GetString(o, "BridgeUrl", "") ?? "";
+                c.BridgeDataDir = MiniJson.GetString(o, "BridgeDataDir", "") ?? "";
                 if (c.Port <= 0 || c.Port > 65535) throw new FormatException("Port mora biti 1–65535.");
                 if (c.CheckIntervalHours <= 0) throw new FormatException("CheckIntervalHours mora biti > 0.");
                 if (c.HttpTimeoutSeconds < 3 || c.HttpTimeoutSeconds > 300) c.HttpTimeoutSeconds = 30;

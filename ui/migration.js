@@ -8,6 +8,14 @@
   const targetToken = params.get('target');
   const token = sourceToken || targetToken || '';
   const mode = sourceToken ? 'source' : targetToken ? 'target' : '';
+  // Preserve the camera integration token (if present) across migration redirects back to the app.
+  function appUrl() {
+    try {
+      const p = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+      const cam = p.get('camera');
+      return '/index.html' + (cam ? '#camera=' + encodeURIComponent(cam) : '');
+    } catch (e) { return '/index.html'; }
+  }
 
   const state = { source: null, sourceSummary: null, polling: null, busy: false };
 
@@ -192,7 +200,7 @@
   }
   async function skipMigration(options) {
     await apiComplete({ skipped: true, ...(options || {}) });
-    if (!(options && options.navigate === false)) location.replace('/index.html');
+    if (!(options && options.navigate === false)) location.replace(appUrl());
   }
   async function importStores(stores, opts) {
     const sourceSummary = await summarize(stores);
@@ -245,7 +253,7 @@
     }
     renderSummary($('targetSummary'), imported.summary);
     setMsg('Prenos je potvrđen. SHA-256 svih podataka, brojevi zapisa, fotografije i rezervne kopije se poklapaju. Originalni podaci u starom pregledaču nisu dirani.');
-    if (!(opts.navigate === false)) location.replace('/index.html');
+    if (!(opts.navigate === false)) location.replace(appUrl());
     return imported.summary;
   }
   async function verifyExistingPending(opts) {
@@ -263,7 +271,7 @@
     await apiComplete({ skipped: false, sourceSha256: pending.rawHash, summary: targetSummary });
     renderSummary($('targetSummary'), targetSummary);
     setMsg('Prekinuti prenos je pronađen i verifikovan u celosti; ništa nije duplirano niti ponovo upisivano.');
-    if (!(opts.navigate === false)) location.replace('/index.html');
+    if (!(opts.navigate === false)) location.replace(appUrl());
     return targetSummary;
   }
   async function recoverPending(opts) {
@@ -287,7 +295,7 @@
       catch (e) { try { await EkspertizaDB.importMigrationStores(imported.before); } catch (e2) {} throw e; }
       renderSummary($('targetSummary'), imported.summary);
       setMsg('Ručni uvoz je verifikovan. Aplikacija se pokreće.');
-      location.replace('/index.html');
+      location.replace(appUrl());
       return;
     }
     if (payload && payload.format === 'ekspertiza-backup') {
@@ -301,7 +309,7 @@
       try { await apiComplete({ skipped: false, manual: true, summary }); }
       catch (e) { try { await EkspertizaDB.importMigrationStores(before); } catch (e2) {} throw e; }
       setMsg('Stari backup je uvezen. Aplikacija se pokreće.');
-      location.replace('/index.html');
+      location.replace(appUrl());
       return;
     }
     throw new Error('Fajl nije prepoznat kao Ekspertiza migration ili backup paket.');
@@ -310,7 +318,7 @@
     if (mode !== 'target' || state.busy || state.noRedirect) return;
     try {
       const st = await apiStatus();
-      if (st.completed) { location.replace('/index.html'); return; }
+      if (st.completed) { location.replace(appUrl()); return; }
       const empty = await targetIsEmpty();
       if (!empty) {
         hide('btnOpenSource'); hide('btnSkip'); show('btnContinueExisting');

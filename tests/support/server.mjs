@@ -53,6 +53,7 @@ export async function startServer(opts = {}) {
   const quiet = !!opts.quiet;
   const server = http.createServer(async (req, res) => {
     try {
+      if (typeof opts.onRequest === 'function' && await opts.onRequest(req, res)) return;
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405, { Allow: 'GET, HEAD' });
         return res.end('Method Not Allowed');

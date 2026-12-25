@@ -60,6 +60,7 @@ async function init(){setTimeout(hideSplash,8000);try{navigator.storage?.persist
   if(dr&&dr.doc!=='NALOG'&&Hist.hasContent(dr)){Hist.apply(dr);BASE=dr.base||''}else{setDoc(LS.get('doc','EKSPERTIZA'),1);setMode('OPTERECENJE',1);$('f_id_br').value=nextBr();$('f_d_prijem').value=today();refresh()}
   mark($('docs'),DOC);updDocBtn();setupMaybe();hideSplash();navInit();updStatus();
   if($('f_id_br').value.trim()&&Hist.hasContent(Hist.snap()))Hist.save();showView('dash');
+  if(window.EkspertizaCamera){try{window.EkspertizaCamera.start()}catch(e){console.warn('Camera integracija nije pokrenuta:',e)}}
   try{await EkspertizaDB.autoBackup();await updateBackupInfo()}catch(e){console.warn('Automatski backup nije napravljen:',e)}
   setInterval(()=>EkspertizaDB.autoBackup().then(updateBackupInfo).catch(console.warn),60*60*1000);
   window.addEventListener('pagehide',()=>{EkspertizaDB.autoBackup().catch(()=>{})});

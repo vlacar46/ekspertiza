@@ -16,11 +16,11 @@ foreach ($p in @($coreDll, $winFormsDll, $loaderDll)) {
   if (-not (Test-Path -LiteralPath $p)) { throw "Missing WebView2 SDK/runtime file: $p" }
 }
 $src = @(
-  'MiniJson.cs','Models.cs','TrustedPublicKey.cs','LauncherCore.cs','HttpStaticServer.cs','MigrationService.cs','UpdateService.cs','LauncherApp.cs','WebView2Form.cs','DesktopShortcut.cs','Program.cs'
+  'MiniJson.cs','Models.cs','TrustedPublicKey.cs','LauncherCore.cs','HttpStaticServer.cs','MigrationService.cs','CameraIntegrationService.cs','UpdateService.cs','LauncherApp.cs','WebView2Form.cs','DesktopShortcut.cs','Program.cs'
 ) | ForEach-Object { Join-Path $PSScriptRoot $_ }
 & $csc /nologo /target:winexe /optimize+ "/out:$out" `
   /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
-  /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
+  /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Security.dll `
   "/reference:$coreDll" "/reference:$winFormsDll" @src
 if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 foreach ($name in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt')) {

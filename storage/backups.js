@@ -7,6 +7,7 @@ async function restoreFullBackup(file){let snap;try{snap=JSON.parse(await file.t
   const check=EkspertizaDB.validateSnapshot(snap);
   if(!check.ok)return toast('Neispravan backup: '+check.errors.join(' '));
   if(!confirm('Vraćanje backup-a zamenjuje sve trenutne podatke i fotografije. Nastaviti?'))return;
-  try{await EkspertizaDB.saveImportedBackup(snap);toast('Backup je vraćen. Aplikacija će se ponovo učitati.');setTimeout(()=>location.reload(),700)}catch(e){toast('Backup nije vraćen: '+e.message)}}
+  if(window.EkspertizaCamera)window.EkspertizaCamera.suspend('restore');
+  try{await EkspertizaDB.saveImportedBackup(snap);toast('Backup je vraćen. Aplikacija će se ponovo učitati.');setTimeout(()=>location.reload(),700)}catch(e){if(window.EkspertizaCamera)window.EkspertizaCamera.resume();toast('Backup nije vraćen: '+e.message)}}
 async function createManualBackup(){try{await EkspertizaDB.autoBackup(true);await updateBackupInfo();toast('Rezervna kopija je sačuvana u IndexedDB.')}catch(e){toast('Backup nije napravljen: '+e.message)}}
 EK.storage.backups = { updateBackupInfo, exportFullBackup, restoreFullBackup, createManualBackup };

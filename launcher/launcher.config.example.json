@@ -8,5 +8,7 @@
   "HttpTimeoutSeconds": 30,
   "AutoDownloadUpdates": true,
   "AutoOpenBrowser": false,
-  "StateDir": ""
+  "StateDir": "",
+  "BridgeUrl": "http://127.0.0.1:8444",
+  "BridgeDataDir": ""
 }

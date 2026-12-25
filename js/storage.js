@@ -459,5 +459,89 @@ window.EkspertizaDB = (() => {
       return true;
     });
   }
-  return{init,getLocal,peekLocal,setLocal,setLocalOwned,setLocals,flush,lastWriteFailure,getPhotos,savePhotos,deletePhotos,exportSnapshot:makeSnapshot,autoBackup,listBackups,getBackup,restoreSnapshot,saveImportedBackup,importMigrationStores,validateSnapshot,stats,storageStatus};
+  /* ---------- camera integration: serialized atomic photo append/update (same schema) ---------- */
+  function updatePhotos(key, mutator) {
+    const k = String(key);
+    return enqueue('updatePhotos ' + k, async () => {
+      const d = await open();
+      const tx = d.transaction(STORES.photos, 'readwrite');
+      const store = tx.objectStore(STORES.photos);
+      let out = null;
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        const ok = () => { if (!settled) { settled = true; resolve(true); } };
+        const bad = e => { if (!settled) { settled = true; reject(e); } };
+        tx.oncomplete = ok;
+        tx.onerror = () => bad(tx.error || new Error('Greška pri upisu fotografija.'));
+        tx.onabort = () => bad(tx.error || new Error('Upis fotografija je prekinut.'));
+        const r = store.get(k);
+        r.onerror = () => { try { tx.abort(); } catch (_) {} bad(r.error || new Error('Greška pri čitanju fotografija.')); };
+        r.onsuccess = () => {
+          try {
+            const rec = r.result || null;
+            const list = Array.isArray(rec && rec.photos) ? rec.photos.slice() : [];
+            const next = typeof mutator === 'function' ? mutator(list) : list;
+            if (!Array.isArray(next)) throw new Error('Neispravan rezultat izmene fotografija.');
+            const now = Date.now();
+            store.put({ key: k, photos: next, updated: now });
+            out = { ok: true, photos: next, updated: now };
+          } catch (e) { try { tx.abort(); } catch (_) {} bad(e); }
+        };
+      });
+      dirty = true; changeSeq++;
+      return out;
+    });
+  }
+
+  function appendCameraPhoto(key, photo, guard, meta) {
+    const k = String(key);
+    const copy = clone(photo);
+    const info = meta && typeof meta === 'object' ? meta : {};
+    const sourceId = String(info.sourceId || copy.sourceId || '');
+    const sha = String(info.sha256 || copy.sha256 || '').toLowerCase();
+    return enqueue('appendCameraPhoto ' + k, async () => {
+      const d = await open();
+      if (typeof guard === 'function') {
+        let allowed;
+        try { allowed = guard(); } catch (e) { allowed = false; }
+        let denied = '';
+        if (allowed === false) denied = 'target_changed';
+        else if (typeof allowed === 'string' && allowed) denied = allowed;
+        else if (allowed && typeof allowed === 'object' && allowed.ok === false) denied = allowed.code || 'target_changed';
+        if (denied) return { ok: false, code: denied };
+      }
+      const tx = d.transaction(STORES.photos, 'readwrite');
+      const store = tx.objectStore(STORES.photos);
+      let out = null;
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        const ok = () => { if (!settled) { settled = true; resolve(true); } };
+        const bad = e => { if (!settled) { settled = true; reject(e); } };
+        tx.oncomplete = ok;
+        tx.onerror = () => bad(tx.error || new Error('Greška pri upisu fotografija.'));
+        tx.onabort = () => bad(tx.error || new Error('Upis fotografija je prekinut.'));
+        const r = store.get(k);
+        r.onerror = () => { try { tx.abort(); } catch (_) {} bad(r.error || new Error('Greška pri čitanju fotografija.')); };
+        r.onsuccess = () => {
+          try {
+            const rec = r.result || null;
+            const list = Array.isArray(rec && rec.photos) ? rec.photos.slice() : [];
+            const dup = list.findIndex(p => p && ((sourceId && p.sourceId === sourceId) || (sha && String(p.sha256 || '').toLowerCase() === sha)));
+            if (dup >= 0) {
+              out = { ok: true, alreadyPresent: true, photos: list, updated: rec && rec.updated != null ? rec.updated : null, existingIndex: dup };
+              return;
+            }
+            const now = Date.now();
+            const next = list.concat([copy]);
+            store.put({ key: k, photos: next, updated: now });
+            out = { ok: true, alreadyPresent: false, photos: next, updated: now, existingIndex: -1 };
+          } catch (e) { try { tx.abort(); } catch (_) {} bad(e); }
+        };
+      });
+      if (out && out.ok && !out.alreadyPresent) { dirty = true; changeSeq++; }
+      return out;
+    });
+  }
+
+  return{init,getLocal,peekLocal,setLocal,setLocalOwned,setLocals,flush,lastWriteFailure,getPhotos,savePhotos,deletePhotos,updatePhotos,appendCameraPhoto,exportSnapshot:makeSnapshot,autoBackup,listBackups,getBackup,restoreSnapshot,saveImportedBackup,importMigrationStores,validateSnapshot,stats,storageStatus};
 })();

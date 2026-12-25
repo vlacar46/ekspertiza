@@ -1,0 +1,126 @@
+EKSPERTIZA 5.2.0 + EKSPERTIZA CAMERA BRIDGE 1.1.0 — UPUTSTVO ZA INSTALACIJU I PRVO UPARIVANJE
+==========================================================================================
+
+SADRZAJ PAKETA
+--------------
+- Ekspertiza-5.2.0-Setup.exe
+  Preporuceni kombinovani per-user installer: Ekspertiza 5.2.0 + Ekspertiza Camera Bridge 1.1.0.
+- EkspertizaCameraBridge-1.1.0-Setup.exe
+  Samostalni installer samo za Bridge (ako Ekspertizu vec instalirate/azurirate odvojeno).
+- EkspertizaCameraBridge-1.1.0-win-x64.zip
+  Prenosna (portable) verzija Bridge-a (self-contained single-file EXE + assets + README).
+- Ekspertiza-5.2.0.zip
+  Samo web aplikacija Ekspertize (produkcijski fajlovi, bez launcher-a i bez podataka).
+- android\EkspertizaCamera-1.0.0-debug-installable.apk
+  Instalabilan testni APK (debug potpis, isti kao ranije testirani Android 1.0.0).
+- android\EkspertizaCamera-1.0.0-release-unsigned.apk
+  Release build APK bez potpisa; potpisati sopstvenim produkcionim kljucem po android\SIGNING-README.txt.
+- android\sign-release-apk.ps1, android\SIGNING-README.txt
+  Skripta i uputstvo za finalno Android potpisivanje (bez izmisljanja produkcijskog kljuca).
+- FINAL-CAMERA-REPORT.md, SHA256SUMS.txt
+  Zavrsni izvestaj i SHA-256 svih isporucenih fajlova.
+
+PRE INSTALACIJE
+---------------
+1. Proverite SHA-256 fajlova (PowerShell):
+   Get-FileHash .\Ekspertiza-5.2.0-Setup.exe -Algorithm SHA256
+   Uporedite sa SHA256SUMS.txt.
+2. Zatvorite postojece Ekspertiza prozore i Bridge (desni klik na tray ikonu -> Izlaz).
+3. Za Android: ako jos nemate instaliranu Ekspertiza Camera 1.0.0, instalirajte
+   android\EkspertizaCamera-1.0.0-debug-installable.apk (za produkciju potpisite release APK).
+   Xiaomi/MIUI: jednom odobrite "Install via USB" u Developer opcijama.
+
+INSTALACIJA (KOMBINOVANI INSTALLER — PREPORUCENO)
+-------------------------------------------------
+1. Pokrenite Ekspertiza-5.2.0-Setup.exe (per-user, ne trazi administratorska prava).
+2. Podrazumevani folder: %LOCALAPPDATA%\Programs\Ekspertiza
+   Ako vec imate Ekspertizu 5.1.x u tom folderu, installer radi nadogradnju programskih fajlova;
+   IndexedDB podaci, fotografije, podesavanja, backup-i, Bridge originali i adapter token se NE brisu.
+3. Ostavite ukljucenu opciju "Automatski pokreni Ekspertiza Camera Bridge pri prijavi korisnika"
+   (HKCU Run). Opciono izaberite Desktop precicu.
+4. Zavrsite instalaciju. Po potrebi pokrenite "Ekspertiza Camera Bridge" iz Start menija
+   (ili sacekajte prvu prijavu na Windows ako je autostart izabran).
+5. Pokrenite "Ekspertiza 5.2.0" iz Start menija. Launcher pokrece lokalni server na
+   http://127.0.0.1:8080/ i WebView2 prozor, i automatski povezuje stranicu sa Bridge-om.
+
+SAMOSTALNI BRIDGE INSTALLER
+---------------------------
+Ako Ekspertizu instalirate drugim putem, pokrenite EkspertizaCameraBridge-1.1.0-Setup.exe.
+Podrazumevana lokacija: %LOCALAPPDATA%\Programs\EkspertizaCameraBridge.
+Portable varijanta: raspakujte EkspertizaCameraBridge-1.1.0-win-x64.zip i pokrenite
+EkspertizaCameraBridge.exe (za autostart napravite precicu u Startup folderu).
+
+MREZA I FIREWALL
+----------------
+Bridge slusa:
+- TCP 8443 (LAN HTTPS + mTLS za telefone; samo privatne mreze/loopback),
+- TCP 8444 (loopback adapter API; NIJE izlozen na LAN-u; koristi ga samo launcher),
+- UDP 5353 (mDNS, opciono).
+Ako Windows Firewall pita za dozvolu za EkspertizaCameraBridge.exe, dozvolite pristup samo za
+privatne mreze. Za USB tethering: ukljucite USB tethering na telefonu i proverite privatnu IPv4
+adresu RNDIS adaptera na PC-ju. Ako mDNS ne radi ili je PC na vise mreza, Bridge moze da se
+pokrene sa eksplicitnim hostom:
+  "%LOCALAPPDATA%\Programs\Ekspertiza\Bridge\EkspertizaCameraBridge.exe" --host <RNDIS_IP>,127.0.0.1
+(ili odgovarajuca IP adresa RNDIS interfejsa). Ako je Bridge vec pokrenut, prvo izadjite iz
+tray ikone, pa ga pokrenite sa zeljenim opcijama.
+
+PRVO UPARIVANJE TELEFONA
+------------------------
+1. U Bridge prozoru otvorite stranicu "Uparivanje" (QR kod vazi 5 minuta).
+2. Na telefonu otvorite Ekspertiza Camera 1.0.0 i dodirnite ikonu QR u zaglavlju.
+3. Skenirajte QR kod. Telefon i Bridge razmenjuju mTLS sertifikate (jednokratni token).
+4. Telefon se pojavljuje na stranici "Telefoni" u Bridge-u.
+
+SVAKODNEVNI RAD
+---------------
+1. U Ekspertizi otvorite SACUVAN nalog (dokument tog naloga) i ostavite formu otvorenu.
+   Bridge tada objavljuje target lease za taj nalog (stranica automatski komunicira sa Bridge-om).
+   Nesačuvan novi NALOG nema target — fotografije idu u "Nedodeljene".
+2. Na telefonu otvorite kameru i fotografisite. Telefon salje originalni JPEG (do 12 MP) preko
+   mTLS-a; Bridge proverava SHA-256 i JPEG i cuva original.
+3. Stranica Ekspertize preuzima original, ponovo proverava SHA-256 i tek onda upisuje u
+   IndexedDB (fotografije/nalog:<broj>), osvezava prikaz i salje ACK Bridge-u.
+4. Tek posle ACK-a Bridge salje telefonu status "assigned" + broj naloga. Do tada telefon
+   prikazuje "Nedodeljeno"/WAITING (kompatibilno sa Android 1.0.0).
+5. Ako promenite nalog pre upisa, fotografija ostaje nedodeljena i NE prelazi automatski na
+   drugi nalog. U Bridge-u na stranici "Ceka Ekspertizu" kliknite "Pridruzi nalogu" i izaberite
+   sacuvan nalog (katalog se sinhronizuje iz Ekspertize). Isto vazi i ako je Ekspertiza bila
+   zatvorena u trenutku prijema.
+6. Ako je telefon obrisao lokalnu kopiju posle upload-a, original na Bridge-u i u Ekspertizi
+   ostaje sacuvan.
+
+PODACI I OPORAVAK
+-----------------
+- Ekspertiza podaci: %LOCALAPPDATA%\EkspertizaLauncher (ukljucujuci WebView2 profil i IndexedDB).
+- Bridge podaci: %LOCALAPPDATA%\EkspertizaCameraBridgePoC (state.json, photos\, adapter.token,
+  server sertifikat). Adapter token je DPAPI-zasticen za tekuceg Windows korisnika.
+- Backup Ekspertize i IndexedDB: koristite postojece funkcije u Ekspertizi (Podesavanja -> Backup).
+- Bridge se moze restartovati; originali i queue preživljavaju, a stari target lease se ne
+  reaktivira (stranica ponovo objavljuje target kad je nalog otvoren).
+- Ne kopirajte Ekspertiza podatke ni Bridge data folder u release paket niti na drugi racun bez
+  potrebe (DPAPI token je vezan za Windows korisnika).
+
+NADOGRADNJA
+-----------
+- Pokrenite novi Setup.exe preko postojece instalacije u isti folder. Programski fajlovi se
+  zamenjuju; %LOCALAPPDATA%\EkspertizaLauncher i %LOCALAPPDATA%\EkspertizaCameraBridgePoC
+  ostaju netaknuti. Zatvorite Ekspertizu i Bridge pre instalacije.
+- Ekspertiza launcher i dalje proverava potpisana azuriranja sa podesene javne adrese; lokalno
+  instalirana verzija 5.2.0 je novija od objavljene 5.1.1 i nece se sama downgrade-ovati.
+
+DEINSTALACIJA
+-------------
+- Iz Windows podesavanja "Instalirane aplikacije" uklonite "Ekspertiza 5.2.0 + Ekspertiza Camera
+  Bridge 1.1.0" (ili pokrenite unins000.exe u folderu instalacije).
+- Deinstalacija brise samo programske fajlove, Start/Desktop precice i HKCU Run autostart unos.
+  NE brise %LOCALAPPDATA%\EkspertizaLauncher ni %LOCALAPPDATA%\EkspertizaCameraBridgePoC.
+- Ako zelite potpuno brisanje podataka, to uradite rucno i svesno tek posle backup-a:
+  obrisite ta dva foldera (time nestaju i sve fotografije i originali).
+
+BEZBEDNOSNE NAPOMENE
+--------------------
+- Ne delite %LOCALAPPDATA%\EkspertizaCameraBridgePoC niti adapter.token; Bridge prihvata adapter
+  API samo sa 127.0.0.1 i vazecim tokenom, a /admin i /api/camera samo sa loopbacka i tokenom.
+- Exe fajlovi u ovom paketu nisu komercijalno code-signed (nema sertifikata izdavaoca). Ako
+  Windows SmartScreen upozori, proverite SHA-256 iz SHA256SUMS.txt pre pokretanja.
+- Ovaj paket ne objavljuje nista na GitHub; release feed ostaje postojeci javni feed Ekspertize.

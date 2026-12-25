@@ -180,7 +180,7 @@ test('Phase 3.3 WebView2: standalone window, runtime, persistent user data outsi
     assert.equal(res.href, 'http://127.0.0.1:8080/');
     assert.equal(res.hasDash, true);
     assert.equal(res.swReady, true, JSON.stringify(res));
-    assert.ok(res.cacheKeys.includes('ekspertiza-v61-20261224-webview2'), JSON.stringify(res.cacheKeys));
+    assert.ok(res.cacheKeys.includes('ekspertiza-v62-20261225-camera'), JSON.stringify(res.cacheKeys));
     assert.equal(res.apiCached, false, 'migration API must never be cached by Service Worker');
     assert.equal(pr.windowTitle, 'Ekspertiza');
     assert.equal(pr.windowHasIcon, true);
@@ -275,7 +275,7 @@ test('Phase 3.3 WebView2 runtime missing: clear fallback path records browser UR
   try {
     await waitFile(browserProbe, 30000);
     const url = (await fsp.readFile(browserProbe, 'utf8')).trim();
-    assert.equal(url, 'http://127.0.0.1:8080/');
+    assert.match(url, /^http:\/\/127\.0\.0\.1:8080\/#camera=[0-9a-f]{64}$/);
     assert.equal(fs.existsSync(wvProbe), false);
     const r = await fetch('http://127.0.0.1:8080/index.html');
     assert.equal(r.status, 200);

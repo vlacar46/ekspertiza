@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "app": "ekspertiza",
-  "version": "5.1.1",
-  "releaseId": "2026.12.24-phase3.3",
-  "releaseDate": "2026-12-24",
-  "notes": "Version 5.1.1: WebView2 desktop window, update check/install before application launch, and safe verified migration of existing browser data and backups."
+  "version": "5.2.0",
+  "releaseId": "2026.12.25-camera1",
+  "releaseDate": "2026-12-25",
+  "notes": "Version 5.2.0: Ekspertiza Camera integration (local launcher /api/camera adapter, atomic IndexedDB photo append with target guard, order catalog, automatic/manual delivery, Android 1.0.0 compatible WAITING->ACK flow) and packaging for the Windows Bridge integration."
 }
