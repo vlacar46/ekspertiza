@@ -33,10 +33,10 @@ async function init(){setTimeout(hideSplash,8000);try{navigator.storage?.persist
   $('dXls').onclick=exportExcel;$('bkOut').onclick=exportSettings;$('bkIn').onclick=()=>$('bk_in').click();$('bk_in').onchange=async e=>{if(e.target.files[0])await importSettings(e.target.files[0]);e.target.value=''};
   $('bResetTxt').onclick=()=>{$('s_oprema').value=ORIG.oprema;$('s_vansud').value=ORIG.vansud;toast('Vraćeno. Kliknite Sačuvaj.')};
   $('bStat').onclick=()=>{statRender();const d=$('dStat');if(ux&&ux.showModalSafe)ux.showModalSafe(d,'#dStat [data-close]',$('bStat'));else d.showModal()};
-  $('bSet').onclick=()=>{loadSettings();setTab('servis');$('s_sig').dataset.edit='';sigList($('s_serviseri_list'),$('s_sig'));if(ux&&ux.resetSettingsDirty)ux.resetSettingsDirty();const d=$('dSet');if(ux&&ux.showModalSafe)ux.showModalSafe(d,'#setTabs .on',$('bSet'));else d.showModal()};
+  $('bSet').onclick=()=>{loadSettings();setTab('servis');$('s_sig').dataset.edit='';sigList($('s_serviseri_list'),$('s_sig'));if(ux&&ux.resetSettingsDirty)ux.resetSettingsDirty();const d=$('dSet');if(ux&&ux.showModalSafe)ux.showModalSafe(d,'#setTabs .on',$('bSet'));else d.showModal();try{updateBackupInfo()}catch(e){}};
   initSetup();initPhotos();initDash();
   $('s_naziv').addEventListener('input',e=>{if(e.target.classList.contains('err')&&e.target.value.trim()){e.target.classList.remove('err');e.target.removeAttribute('aria-invalid')}});
-  $('bkNow').onclick=createManualBackup;$('bkDownload').onclick=()=>exportFullBackup(false);$('bkDownloadPh').onclick=()=>exportFullBackup(true);$('bkRestore').onclick=()=>$('bkRestoreFile').click();$('bkRestoreFile').onchange=async e=>{if(e.target.files[0])await restoreFullBackup(e.target.files[0]);e.target.value=''};
+  $('bkNow').onclick=createManualBackup;$('bkCancel').onclick=()=>cancelLauncherBackup();$('bkDownload').onclick=()=>exportFullBackup(false);$('bkDownloadPh').onclick=()=>exportFullBackup(true);$('bkRestore').onclick=()=>$('bkRestoreFile').click();$('bkRestoreFile').onchange=async e=>{if(e.target.files[0])await restoreFullBackup(e.target.files[0]);e.target.value=''};
   $('dSet').addEventListener('close',()=>{const saved=LS.get('ekspertiza_podesavanja_servisa',{});applyThemeSettings(saved);applyLook(saved.izgled||'modern');applyFx(saved.efekti===true);if(ux&&ux.resetSettingsDirty)ux.resetSettingsDirty()});
   $('bLogoPick').onclick=()=>$('s_logo_file').click();
   $('s_logo_file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{logoPending=await fitLogo(f);logoPreview(logoPending);toast('Logo izabran. Kliknite Sačuvaj.')}catch(x){toast('Slika nije učitana.')}};
@@ -54,6 +54,7 @@ async function init(){setTimeout(hideSplash,8000);try{navigator.storage?.persist
   if(window.EkspertizaCamera){try{window.EkspertizaCamera.start()}catch(e){console.warn('Camera integracija nije pokrenuta:',e)}}
   try{await EkspertizaDB.autoBackup();await updateBackupInfo()}catch(e){console.warn('Automatski backup nije napravljen:',e)}
   setInterval(()=>EkspertizaDB.autoBackup().then(updateBackupInfo).catch(console.warn),60*60*1000);
+  setInterval(()=>{try{if(window.EkspertizaBackupAgent&&EkspertizaBackupAgent.launcherActive())updateBackupInfo()}catch(e){}},1500);
   window.addEventListener('pagehide',()=>{EkspertizaDB.autoBackup().catch(()=>{})});
   window.EkspertizaAppReady=true;
   try{window.dispatchEvent(new Event('ekspertiza-ready'))}catch(e){}

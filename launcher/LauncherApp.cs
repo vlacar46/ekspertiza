@@ -22,6 +22,7 @@ namespace EkspertizaLauncher
         readonly Logger log;
         readonly UpdateService service;
         readonly BackupService backup;
+        ArchiveService archive;
         HttpStaticServer server;
         HttpStaticServer pendingServer;
         MigrationService migration;
@@ -109,6 +110,12 @@ namespace EkspertizaLauncher
             pipeName = LauncherIpc.PipeName(stateDir);
             backup = new BackupService(stateDir, cfg, opt, log);
             backup.Changed += delegate { SafeUi(delegate { RefreshBackupUi(); }); };
+            if (cfg.ArchiveV54 || opt.ContainsKey("archive-v54") || opt.ContainsKey("archive-dir"))
+            {
+                archive = new ArchiveService(stateDir, cfg, opt, log, backup);
+                backup.AttachArchive(archive);
+                archive.Changed += delegate { SafeUi(delegate { RefreshBackupUi(); }); };
+            }
 
             Text = "Ekspertiza Launcher " + LauncherInfo.LauncherVersion;
             StartPosition = FormStartPosition.CenterScreen;
@@ -320,7 +327,21 @@ namespace EkspertizaLauncher
                 HookTooltip(btnBackupSettings, "Uključi/isključi automatski backup, promeni folder, broj kopija i fotografije");
                 HookTooltip(btnRestore, "Otvara Podešavanja → Podaci → Vrati backup uz upozorenje o zameni podataka");
                 cardBackup.Controls.AddRange(new Control[] { btnBackupNow, btnOpenFolder, btnBackupSettings, btnRestore });
-                btnBackupNow.Click += async delegate { await RunManualBackupAsync(); };
+                btnBackupNow.Click += async delegate
+                {
+                    try
+                    {
+                        if (archive != null && archive.CancelActiveOperationForUi())
+                        {
+                            manualNoticeTone = 1;
+                            manualNotice = "Backup je prekinut.";
+                            RefreshBackupUi();
+                            return;
+                        }
+                    }
+                    catch { }
+                    await RunManualBackupAsync();
+                };
                 btnOpenFolder.Click += delegate { OpenBackupFolder(); };
                 btnBackupSettings.Click += delegate { ShowBackupSettings(); };
                 btnRestore.Click += delegate { RestoreFromBackupEntry(); };
@@ -930,6 +951,9 @@ namespace EkspertizaLauncher
             BackupUiStatus u;
             try { u = backup.GetUiStatus(); }
             catch (Exception e) { log.Warn("Backup status failed: " + e.Message); return; }
+            Dictionary<string, object> v54 = null;
+            bool v54ActiveOp = false;
+            try { if (archive != null && archive.ArchiveV54Enabled) v54 = archive.ProcessStatus(); } catch { }
             string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             string state; Color dot, fill, txt;
             // Never present an active/ready/success-current backup state while the application session is unavailable.
@@ -975,6 +999,55 @@ namespace EkspertizaLauncher
             lblBackupError.Text = string.IsNullOrEmpty(u.LastError) ? "" : "Poslednja greška: " + u.LastError;
             lblBackupNotice.Text = manualNotice ?? "";
             lblBackupNotice.Tone = manualNoticeTone == 1 ? UiInfoLabel.Kind.Success : UiInfoLabel.Kind.Error;
+            if (v54 != null)
+            {
+                Dictionary<string, object> counts = MiniJson.AsObject(v54.ContainsKey("counts") ? v54["counts"] : null);
+                Dictionary<string, object> pend = MiniJson.AsObject(v54.ContainsKey("pending") ? v54["pending"] : null);
+                Dictionary<string, object> ao = MiniJson.AsObject(v54.ContainsKey("activeOperation") ? v54["activeOperation"] : null);
+                Dictionary<string, object> cats = MiniJson.AsObject(v54.ContainsKey("categories") ? v54["categories"] : null);
+                v54ActiveOp = ao != null;
+                string pendStatus = pend == null ? "" : MiniJson.GetString(pend, "status", "");
+                string pendErr = pend == null ? "" : MiniJson.GetString(pend, "lastError", "");
+                if (!string.IsNullOrEmpty(pendErr)) lblBackupError.Text = "Poslednja greška: " + pendErr;
+                if (v54ActiveOp)
+                {
+                    long processed = MiniJson.GetLong(ao, "processedBytes", 0);
+                    lblBackupNext.Text = "U toku: " + MiniJson.GetString(ao, "category", "") + " (" + MiniJson.GetString(ao, "phase", "") + ", " + FormatSizeUi(processed) + ")";
+                    pillBackup.SetState("Backup: u toku.", LauncherTheme.Accent, LauncherTheme.AccentSoft, LauncherTheme.Text);
+                }
+                else if (pend != null)
+                {
+                    string ps = MiniJson.GetString(pend, "category", "") + " " + MiniJson.GetString(pend, "slot", "");
+                    if (pendStatus == "running" || pendStatus == "claimed") { lblBackupNext.Text = "U toku: " + ps.Trim(); pillBackup.SetState("Backup: u toku.", LauncherTheme.Accent, LauncherTheme.AccentSoft, LauncherTheme.Text); }
+                    else lblBackupNext.Text = "Ceka aplikaciju: " + ps.Trim();
+                }
+                else if (counts != null && cats != null)
+                {
+                    Dictionary<string, object> dcat = MiniJson.AsObject(cats.ContainsKey("daily") ? cats["daily"] : null);
+                    Dictionary<string, object> wcat = MiniJson.AsObject(cats.ContainsKey("weekly") ? cats["weekly"] : null);
+                    Dictionary<string, object> mcat = MiniJson.AsObject(cats.ContainsKey("monthly") ? cats["monthly"] : null);
+                    lblBackupNext.Text = "v5.4 .ekpz: dnevni " + MiniJson.GetLong(counts, "daily", 0) + "/" + (dcat != null ? MiniJson.GetLong(dcat, "keep", 30) : 30)
+                        + " • nedeljni " + MiniJson.GetLong(counts, "weekly", 0) + "/" + (wcat != null ? MiniJson.GetLong(wcat, "keep", 4) : 4)
+                        + " • mesecni " + MiniJson.GetLong(counts, "monthly", 0) + "/" + (mcat != null ? MiniJson.GetLong(mcat, "keep", 12) : 12)
+                        + " • godisnji " + MiniJson.GetLong(counts, "annual", 0)
+                        + " • rucni " + MiniJson.GetLong(counts, "manual", 0) + " • safety " + MiniJson.GetLong(counts, "safety", 0);
+                }
+                Dictionary<string, object> expCounts = MiniJson.AsObject(v54.ContainsKey("expiryCounts") ? v54["expiryCounts"] : null);
+                if (expCounts != null)
+                {
+                    long exExp = MiniJson.GetLong(expCounts, "expired", 0), exMiss = MiniJson.GetLong(expCounts, "missing", 0), exCor = MiniJson.GetLong(expCounts, "corrupt", 0);
+                    string expWarn = "";
+                    if (exExp > 0) expWarn += "Isteklo (EXPIRED): " + exExp + " - fajlovi ostaju sačuvani do eksplicitnog brisanja/izvoza u ARHIVI. ";
+                    if (exMiss > 0) expWarn += "Nedostaje (MISSING): " + exMiss + ". ";
+                    if (exCor > 0) expWarn += "Oštećeno (CORRUPT): " + exCor + ". ";
+                    if (expWarn.Length > 0)
+                    {
+                        lblBackupNotice.Text = expWarn;
+                        lblBackupNotice.Tone = UiInfoLabel.Kind.Error;
+                    }
+                }
+                lblBackupHint.Text = "v5.4 .ekpz format: dnevni backup bez fotografija (čuva se 30), nedeljni sa fotografijama (4), mesečni (12), godišnji (5 godina/expiry); ručni i safety se nikad ne rotiraju. Stari v5 JSON fajlovi ostaju netaknuti.";
+            }
             bool errVisible = !string.IsNullOrEmpty(lblBackupError.Text);
             bool noticeVisible = !string.IsNullOrEmpty(lblBackupNotice.Text);
             bool visibilityChanged = lblBackupError.Visible != errVisible || lblBackupNotice.Visible != noticeVisible;
@@ -984,8 +1057,8 @@ namespace EkspertizaLauncher
 
             if (btnBackupNow != null && !btnBackupNow.IsDisposed)
             {
-                btnBackupNow.Text = manualBusy ? "Backup je u toku…" : "Napravi backup sada";
-                btnBackupNow.Enabled = !manualBusy && !u.Running && u.BackupAvailable;
+                btnBackupNow.Text = v54ActiveOp ? "Prekini backup" : (manualBusy ? "Backup je u toku…" : "Napravi backup sada");
+                btnBackupNow.Enabled = v54ActiveOp || (!manualBusy && !u.Running && u.BackupAvailable);
             }
             if (btnBackupSettings != null && !btnBackupSettings.IsDisposed) btnBackupSettings.Enabled = !u.Running && u.BackupAvailable;
             if (btnOpenFolder != null && !btnOpenFolder.IsDisposed) btnOpenFolder.Enabled = true;
@@ -1348,7 +1421,9 @@ namespace EkspertizaLauncher
                 migration = new MigrationService(stateDir, cfg.Port, log, token);
             }
             if (camera == null) camera = new CameraIntegrationService(stateDir, cfg.Port, cfg, opt, log);
-            server.ApiHandler = new CompositeLocalHttpHandler(migration, camera, backup);
+            server.ApiHandler = archive == null
+                ? new CompositeLocalHttpHandler(migration, camera, backup)
+                : new CompositeLocalHttpHandler(migration, camera, backup, archive);
         }
 
         string WebView2UserDataFolder()
@@ -1852,6 +1927,7 @@ namespace EkspertizaLauncher
             try { if (appForm != null && !appForm.IsDisposed) appForm.Close(); } catch { }
             StopServer();
             try { backup.Dispose(); } catch { }
+            try { if (archive != null) archive.Dispose(); } catch { }
             if (windowIcon != null) { try { windowIcon.Dispose(); } catch { } windowIcon = null; }
             if (brandBitmap != null) { try { brandBitmap.Dispose(); } catch { } brandBitmap = null; }
         }
@@ -1968,6 +2044,14 @@ namespace EkspertizaLauncher
             try { numKeep.Value = Math.Max(1, Math.Min(1000, s.Keep)); } catch { numKeep.Value = 30; }
             chkPhotos.Checked = s.IncludePhotos;
             chkRotate.Checked = s.AutoRotate;
+            if (service.ArchiveV54Enabled)
+            {
+                lblTitle.Text = "Automatski backup (v5.4 .ekpz)";
+                lblIntro.Text = "Launcher u v5.4 pravi komprimovane .ekpz backup-e po kategorijama: dnevni (bez fotografija, 30), nedeljni (sa fotografijama, 4), mesecni (12), godisnji (5 godina). Rucni i safety backup-i se nikad ne rotiraju.";
+                lblKeep.Text = "Najvise dnevnih kopija (keep)";
+                chkRotate.Text = "Rotiraj kategorije po keep limitu (dnevni/nedeljni/mesecni)";
+                lblHint.Text = "v5.4 .ekpz: dnevni backup je metadata-only; fotografije cuvaju nedeljni, mesecni, godisnji, rucni i safety. Stari v5 JSON fajlovi ostaju netaknuti. Promena foldera vazi za sledece backup-e.";
+            }
         }
 
         void Save()

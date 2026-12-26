@@ -14,7 +14,7 @@ namespace EkspertizaLauncher
 {
     internal static class LauncherInfo
     {
-        public const string LauncherVersion = "5.3.1";
+        public const string LauncherVersion = "5.4.0";
         public static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         public static void InitTls()

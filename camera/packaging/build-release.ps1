@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-Builds the local Ekspertiza 5.3.1 + Ekspertiza Camera Bridge 1.1.0 release artifacts
+Builds the local Ekspertiza 5.4.0 + Ekspertiza Camera Bridge 1.1.0 release artifacts
 from a clean staging copy. Does NOT publish to GitHub, does NOT touch any installed
 Ekspertiza/Bridge data folder and never runs the installed applications.
 #>
@@ -72,8 +72,8 @@ function Sign-AndVerify([string]$file) {
 # Defaults are repository-relative; release outputs go outside the repository unless explicitly overridden.
 if ([string]::IsNullOrWhiteSpace($WorkDir)) { $WorkDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 if ([string]::IsNullOrWhiteSpace($CameraDir)) { $CameraDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
-if ([string]::IsNullOrWhiteSpace($StageDir)) { $StageDir = Join-Path ([IO.Path]::GetTempPath()) 'Ekspertiza-Camera-5.3.1-Staging' }
-if ([string]::IsNullOrWhiteSpace($OutDir)) { $OutDir = Join-Path ([IO.Path]::GetTempPath()) 'Ekspertiza-Camera-5.3.1-Release' }
+if ([string]::IsNullOrWhiteSpace($StageDir)) { $StageDir = Join-Path ([IO.Path]::GetTempPath()) 'Ekspertiza-Camera-5.4.0-Staging' }
+if ([string]::IsNullOrWhiteSpace($OutDir)) { $OutDir = Join-Path ([IO.Path]::GetTempPath()) 'Ekspertiza-Camera-5.4.0-Release' }
 
 $dotnet = Join-Path $env:USERPROFILE '.dotnet\dotnet.exe'
 if (-not (Test-Path -LiteralPath $dotnet -PathType Leaf)) { Fail "dotnet SDK not found: $dotnet" }
@@ -117,10 +117,10 @@ try {
     if ($LASTEXITCODE -ne 0) { Fail "Staging preparation failed ($LASTEXITCODE)" }
 
     # Verify combined installer contains Launcher + app + Bridge in one Setup EXE specification.
-    foreach ($rel in @('Ekspertiza\EkspertizaLauncher.exe', 'Ekspertiza\app\index.html', 'Ekspertiza\app\version.json', 'Ekspertiza\launcher.config.json', 'Bridge\EkspertizaCameraBridge.exe', 'Ekspertiza-5.3.1.iss')) {
+    foreach ($rel in @('Ekspertiza\EkspertizaLauncher.exe', 'Ekspertiza\app\index.html', 'Ekspertiza\app\version.json', 'Ekspertiza\launcher.config.json', 'Bridge\EkspertizaCameraBridge.exe', 'Ekspertiza-5.4.0.iss')) {
         if (-not (Test-Path -LiteralPath (Join-Path $StageDir $rel) -PathType Leaf)) { Fail "Staging missing required combined-installer input: $rel" }
     }
-    $combinedIss = Get-Content -LiteralPath (Join-Path $StageDir 'Ekspertiza-5.3.1.iss') -Raw -Encoding UTF8
+    $combinedIss = Get-Content -LiteralPath (Join-Path $StageDir 'Ekspertiza-5.4.0.iss') -Raw -Encoding UTF8
     foreach ($needle in @('Source: "Ekspertiza\EkspertizaLauncher.exe"', 'Source: "Ekspertiza\app\*"', 'Source: "Bridge\EkspertizaCameraBridge.exe"')) {
         if (-not $combinedIss.Contains($needle)) { Fail "Combined installer spec does not include required payload: $needle" }
     }
@@ -139,13 +139,13 @@ $bridgeSignState = Sign-AndVerify $stagedBridge
 Write-Host 'Compiling installers...'
 Push-Location $StageDir
 try {
-    & $iscc /Q (Join-Path $StageDir 'Ekspertiza-5.3.1.iss') | Out-Host
+    & $iscc /Q (Join-Path $StageDir 'Ekspertiza-5.4.0.iss') | Out-Host
     if ($LASTEXITCODE -ne 0) { Fail "Combined installer compile failed ($LASTEXITCODE)" }
     & $iscc /Q (Join-Path $StageDir 'EkspertizaCameraBridge-1.1.0.iss') | Out-Host
     if ($LASTEXITCODE -ne 0) { Fail "Bridge installer compile failed ($LASTEXITCODE)" }
 } finally { Pop-Location }
 
-$combinedSetup = Join-Path $StageDir 'out\Ekspertiza-5.3.1-Setup.exe'
+$combinedSetup = Join-Path $StageDir 'out\Ekspertiza-5.4.0-Setup.exe'
 $bridgeSetup = Join-Path $StageDir 'out\EkspertizaCameraBridge-1.1.0-Setup.exe'
 foreach ($p in @($combinedSetup, $bridgeSetup)) { if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { Fail "Expected installer missing: $p" } }
 $combinedSignState = Sign-AndVerify $combinedSetup
@@ -153,12 +153,12 @@ $bridgeSetupSignState = Sign-AndVerify $bridgeSetup
 
 # 5) Assemble release folder.
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
-Copy-Item -LiteralPath $combinedSetup -Destination (Join-Path $OutDir 'Ekspertiza-5.3.1-Setup.exe')
+Copy-Item -LiteralPath $combinedSetup -Destination (Join-Path $OutDir 'Ekspertiza-5.4.0-Setup.exe')
 Copy-Item -LiteralPath $bridgeSetup -Destination (Join-Path $OutDir 'EkspertizaCameraBridge-1.1.0-Setup.exe')
-Copy-Item -LiteralPath (Join-Path $StageDir 'Ekspertiza-5.3.1.zip') -Destination (Join-Path $OutDir 'Ekspertiza-5.3.1.zip')
+Copy-Item -LiteralPath (Join-Path $StageDir 'Ekspertiza-5.4.0.zip') -Destination (Join-Path $OutDir 'Ekspertiza-5.4.0.zip')
 
 # Verify Authenticode state of the final copied installers and record signing decision/result.
-$outCombinedSetup = Join-Path $OutDir 'Ekspertiza-5.3.1-Setup.exe'
+$outCombinedSetup = Join-Path $OutDir 'Ekspertiza-5.4.0-Setup.exe'
 $outBridgeSetup = Join-Path $OutDir 'EkspertizaCameraBridge-1.1.0-Setup.exe'
 $finalCombinedSign = Get-AuthenticodeState $outCombinedSetup
 $finalBridgeSign = Get-AuthenticodeState $outBridgeSetup

@@ -34,6 +34,7 @@ namespace EkspertizaLauncher
         public int BackupKeep = 30;
         public bool BackupIncludePhotos = true;
         public bool BackupAutoRotate = true;
+        public bool ArchiveV54 = false;
         public string ConfigPath = "";
         public string ConfigError = "";
 
@@ -89,6 +90,7 @@ namespace EkspertizaLauncher
                 c.BackupKeep = (int)MiniJson.GetLong(o, "BackupKeep", 30L);
                 c.BackupIncludePhotos = MiniJson.GetBool(o, "BackupIncludePhotos", true);
                 c.BackupAutoRotate = MiniJson.GetBool(o, "BackupAutoRotate", true);
+                c.ArchiveV54 = MiniJson.GetBool(o, "ArchiveV54", false);
                 if (c.BackupKeep < 1) c.BackupKeep = 1;
                 if (c.BackupKeep > 1000) c.BackupKeep = 1000;
                 if (c.Port <= 0 || c.Port > 65535) throw new FormatException("Port mora biti 1-65535.");

@@ -309,6 +309,8 @@ window.EkspertizaDB = (() => {
   let backupRun=null;
   const autoBackup=(force=false)=>backupRun||(backupRun=runAutoBackup(force).finally(()=>{backupRun=null}));
   async function runAutoBackup(force){
+    if(window.EkspertizaBackupAgent&&typeof window.EkspertizaBackupAgent.launcherActive==='function'&&window.EkspertizaBackupAgent.launcherActive())
+      return{skipped:true,reason:'launcher'};
     const last=Number(getLocal('v5_last_auto_backup',0))||0;
     const minAge=dirty?60*60*1000:24*60*60*1000;
     if(!force&&Date.now()-last<minAge)return{skipped:true,last};
@@ -318,10 +320,10 @@ window.EkspertizaDB = (() => {
     let id='auto-'+now,sfx=1;
     while(existingIds.has(id))id='auto-'+now+'-'+(sfx++);
     const nextMeta=nextMetaList(baseMeta,{id,createdAt,kind:'auto'});
-    const sorted=[...nextMeta].sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
-    const keep=new Set(sorted.slice(0,MAX_AUTO_BACKUPS).map(x=>x.id));
-    const deleteIds=nextMeta.filter(x=>!keep.has(x.id)).map(x=>x.id);
-    const keptMeta=nextMeta.filter(x=>keep.has(x.id));
+    const autos=nextMeta.filter(x=>x.kind==='auto').sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+    const keep=new Set(autos.slice(0,MAX_AUTO_BACKUPS).map(x=>x.id));
+    const deleteIds=nextMeta.filter(x=>x.kind==='auto'&&!keep.has(x.id)).map(x=>x.id);
+    const keptMeta=nextMeta.filter(x=>x.kind!=='auto'||keep.has(x.id));
     await enqueue('autoBackup '+id, async()=>{
       const d=await open(),tx=d.transaction([STORES.backups,STORES.kv],'readwrite');
       tx.objectStore(STORES.backups).put({id,createdAt,kind:'auto',snapshot:snap});
@@ -543,5 +545,67 @@ window.EkspertizaDB = (() => {
     });
   }
 
-  return{init,getLocal,peekLocal,setLocal,setLocalOwned,setLocals,flush,lastWriteFailure,getPhotos,savePhotos,deletePhotos,updatePhotos,appendCameraPhoto,exportSnapshot:makeSnapshot,autoBackup,listBackups,getBackup,restoreSnapshot,saveImportedBackup,importMigrationStores,validateSnapshot,stats,storageStatus};
+  /* ---------- v5.4 streaming readers (one record/chunk at a time; never materialize the whole DB) ---------- */
+  async function kvKeys(){ return await allKeys(STORES.kv); }
+  async function readKvValue(key){
+    const d=await open(),tx=d.transaction(STORES.kv,'readonly');
+    return new Promise((resolve,reject)=>{
+      const r=tx.objectStore(STORES.kv).get(String(key));
+      let found=false,val=undefined;
+      r.onsuccess=()=>{if(r.result){found=true;val=r.result.value;}};
+      r.onerror=()=>reject(r.error||new Error('Greška pri čitanju kv zapisa.'));
+      tx.oncomplete=()=>resolve(found?val:undefined);
+      tx.onerror=()=>reject(tx.error||new Error('Greška pri čitanju kv zapisa.'));
+      tx.onabort=()=>reject(tx.error||new Error('Čitanje kv zapisa je prekinuto.'));
+    });
+  }
+  async function readPhotoRecord(key){
+    const d=await open(),tx=d.transaction(STORES.photos,'readonly');
+    return new Promise((resolve,reject)=>{
+      const r=tx.objectStore(STORES.photos).get(String(key));
+      let rec=null;
+      r.onsuccess=()=>{rec=r.result||null;};
+      r.onerror=()=>reject(r.error||new Error('Greška pri čitanju fotografija.'));
+      tx.oncomplete=()=>resolve(rec);
+      tx.onerror=()=>reject(tx.error||new Error('Greška pri čitanju fotografija.'));
+      tx.onabort=()=>reject(tx.error||new Error('Čitanje fotografija je prekinuto.'));
+    });
+  }
+  async function reloadKvCache(){
+    const rows=await all(STORES.kv);
+    cache.clear();
+    rows.forEach(x=>cache.set(x.key,x.value));
+    dirty=true;changeSeq++;
+    return cache.size;
+  }
+  async function deleteLocals(keys){
+    const list=(Array.isArray(keys)?keys:[keys]).map(k=>String(k));
+    if(!list.length)return true;
+    return enqueue('deleteLocals '+list.join(','), async()=>{
+      const d=await open(),tx=d.transaction(STORES.kv,'readwrite'),st=tx.objectStore(STORES.kv);
+      for(const k of list)st.delete(k);
+      await txDone(tx);
+      for(const k of list){cache.delete(k);}
+      dirty=true;changeSeq++;
+      return true;
+    });
+  }
+  async function deleteLocal(key){ return await deleteLocals([key]); }
+  async function *streamKvRecords(){
+    const keys=await kvKeys();
+    for(const k of keys){
+      const v=await readKvValue(k);
+      if(v===undefined)continue;
+      yield {key:String(k),value:v};
+    }
+  }
+  async function *streamPhotoRecords(){
+    const keys=await allKeys(STORES.photos);
+    for(const k of keys){
+      const rec=await readPhotoRecord(k);
+      if(rec)yield rec;
+    }
+  }
+
+  return{init,getLocal,peekLocal,setLocal,setLocalOwned,setLocals,deleteLocal,deleteLocals,reloadKvCache,flush,lastWriteFailure,getPhotos,savePhotos,deletePhotos,updatePhotos,appendCameraPhoto,exportSnapshot:makeSnapshot,autoBackup,listBackups,getBackup,restoreSnapshot,saveImportedBackup,importMigrationStores,validateSnapshot,stats,storageStatus,streamKvRecords,streamPhotoRecords,kvKeys,readKvValue,readPhotoRecord};
 })();

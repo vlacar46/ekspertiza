@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "app": "ekspertiza",
-  "version": "5.3.1",
-  "releaseId": "2026.12.26-milestone-abc",
+  "version": "5.4.0",
+  "releaseId": "2026.12.26-retention-archives",
   "releaseDate": "2026-12-26",
-  "notes": "Version 5.3.1 (Milestone A+B+C): release cleanup and allowlist tightening; atomic persistence and strict backup state/settings error propagation; bounded-memory streaming backup validation; absolute upload timeout and crash journal recovery; restore without reload and fresh same-day auto backup; asynchronous cached backup listing; per-page WebView2 session leases with focus/visibility heartbeat, minimized timer-throttling resilience and ProcessFailed recovery; clear external/x.bat backup-unavailable mode; launcher tray behavior and single-instance WebView-only activation; combined Setup verification and documented unsigned/code-signing policy. Camera Bridge 1.1.0 / Android Camera 1.0.0 compatibility preserved."
+  "notes": "Version 5.4.0 (P1-P5 implementation): long-term retention and annual archiving. Compressed .ekpz (ZIP schema 1 + manifest, streaming Deflate/Store) full backups for daily metadata-only, weekly/monthly/annual/manual/safety categories; launcher scheduler with local slots, one backup per due slot, no backfill, per-category rotation only after validation, safety backup before restore/merge, 5-year expiry with permanentRetention and explicit delete/export + audit. Annual rollover archives closed older-year orders into immutable Archives/YYYY .ekpz parts with planHash preview/confirm (first rollover) and automatic later rollovers, restoredKeys, ARHIVA UI and dashboard year filters. Streaming restore/merge engine for legacy v5 JSON and .ekpz with conflict list (default skip, explicit overwrite), no import-* records, D-04 photos preservation, restore journals and recovery. History cap removed (no silent trim; 45k/50k warnings). Legacy v5.3.1 launcher flow remains available when ArchiveV54 is not enabled."
 }

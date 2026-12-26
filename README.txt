@@ -299,3 +299,12 @@ VERZIJA 57
 - Revers: umesto lista, kapacitet/vrsta/napon zamenskog akumulatora i mere provere automobila se prikazuju u jednom redu (npr. „50 Ah / TEST / 12,9 V“ i „200 A / 14,2 V / 25 mA“).
 - Revers: odeljak „Preuzimanje akumulatora“ je u jednoj ravni (opis, datum i potpis jedan pored drugog).
 - Revers i dalje automatski skalira dokument ako je potrebno, tako da stane na jednu A4 stranu.
+
+
+VERZIJA 5.4 - Dugorocno cuvanje i godisnja arhiva (.ekpz)
+-----------------------------------------
+- Uz Ekspertiza Launcher v5.4 (launcher.config.json: "ArchiveV54": true) prave se komprimovani .ekpz backup-i: dnevni (bez fotografija, 30), nedeljni/mesecni (sa fotografijama, 4/12), godisnji (5 godina), rucni i safety (bez automatske rotacije).
+- ARHIVA: godisnje arhiviranje zatvorenih naloga starijih godina u <backupDir>/Archives/<YYYY>/Ekspertiza-archive-YYYY[-pNN].ekpz; prvi rollover trazi potvrdu, kasniji su automatski; arhiva je immutable.
+- Vracanje: legacy v5 JSON i .ekpz (ceo backup, jedan nalog, MERGE svih delova) uz safety backup; konflikti se podrazumevano preskacu uz eksplicitnu potvrdu za zamenu; metadata-only backup ostavlja fotografije netaknute.
+- Istorija bez tvrdog limita (upozorenja 45.000/50.000); EXPIRED arhive se nikad ne brisu automatski (izvoz i eksplicitno brisanje uz potvrdu/audit).
+- x.bat/offline: .ekpz i ARHIVA nisu dostupni; legacy in-page v5 JSON izvoz/uvoz radi kao ranije.

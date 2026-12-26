@@ -38,7 +38,7 @@ function buildOrders(){const N=Nal.ensureView(),m=new Map(),cl=EkspertizaDB.peek
     o.fin=fin;o.closed=!!cl[o.key];o.done=fin.length>0||o.closed;o.cekaPrez=!!(o.prez&&!o.prez.ok&&o.done);
     o.opr=fin.some(d=>verdict(o.docs[d])===true);
     {const zs=fin.map(d=>o.docs[d].zav||o.docs[d].vreme);if(typeof cl[o.key]==='string')zs.push(cl[o.key]);const z=zs.filter(Boolean).sort().pop();o.zavrsetak=o.done&&z?(()=>{const d=new Date(z);d.setHours(0,0,0,0);return d})():null}
-    o.left=rokDana()-Math.round((t0-o.prijem)/864e5);o.lvl=o.done?(o.opr?'opr':'done'):o.left<0?'late':o.left<=1?'hot':o.left<=3?'warn':'ok';return o})}
+    o.left=rokDana()-Math.round((t0-o.prijem)/864e5);o.lvl=o.done?(o.opr?'opr':'done'):o.left<0?'late':o.left<=1?'hot':o.left<=3?'warn':'ok';return o}).map(o=>{const A=window.Ekspertiza&&Ekspertiza.storage&&Ekspertiza.storage.annual;if(A){try{const inf=A.orderYearInfo(o.key,o.nal,o.snaps.slice().sort((a,b)=>String(a.vreme||'').localeCompare(String(b.vreme||''))));o.orderYear=inf.year;o.orderYearAmbiguous=inf.ambiguous;}catch(e){}try{o.fromArchive=A.getRestoredKeys().includes(String(o.key));}catch(e){}}return o})}
 const orderBy=k=>buildOrders().find(o=>o.key===k);
 const lvColor=o=>`hsl(${Math.round(120*Math.max(0,Math.min(1,o.left/rokDana())))} 72% 36%)`;
 function orderBadge(o){
@@ -59,7 +59,7 @@ function docDots(o){
 }
 function orderRow(o){const rk=new Date(o.prijem);rk.setDate(rk.getDate()+rokDana());const kor=[o.mesto,o.tel].filter(Boolean).join(' · '),va=[o.v&&o.v+'V',o.ah&&o.ah+'Ah'].filter(Boolean).join(' ')||'—';
   return`<div class="ord lvl-${o.lvl}${o.done?'':' act'}" style="--lc:${lvColor(o)}" data-k="${esc(o.key)}" tabindex="-1" role="button" title="${esc((o.done?(o.fin.length?'Završeno':'Zatvoreno ručno'):'rok '+dfmt(rk))+(o.komentar?' · '+o.komentar:''))}"><span class="o-st">${orderBadge(o)}</span>
-    <span class="o-b">${esc(o.broj||'—')}</span>
+    <span class="o-b">${esc(o.broj||'-')}</span>${o.fromArchive?'<span class="archtag" title="Vracen iz arhive">arhiva</span>':''}
     <span class="o-n">${docDots(o)}${esc(o.korisnik||'bez korisnika')}${kor?`<i>${esc(kor)}</i>`:''}${prezIco(o)}</span>
     <span class="o-v">${esc(va)}</span>
     <span class="o-s">${esc(o.serijski||'—')}</span>
@@ -98,6 +98,7 @@ function renderRecent(){const el=$('dRecent');if(!el)return;const list=recentLis
   el.hidden=false;el.innerHTML='<span class="drecent-lbl">Nedavno:</span>'+list.map(k=>{const o=DASH.map.get(k);return`<button type="button" class="drecent-btn" data-recent="${esc(k)}" title="${esc('Otvori nalog '+(o.broj||k)+' · '+(o.korisnik||'bez korisnika'))}"><b>${esc(o.broj||k)}</b> ${esc(o.korisnik||'')}</button>`}).join('')}
 const normSearchText=s=>{try{return String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()}catch(e){return String(s==null?'':s).toUpperCase()}};
 function renderDash(){const all=buildOrders(),ym=new Date().toISOString().slice(0,7);DASH.map=new Map(all.map(o=>[o.key,o]));
+  let dYearSel='',dReturnedOnly=false;try{dYearSel=$('dYear')?$('dYear').value:'';dReturnedOnly=!!($('dReturned')&&$('dReturned').checked)}catch(e){}
   const open=all.filter(o=>!o.done),flt={all:()=>true,open:o=>!o.done,prez:o=>o.cekaPrez,done:o=>o.done,opr:o=>o.done&&o.opr,nopr:o=>o.fin.length>0&&!o.opr},
     cnt=k=>all.filter(flt[k]).length,q=normSearchText($('dq').value.trim());
   {const fl=[['all','Svi'],['open','Otvoreni'],['prez','Čeka preuzimanje'],['done','Završeni'],['opr','Opravdane'],['nopr','Neopravdane']],fe=$('dFilters');
@@ -105,13 +106,13 @@ function renderDash(){const all=buildOrders(),ym=new Date().toISOString().slice(
     else fe.innerHTML=fl.map(([k,l])=>`<button type="button" data-k="${k}" class="${DASH.f===k?'on':''}">${l} <small>${cnt(k)}</small></button>`).join('')}
   const adv=dashAdv(all),lv={late:0,hot:1,warn:2,ok:3},sk=$('dSort').value,dir=+$('dDir').value||1,key=DSORT[sk],
     cmp=(a,b)=>{const x=key(a),y=key(b);if(x==null||y==null)return(x==null)-(y==null);return(typeof x==='string'?x.localeCompare(y,'sr',{numeric:true}):x-y)*dir},
-    rows=all.filter(flt[DASH.f]).filter(adv).filter(o=>!q||normSearchText([o.broj,o.korisnik,o.prodavac,o.mesto,o.tel,o.model,o.serijski,o.v&&o.v+'V',o.ah&&o.ah+'Ah',o.komentar].join(' ')).includes(q))
+    rows=all.filter(flt[DASH.f]).filter(adv).filter(o=>(!dYearSel||String(o.orderYear||'')===dYearSel)&&(!dReturnedOnly||o.fromArchive)).filter(o=>!q||normSearchText([o.broj,o.korisnik,o.prodavac,o.mesto,o.tel,o.model,o.serijski,o.v&&o.v+'V',o.ah&&o.ah+'Ah',o.komentar].join(' ')).includes(q))
     .sort((a,b)=>(a.done-b.done)||(key?cmp(a,b):a.done?(b.prijem-a.prijem||String(b.vreme).localeCompare(String(a.vreme))):(a.left-b.left||lv[a.lvl]-lv[b.lvl])));
   DASH.rows=rows;const nOp=rows.filter(o=>!o.done).length,nDn=rows.length-nOp,div=(t,n)=>`<div class="ddiv"><span>${t}</span><b>${n}</b></div>`;let prevDone=null;
   $('dList').innerHTML=rows.slice(0,DASH.n).map(o=>{let h='';if(DASH.f==='all'&&nOp&&nDn&&(prevDone===null||o.done!==prevDone))h=o.done?div('Završeni',nDn):div('Otvoreni',nOp);prevDone=o.done;return h+orderRow(o)}).join('')||`<p class="mute dempty">${all.length?'Nema naloga za izabrani filter.':'Još nema radnih naloga. Počnite sa „Novi nalog".'}</p>`;
   {const l=$('dList');if(DASH.animate){DASH.animate=false;[...l.children].forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));l.classList.remove('anim');void l.offsetWidth;l.classList.add('anim')}else l.classList.remove('anim')}
   renderBento(all);renderRecent();updStatus();$('dMore').hidden=rows.length<=DASH.n;
-  const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux&&ux.decorateDashboard)ux.decorateDashboard();}
+  const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux&&ux.decorateDashboard)ux.decorateDashboard();try{if(window.Ekspertiza&&EK.ui&&EK.ui.archives&&EK.ui.archives.onDashboardRender)EK.ui.archives.onDashboardRender(all)}catch(e){}}
 // dodatni filteri (napon, kapacitet, datumi); opcije za napon i kapacitet se grade iz postojećih naloga
 function dashAdv(all){const opt=(id,k,u)=>{const el=$(id),cur=el.value,vals=[...new Set(all.map(o=>o[k]).filter(x=>dnum(x)!=null))].sort((a,b)=>dnum(a)-dnum(b));el.innerHTML='<option value="">Svi</option>'+vals.map(x=>`<option value="${esc(x)}">${esc(x)}${u}</option>`).join('');el.value=vals.includes(cur)?cur:''};
   opt('dV','v','V');opt('dAh','ah','Ah');
@@ -265,7 +266,7 @@ function initDash(){
   $('dFilters').onclick=e=>{const b=e.target.closest('[data-k]');if(b){DASH.f=b.dataset.k;DASH.n=200;DASH.animate=true;renderDash()}};
   $('dAdvBtn').onclick=()=>{$('dAdv').open=!$('dAdv').open;renderDash()};
   $('dAdv').addEventListener('input',()=>{DASH.n=200;renderDash()});
-  $('dReset').onclick=()=>{['dV','dAh','dPf','dPt','dSf','dSt'].forEach(i=>$(i).value='');$('dSort').value='broj';$('dDir').value='-1';DASH.n=200;renderDash()};
+  $('dReset').onclick=()=>{['dV','dAh','dPf','dPt','dSf','dSt','dYear'].forEach(i=>$(i).value='');if($('dReturned'))$('dReturned').checked=false;$('dSort').value='broj';$('dDir').value='-1';DASH.n=200;renderDash()};
   $('dMore').onclick=()=>{DASH.n+=200;renderDash()};
   $('dBento').onclick=e=>{const b=e.target.closest('[data-bf],[data-bo]');if(!b)return;if(b.dataset.bo){openChooser(b.dataset.bo);return}const f=b.dataset.bf;DASH.f=DASH.f===f?'all':f;DASH.n=200;DASH.animate=true;renderDash()};
   $('dList').onclick=e=>{const r=e.target.closest('.ord');if(r)openChooser(r.dataset.k)};

@@ -11,7 +11,7 @@ async function importSettings(file){let j;try{j=JSON.parse(await file.text())}ca
   keys.forEach(k=>{
     if(k==='istorija_ekspertiza'){
       const cur=Hist.peek(),ids=new Set(cur.map(x=>x.id));
-      updates.push({key:k,value:cur.concat((j.podaci[k]||[]).filter(x=>!ids.has(x.id))).slice(-HIST_MAX)});
+      updates.push({key:k,value:cur.concat((j.podaci[k]||[]).filter(x=>!ids.has(x.id)))});
     }else updates.push({key:k,value:j.podaci[k]});
   });
   updates.push({key:'setup_done',value:true});

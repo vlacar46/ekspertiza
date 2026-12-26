@@ -1,7 +1,7 @@
 'use strict';
 /* Orders: history and order repositories (IndexedDB-backed via LS/EkspertizaDB; UI snapshot/apply kept as adapters). */
 /* ---------- istorija i nacrt ---------- */
-const HIST_MAX=50000;
+/* D-11: no hard history cap; history is kept without silent trimming. UI warns at 45.000/50.000 records. */
 // dokument koji je samo otvoren (bez izmena u odnosu na učitano stanje) ne ulazi u istoriju, da prazni dokumenti ne izgledaju kao rađeni
 let BASE='';const sigOf=s=>JSON.stringify([s.f,s.c]);
 const Hist={K:'istorija_ekspertiza',all(){return LS.get(this.K,[])},peek(){return EkspertizaDB.peekLocal(this.K,[])},
@@ -24,7 +24,7 @@ const Hist={K:'istorija_ekspertiza',all(){return LS.get(this.K,[])},peek(){retur
       cf.forEach(x=>{const ix=l.indexOf(x);if(ix>=0)l[ix]={...x,ponisteno:true,zav:''}});
       setTimeout(()=>toast(`Odluka u dokumentu „${DOCS[cf[0].doc]}“ je poništena jer je suprotna novoj odluci.`),0);
     }
-    const updates=[{key:this.K,value:l.slice(-HIST_MAX)}];
+    const updates=[{key:this.K,value:l}];
     if(s.broj)updates.push(...Nal.putUpdates(s.broj,s.f));
     let ok=true;
     try{

@@ -71,6 +71,7 @@ const publicConfig = {
   BackupKeep: 30,
   BackupIncludePhotos: true,
   BackupAutoRotate: true,
+  ArchiveV54: true,
 };
 await fsp.writeFile(path.join(launcherOut, 'launcher.config.json'), JSON.stringify(publicConfig, null, 2) + '\n', 'utf8');
 
@@ -91,11 +92,17 @@ STA SE INSTALIRA
 - Precice u Start meniju za Ekspertizu i Ekspertiza Camera Bridge
 - Opciono: precica na Desktopu i automatsko pokretanje Bridge-a pri prijavi korisnika (HKCU Run)
 
-AUTOMATSKI BACKUP
------------------
-- Launcher pravi najvise jedan uspesan automatski backup dnevno u formatu ekspertiza-backup v5
-  (Folder podrazumevano %LOCALAPPDATA%\EkspertizaBackups; podesava se u launcher-u).
-- Rucni backup-i i sigurnosne kopije se ne rotiraju; rotiraju se samo Ekspertiza-auto-*.json.
+AUTOMATSKI BACKUP I ARHIVA (v5.4 .ekpz)
+----------------------------------------
+- Launcher v5.4 pravi komprimovane .ekpz backup-e po kategorijama: dnevni (bez fotografija, cuva se 30),
+  nedeljni sa fotografijama (4), mesecni (12), godisnji (5 godina/expiry), rucni i safety (bez automatske rotacije).
+- ARHIVA cuva zatvorene naloge starijih godina u <backupDir>\\Archives\\<YYYY>\\Ekspertiza-archive-YYYY[-pNN].ekpz;
+  prvi rollover trazi pregled i potvrdu, kasniji se rade automatski; arhiva je immutable.
+- Vracanje radi za legacy v5 JSON i .ekpz (ceo backup, jedan nalog ili MERGE godisnje arhive) uz obaveznu
+  sigurnosnu kopiju; konflikti se podrazumevano preskacu uz eksplicitnu potvrdu za zamenu.
+- EXPIRED arhive se nikada ne brisu automatski; dostupni su izvoz kopije i eksplicitno brisanje uz potvrdu i audit.
+- Podrazumevani folder: %LOCALAPPDATA%\\EkspertizaBackups; podesava se u launcher-u.
+- Bez launcher-a (x.bat/offline) i dalje radi legacy in-page v5 JSON izvoz/uvoz.
 
 PODRAZUMEVANE LOKACIJE
 ----------------------

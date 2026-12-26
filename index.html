@@ -87,15 +87,17 @@
 <button id="bPdf" type="button" class="pri no-n" title="Izvezi PDF (Ctrl+Shift+P)"><svg class="ic"><use href="#i-pdf"/></svg><span>Izvezi PDF</span></button>
 </div>
 <main class="layer dash" id="dash" aria-label="Radni nalozi">
-<div class="dhead"><h2>Radni nalozi</h2><button id="dXls" type="button" title="Izvezi prikazane naloge u Excel"><svg class="ic"><use href="#i-xls"/></svg>Excel</button><button id="dNew" type="button" class="pri" title="Novi nalog (Ctrl+Alt+N)"><svg class="ic"><use href="#i-add"/></svg>Novi nalog</button></div>
+<div class="dhead"><h2>Radni nalozi</h2><button id="bArhiva" type="button" title="Arhiva naloga (arhiviranje starijih godina)">ARHIVA</button><button id="dXls" type="button" title="Izvezi prikazane naloge u Excel"><svg class="ic"><use href="#i-xls"/></svg>Excel</button><button id="dNew" type="button" class="pri" title="Novi nalog (Ctrl+Alt+N)"><svg class="ic"><use href="#i-add"/></svg>Novi nalog</button></div>
 <div id="dBento" class="bento" aria-label="Pregled"></div>
 <div id="dRecent" class="drecent" aria-label="Nedavno otvoreni nalozi" hidden></div>
+<div id="archiveBanner" class="archbanner" hidden></div>
 <div class="dtools"><input id="dq" title="Pretraga (Ctrl+F, Ctrl+Alt+F ili /): broj, korisnik, mesto, telefon, model, serijski br." placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br."><button id="dAdvBtn" type="button" class="ibtn" title="Sortiranje i filteri" aria-label="Sortiranje i filteri" aria-expanded="false" aria-controls="dAdv"><svg class="ic"><use href="#i-filter"/></svg><span id="dAdvLbl" class="lbl-x">Filteri</span></button><div id="dFilters" class="seg"></div></div><details id="dAdv" class="dadv"><summary hidden></summary><div class="dadvg">
 <label class="f">Sortiraj po<select id="dSort"><option value="rok">Hitnost (rok)</option><option value="broj" selected>Broj naloga</option><option value="korisnik">Korisnik</option><option value="v">Nominalni napon</option><option value="ah">Nominalni kapacitet</option><option value="serijski">Serijski broj</option><option value="prodaja">Datum prodaje</option><option value="prijem">Datum prijema</option><option value="zavrsetak">Završetak servisa</option></select></label>
 <label class="f">Redosled<select id="dDir"><option value="1">Rastuće</option><option value="-1" selected>Opadajuće</option></select></label>
 <label class="f">Napon<select id="dV"></select></label><label class="f">Kapacitet<select id="dAh"></select></label>
 <label class="f">Prijem od<input type="date" id="dPf"></label><label class="f">Prijem do<input type="date" id="dPt"></label>
 <label class="f">Prodaja od<input type="date" id="dSf"></label><label class="f">Prodaja do<input type="date" id="dSt"></label>
+<label class="f">Godina<select id="dYear"><option value="">Sve godine</option></select></label><label class="chk"><input type="checkbox" id="dReturned"> Vraćeni iz arhive</label>
 <button id="dReset" type="button">Poništi</button></div></details>
 
 <div class="ord ohead" aria-hidden="true"><span>Rok</span><span>Nalog</span><span>Korisnik</span><span>Napon · kap.</span><span>Serijski broj</span><span>Model</span><span>Prodaja</span><span>Prijem</span><span title="Završetak servisa">Završetak</span></div><div id="dList"></div><div class="dmore"><button id="dMore" type="button" hidden>Prikaži još</button></div>
@@ -253,8 +255,8 @@
 <div class="bk"><label class="chk"><input type="checkbox" id="pa_pon"> uključi poništene dokumente</label></div>
 <div class="bk"><button type="button" id="pa_start" class="pri">Izvezi sve PDF-ove</button><small id="pa_info" class="mute"></small></div>
 <h4 class="sigh">Kompletna baza i rezervne kopije</h4>
-<p class="mute">Podaci, istorija, nacrti, podešavanja i fotografije čuvaju se lokalno. Istorija naloga se čuva bez ograničenja broja (desetine hiljada naloga). Automatski backup (bez fotografija) se pravi najviše jednom na sat ako je baza menjana (inače jednom dnevno), uz čuvanje poslednjih 12 kopija. Preuzeti backup čuvajte odvojeno.</p>
-<div class="bk"><button type="button" id="bkNow">Napravi backup sada</button><button type="button" id="bkDownload">Preuzmi backup (bez fotografija)</button><button type="button" id="bkDownloadPh">Preuzmi backup sa fotografijama</button><button type="button" id="bkRestore">Vrati backup</button><input type="file" id="bkRestoreFile" accept=".json,application/json" hidden></div>
+<p class="mute">Podaci, istorija, nacrti, podešavanja i fotografije čuvaju se lokalno. Istorija naloga se čuva bez ograničenja broja (desetine hiljada naloga). Uz launcher v5.4 prave se komprimovani .ekpz backup-i po kategorijama (dnevni bez fotografija, nedeljni/mesečni/godišnji sa fotografijama, ručni i safety bez rotacije). Bez launcher-a (x.bat/offline) radi legacy v5 JSON rezervna kopija u IndexedDB (bez fotografija, najviše 12 auto kopija). Preuzeti backup čuvajte odvojeno.</p>
+<div class="bk"><button type="button" id="bkNow">Napravi backup sada</button><button type="button" id="bkCancel" hidden>Prekini backup</button><button type="button" id="bkDownload">Preuzmi backup (bez fotografija)</button><button type="button" id="bkDownloadPh">Preuzmi backup sa fotografijama</button><button type="button" id="bkRestore">Vrati backup</button><input type="file" id="bkRestoreFile" accept=".json,.ekpz,application/json,application/zip" hidden></div>
 <small id="bkInfo" class="mute">Učitavanje statusa IndexedDB…</small>
 <h4 class="sigh">Rezervna kopija podešavanja (stari format)</h4>
 <div class="bk"><button type="button" id="bkOut">Izvezi podešavanja</button><button type="button" id="bkIn">Uvezi podešavanja</button><label class="chk"><input type="checkbox" id="bk_hist"> uključi i istoriju naloga</label><input type="file" id="bk_in" accept=".json,application/json" hidden></div>
@@ -264,6 +266,17 @@
 
 <dialog id="dPdfAll"><h2 id="paTitle">Izvoz PDF-ova</h2><p id="pa_cur" class="pa-cur"></p><div class="pa-bar"><i id="pa_bar"></i></div><p id="pa_st" class="mute"></p><ul id="pa_log" class="pa-log" tabindex="-1"></ul>
 <div class="dact"><button type="button" id="pa_stop">Prekini</button></div></dialog>
+
+<dialog id="dArchive" aria-labelledby="archTitle"><h2 id="archTitle">Arhiva naloga</h2>
+<p class="mute">Godišnja arhiva čuva zatvorene naloge starijih godina u komprimovanom .ekpz formatu u folderu backup-a (Archives/YYYY). Arhivirani nalozi se uklanjaju iz aktivne baze tek posle pune validacije arhive.</p>
+<div id="archWarnings" class="archwarn" hidden></div>
+<div id="archToolbar" class="bk"><label class="f">Godina<select id="archYear"><option value="">Sve starije godine</option></select></label><label class="f">Godina čuvanja (retention)<input id="archRetentionYears" type="number" min="1" max="100" style="width:90px"></label><label class="chk"><input type="checkbox" id="archPermanent"> Trajno čuvanje (bez expiry upozorenja)</label><button type="button" id="archPlanBtn">Prikaži plan arhiviranja</button><button type="button" id="archRefreshBtn">Osveži</button></div>
+<div id="archPreview" hidden></div>
+<div id="archProgress" class="archprog" hidden></div>
+<div id="archList" class="archlist"></div>
+<div id="archRestored" class="archrestored"></div>
+<div class="dact"><button type="button" id="archCancelRun" hidden>Prekini arhiviranje</button><button type="button" data-close>Zatvori (Esc)</button></div>
+</dialog>
 
 <dialog id="dHelp" aria-labelledby="helpTitle">
 <h2 id="helpTitle">Pomoć i prečice</h2>
@@ -341,10 +354,11 @@
 <script src="ui/dashboard.js"></script><script src="ui/history.js"></script><script src="ui/statistics.js"></script>
 <script src="documents/excel.js"></script><script src="documents/batch-export.js"></script><script src="documents/mail.js"></script>
 <script src="documents/word-export.js"></script><script src="pdf/pdf-export.js"></script><script src="documents/exporter.js"></script>
-<script src="storage/backups.js"></script><script src="settings/settings-transfer.js"></script>
+<script src="storage/backups.js"></script><script src="storage/archives.js"></script><script src="storage/annual.js"></script><script src="storage/restore.js"></script><script src="storage/expiry.js"></script><script src="settings/settings-transfer.js"></script>
 <script src="ui/ux.js"></script>
 <script src="ui/shortcuts.js"></script>
 <script src="ui/camera.js"></script>
+<script src="ui/archives.js"></script>
 <script src="ui/backup-agent.js"></script>
 <script src="js/app.js"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW',e)))</script>

@@ -8,7 +8,7 @@ customer/test data.
 |---|---|
 | `build-release.ps1` | Builds launcher and self-contained Bridge, prepares a clean staging copy, compiles both Inno Setup installers, creates Bridge/app ZIPs and a SHA-256 manifest. Refuses to overwrite existing staging/output directories. |
 | `prepare-staging.mjs` | Collects the allowlisted production web app files, launcher/WebView2 files, Bridge publish output and packaging sources into staging. |
-| `Ekspertiza-5.3.1.iss` | Inno Setup 7.1.1 script for the combined per-user installer (Ekspertiza + Bridge; optional HKCU Run autostart and Desktop shortcut). |
+| `Ekspertiza-5.4.0.iss` | Inno Setup 7.1.1 script for the combined per-user installer (Ekspertiza + Bridge; optional HKCU Run autostart and Desktop shortcut). |
 | `EkspertizaCameraBridge-1.1.0.iss` | Inno Setup script for the standalone Bridge installer. |
 | `test-installers.ps1` | Safely tests install/autostart/repair/uninstall using temporary test-AppId copies; never runs the production AppId installers or touches existing user data. |
 | `sign-release-apk.ps1`, `SIGNING-README.txt` | Signs an unsigned Android release APK with a user-provided production keystore kept outside the repository. |

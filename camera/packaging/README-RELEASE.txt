@@ -1,19 +1,19 @@
-EKSPERTIZA 5.3.1 + EKSPERTIZA CAMERA BRIDGE 1.1.0 — RELEASE PAKET
+EKSPERTIZA 5.4.0 + EKSPERTIZA CAMERA BRIDGE 1.1.0 — RELEASE PAKET
 ================================================================
 
 Ovo izdanje sadrzi:
-- Ekspertiza-5.3.1-Setup.exe (preporuceno; Ekspertiza + Bridge, per-user)
+- Ekspertiza-5.4.0-Setup.exe (preporuceno; Ekspertiza + Bridge, per-user)
 - EkspertizaCameraBridge-1.1.0-Setup.exe (samo Bridge)
 - EkspertizaCameraBridge-1.1.0-win-x64.zip (portable Bridge)
-- Ekspertiza-5.3.1.zip (web aplikacija Ekspertize, allowlist produkcijskih fajlova)
+- Ekspertiza-5.4.0.zip (web aplikacija Ekspertize, allowlist produkcijskih fajlova)
 - android\ (installable debug APK + unsigned release APK + uputstvo/skripta za potpisivanje)
 - UPUTSTVO-ZA-INSTALACIJU.txt (detaljno uputstvo i prvo uparivanje)
 - CODE-SIGNING.json (odluka i rezultat Authenticode provere; trenutno unsigned bez sertifikata)
 - SHA256SUMS.txt (SHA-256 svih fajlova u ovom folderu)
 
 Brzi pocetak:
-1) Pokrenite Ekspertiza-5.3.1-Setup.exe i zavrsite instalaciju (ostavite autostart Bridge-a).
-2) Pokrenite Ekspertiza 5.3.1 iz Start menija.
+1) Pokrenite Ekspertiza-5.4.0-Setup.exe i zavrsite instalaciju (ostavite autostart Bridge-a).
+2) Pokrenite Ekspertiza 5.4.0 iz Start menija.
 3) U Bridge-u otvorite "Uparivanje" i skenirajte QR kod aplikacijom Ekspertiza Camera 1.0.0.
 4) U Ekspertizi otvorite sacuvan nalog, fotografisite telefonom; fotografija se automatski
    upisuje tek posle provere SHA-256 i IndexedDB upisa, pa tek onda telefon dobije ASSIGNED.

@@ -168,6 +168,13 @@ namespace EkspertizaLauncher
         bool appWindowMinimized = false;
         bool externalServerMode = false;
         string externalServerReason = "";
+        internal ArchiveService Archive;
+        bool archiveV54Mode = false;
+        public void AttachArchive(ArchiveService archiveService)
+        {
+            Archive = archiveService;
+            if (archiveService != null && externalServerMode) archiveService.MarkExternalMode(externalServerReason);
+        }
         const string DefaultPageId = "default";
         bool running = false, uploadInProgress = false;
         string currentRequestId = "", currentKind = "", currentTrigger = "", activeDir = "";
@@ -226,6 +233,36 @@ namespace EkspertizaLauncher
             get { lock (gate) return externalServerMode; }
         }
 
+        public bool ArchiveV54Enabled { get { return archiveV54Mode; } }
+
+        public bool AppSessionReady
+        {
+            get { lock (gate) { ExpireSessionIfStaleLocked(); return appReady && !externalServerMode; } }
+        }
+
+        public void PersistState()
+        {
+            lock (gate)
+            {
+                try { SaveStateLocked(); } catch (Exception e) { try { log.Warn("Backup state could not be saved: " + e.Message); } catch { } }
+            }
+        }
+
+        public void RecordArchiveBackup(string kind, string trigger, string fileName, string filePath, long size, string sha256,
+            int kvEntries, int photoRecords, int photoCount, bool photosIncluded, string createdAtUtc)
+        {
+            lock (gate)
+            {
+                try
+                {
+                    ApplySuccessStateLocked(kind, trigger, fileName, filePath, size, sha256, kvEntries, photoRecords, photoCount, photosIncluded, createdAtUtc);
+                    SaveStateLocked();
+                }
+                catch (Exception e) { try { log.Warn("Archive backup state could not be saved: " + e.Message); } catch { } }
+            }
+            Notify();
+        }
+
         public string ExternalServerMessage
         {
             get { lock (gate) return externalServerReason ?? ""; }
@@ -280,6 +317,7 @@ namespace EkspertizaLauncher
             bool settingsFile = File.Exists(settingsPath);
             LoadSettingsFile();
             ApplyOptOverrides(opt);
+            archiveV54Mode = opt.ContainsKey("archive-v54") || opt.ContainsKey("archive-dir") || (cfg != null && cfg.ArchiveV54);
 
             bool explicitBackupSource = opt.ContainsKey("backup-dir")
                 || opt.ContainsKey("backup-keep")
@@ -557,6 +595,7 @@ namespace EkspertizaLauncher
                 lastAgentSeenUtc = DateTime.MinValue;
                 pageSessions.Clear();
             }
+            if (Archive != null) Archive.MarkExternalMode(msg);
             log.Warn("Backup unavailable: " + msg);
             Notify();
         }
@@ -573,6 +612,7 @@ namespace EkspertizaLauncher
             }
             if (changed)
             {
+                if (Archive != null) Archive.ClearExternalMode();
                 log.Info("Backup API available again (launcher-owned local server).");
                 Notify();
             }
@@ -595,6 +635,7 @@ namespace EkspertizaLauncher
                 id = currentRequestId ?? "";
             }
             string why = string.IsNullOrEmpty(reason) ? "Aplikacija više nije dostupna." : reason;
+            if (Archive != null) Archive.NotifyAppUnavailable();
             if (!string.IsNullOrEmpty(id))
                 DeferActiveIfCurrent(id, why);
             else
@@ -713,6 +754,7 @@ namespace EkspertizaLauncher
             o["keep"] = (long)settings.Keep;
             o["includePhotos"] = settings.IncludePhotos;
             o["autoRotate"] = settings.AutoRotate;
+            if (Archive != null) Archive.AppendSettingsLocked(o);
             FileUtil.WriteAllTextAtomic(settingsPath, MiniJson.Stringify(o));
         }
 
@@ -799,6 +841,7 @@ namespace EkspertizaLauncher
             o["nextAutoRetryAtUtc"] = nextAutoRetryUtc == DateTime.MinValue ? "" : nextAutoRetryUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
             o["autoInvalidatedBeforeUtc"] = autoInvalidatedBeforeUtc == DateTime.MinValue ? "" : autoInvalidatedBeforeUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
             o["records"] = records;
+            if (Archive != null) Archive.AppendStateLocked(o);
             FileUtil.WriteAllTextAtomic(statePath, MiniJson.Stringify(o));
         }
 
@@ -1476,6 +1519,7 @@ namespace EkspertizaLauncher
                 string today = TodayLocal();
                 bool dateChanged = false;
                 bool sessionExpired = false;
+                if (archiveV54Mode) return; // v5.4 archive scheduler owns scheduled backups
                 DateTime retryAt;
                 string autoDate, lastErr;
                 lock (gate)
@@ -1524,6 +1568,7 @@ namespace EkspertizaLauncher
 
         public async Task<BackupRunResult> CheckDailyIfDueAsync(string trigger)
         {
+            if (archiveV54Mode) return Skip("archive_v54", "Automatski backup je preuzeo v5.4 arhivski servis.", "auto", trigger);
             bool external;
             string externalMsg;
             lock (gate) { external = externalServerMode; externalMsg = externalServerReason ?? ""; }
@@ -1650,6 +1695,8 @@ namespace EkspertizaLauncher
         {
             kind = NormalizeKind(kind);
             trigger = string.IsNullOrEmpty(trigger) ? "manual" : trigger;
+            if (archiveV54Mode && Archive != null && (kind == "manual" || kind == "safety"))
+                return await Archive.RequestManualBackupAsync(kind, trigger, true);
             string dir, requestId = "";
             TaskCompletionSource<BackupRunResult> tcs = null;
             BackupRunResult earlyFail = null;
@@ -2090,6 +2137,7 @@ namespace EkspertizaLauncher
                 TouchSessionLocked(pageId, "ready");
                 pages = pageSessions.Count;
             }
+            if (Archive != null) Archive.NotifyAppReady(pageId);
             log.Info("Backup agent ready (page=" + pageId + ", activePages=" + pages.ToString(CultureInfo.InvariantCulture) + ").");
             var res = OkDictionary();
             res["pageId"] = pageId;
@@ -2112,6 +2160,7 @@ namespace EkspertizaLauncher
                 TouchSessionLocked(pageId, "heartbeat");
                 pages = pageSessions.Count;
             }
+            if (Archive != null) Archive.NotifyAppReady(pageId);
             var res = OkDictionary();
             res["appReady"] = true;
             res["pageId"] = pageId;
@@ -2164,6 +2213,7 @@ namespace EkspertizaLauncher
             }
             if (lastClosed)
             {
+                if (Archive != null) Archive.NotifyAppUnavailable();
                 MarkAppUnavailable(reason);
             }
             else
@@ -2214,10 +2264,17 @@ namespace EkspertizaLauncher
                 }
                 isRunning = running;
             }
+            if (Archive != null) Archive.NotifyAppReady(pageId);
             var res = OkDictionary();
             res["request"] = requestObj;
             res["running"] = isRunning;
             res["pageId"] = pageId;
+            if (Archive != null)
+            {
+                Dictionary<string, object> ar = Archive.TakePendingRequest(pageId);
+                res["archiveRequest"] = ar;
+                res["archiveV54"] = true;
+            }
             WriteJson(req, 200, res);
             if (becameReady)
             {
@@ -2402,6 +2459,7 @@ namespace EkspertizaLauncher
                 WriteJson(req, 500, ErrorObject("state_save_failed", failed.Message));
                 return;
             }
+            if (Archive != null && archiveV54Mode) Archive.FailPendingRequest(id, msg);
             WriteJson(req, 200, OkDictionary());
         }
 

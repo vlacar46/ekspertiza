@@ -13,7 +13,7 @@ namespace EkspertizaLauncher
 {
     internal static class Program
     {
-        const string MutexName = "Local\\EkspertizaLauncher.Phase3";
+        static string MutexName = "Local\\EkspertizaLauncher.Phase3";
         static Mutex heldMutex;
 
         [STAThread]
@@ -21,6 +21,12 @@ namespace EkspertizaLauncher
         {
             LauncherInfo.InitTls();
             var opt = ParseArgs(args);
+            if (opt.ContainsKey("instance-id"))
+            {
+                string sid = "";
+                foreach (char ch in (opt["instance-id"] ?? "")) { if (char.IsLetterOrDigit(ch) || ch == '-' || ch == '_') sid += ch; if (sid.Length >= 48) break; }
+                if (sid.Length > 0) MutexName = MutexName + "-" + sid;
+            }
             if (opt.ContainsKey("help") || opt.ContainsKey("h") || opt.ContainsKey("?"))
             {
                 string help = UsageText();
@@ -399,7 +405,15 @@ namespace EkspertizaLauncher
             var migrationServe = new MigrationService(stateDir, cfg.Port, log, opt.ContainsKey("migration-token") ? opt["migration-token"] : null);
             var cameraServe = new CameraIntegrationService(stateDir, cfg.Port, cfg, opt, log);
             var backupServe = new BackupService(stateDir, cfg, opt, log);
-            server.ApiHandler = new CompositeLocalHttpHandler(migrationServe, cameraServe, backupServe);
+            ArchiveService archiveServe = null;
+            if (cfg.ArchiveV54 || opt.ContainsKey("archive-v54") || opt.ContainsKey("archive-dir"))
+            {
+                archiveServe = new ArchiveService(stateDir, cfg, opt, log, backupServe);
+                backupServe.AttachArchive(archiveServe);
+            }
+            server.ApiHandler = archiveServe == null
+                ? new CompositeLocalHttpHandler(migrationServe, cameraServe, backupServe)
+                : new CompositeLocalHttpHandler(migrationServe, cameraServe, backupServe, archiveServe);
             try { server.Start(); }
             catch (LauncherException e)
             {
@@ -477,6 +491,8 @@ namespace EkspertizaLauncher
                 "--webview2-probe <file> / --webview2-test-script <file> / --webview2-test-result <file> / --migration-token <token> : testni hook-ovi\n" +
                 "--camera-token <token> / --bridge-url <http://127.0.0.1:8444> / --bridge-data-dir <folder> / --bridge-token <token> : camera API konfiguracija/test hookovi\n" +
                 "--backup-token <token> / --backup-dir <folder> / --backup-keep <n> / --no-auto-backup / --backup-no-photos / --backup-no-rotate : backup API/test hookovi\n" +
+                "--archive-v54 / --archive-dir <folder> / --archive-tick-ms <n> : v5.4 .ekpz arhivski API/test hookovi (ili config ArchiveV54=true)\n" +
+                "--instance-id <id> : testni hook za odvojen single-instance mutex\n" +
                 "--backup-tick-ms <n> / --backup-session-stale-ms <n> / --backup-timeout-seconds <n> / --backup-upload-timeout-seconds <n> / --backup-validation-delay-ms <n> / --backup-finalize-delay-ms <n> / --backup-list-delay-ms <n> : backup dijagnosticki/test hookovi\n" +
                 "--test-restore-on-ready / --no-auto-tray / --no-tray : launcher test/ponasanje hookovi (tray i restore)\n" +
                 "--launcher-theme light|dark / --launcher-screenshot <png> / --test-open-folder-on-ready / --test-manual-backup-on-ready : launcher GUI prihvatni test hookovi\n" +

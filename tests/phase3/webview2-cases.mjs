@@ -180,7 +180,7 @@ test('Phase 3.3 WebView2: standalone window, runtime, persistent user data outsi
     assert.equal(res.href, 'http://127.0.0.1:8080/');
     assert.equal(res.hasDash, true);
     assert.equal(res.swReady, true, JSON.stringify(res));
-    assert.ok(res.cacheKeys.includes('ekspertiza-v66-20261226-v5.3.1-milestone-abc'), JSON.stringify(res.cacheKeys));
+    assert.ok(res.cacheKeys.includes('ekspertiza-v67-20261226-v5.4.0-retention-archives'), JSON.stringify(res.cacheKeys));
     assert.equal(res.apiCached, false, 'migration API must never be cached by Service Worker');
     assert.equal(pr.windowTitle, 'Ekspertiza');
     assert.equal(pr.windowHasIcon, true);

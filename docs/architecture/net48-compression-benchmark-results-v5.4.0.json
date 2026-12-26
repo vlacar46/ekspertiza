@@ -1,0 +1,772 @@
+{
+  "generatedAtUtc": "2026-12-26T20:34:26.740Z",
+  "purpose": "Phase 1 .NET Framework 4.8 ZIP/Deflate benchmark (System.IO.Compression.ZipArchive Optimal/Fastest + DeflateStream Optimal); all entries round-trip SHA-256 verified",
+  "environment": {
+    "runtime": "4.0.30319.42000",
+    "os": "Microsoft Windows NT 6.2.9200.0",
+    "processorCount": 6,
+    "zipAssembly": "System.IO.Compression, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+    "compiler": "csc.exe 14.8.10001.0 (.NET Framework 4.8 Release 534296)"
+  },
+  "notes": [
+    "ZipArchive CompressionLevel.Optimal maps to zlib default/level-6 style; measured separately from raw DeflateStream Optimal.",
+    "zipBytes includes ZIP headers/central directory for one entry named data.bin.",
+    "Streaming probe measured in a separate process using 64 KiB buffers; peak working set includes baseline process/runtime memory."
+  ],
+  "allRoundTripsPassed": true,
+  "corpus": [
+    {
+      "id": "snap-0-orders",
+      "group": "json-snapshot",
+      "rawBytes": 602,
+      "rawSha256": "fb853085e22fdd275c3363f48872fc2df96bb93e390e7fd1b7ffd9d68c8de32b",
+      "zipOptimal": {
+        "zipBytes": 449,
+        "ratio": 0.7458,
+        "compressMs": 4.7537,
+        "decompressMs": 0.7804,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 457,
+        "ratio": 0.7591,
+        "compressMs": 0.1068,
+        "decompressMs": 0.0652,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 335,
+        "ratio": 0.5565,
+        "compressMs": 0.0784,
+        "decompressMs": 0.0778,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "snap-1-order",
+      "group": "json-snapshot",
+      "rawBytes": 1897,
+      "rawSha256": "1a2d7a09071eb93cf42b7fe32d335bb79613884952e70040eb557f69651d03ab",
+      "zipOptimal": {
+        "zipBytes": 865,
+        "ratio": 0.456,
+        "compressMs": 0.1368,
+        "decompressMs": 0.0835,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 902,
+        "ratio": 0.4755,
+        "compressMs": 0.0916,
+        "decompressMs": 0.1372,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 751,
+        "ratio": 0.3959,
+        "compressMs": 0.0913,
+        "decompressMs": 0.0572,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "snap-100-orders",
+      "group": "json-snapshot",
+      "rawBytes": 128163,
+      "rawSha256": "79cf0d045814144f1767b817572902c50b46c4e821b8e446fc8b03485c867c6f",
+      "zipOptimal": {
+        "zipBytes": 10619,
+        "ratio": 0.0829,
+        "compressMs": 1.9753,
+        "decompressMs": 0.6949,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 15343,
+        "ratio": 0.1197,
+        "compressMs": 2.0897,
+        "decompressMs": 5.2406,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 10505,
+        "ratio": 0.082,
+        "compressMs": 6.118,
+        "decompressMs": 1.6848,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "golden-backup-26k",
+      "group": "json-snapshot",
+      "rawBytes": 26422,
+      "rawSha256": "d20a36a31c9b216feb6f640e8a5d5d543271224ead35baa5f53e51f560921c24",
+      "zipOptimal": {
+        "zipBytes": 4684,
+        "ratio": 0.1773,
+        "compressMs": 0.6303,
+        "decompressMs": 0.301,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 5699,
+        "ratio": 0.2157,
+        "compressMs": 0.3964,
+        "decompressMs": 0.3874,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 4570,
+        "ratio": 0.173,
+        "compressMs": 0.5453,
+        "decompressMs": 0.2584,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "fixture-1000-orders",
+      "group": "json-snapshot",
+      "rawBytes": 1747370,
+      "rawSha256": "2115e081e267e479c5c450a14b5ea2f26bf30e636e1a7523d8b6b2338d77d9d5",
+      "zipOptimal": {
+        "zipBytes": 168831,
+        "ratio": 0.0966,
+        "compressMs": 37.3138,
+        "decompressMs": 12.6923,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 257926,
+        "ratio": 0.1476,
+        "compressMs": 17.5066,
+        "decompressMs": 14.4026,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 168717,
+        "ratio": 0.0966,
+        "compressMs": 46.8976,
+        "decompressMs": 11.6633,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "fixture-10000-orders-tiny-photos",
+      "group": "json-snapshot",
+      "rawBytes": 17869837,
+      "rawSha256": "57013ffbd490fa92bf33d747d9ac1852659fafa9d753bdcb5b98e2e78cdccf54",
+      "zipOptimal": {
+        "zipBytes": 1713314,
+        "ratio": 0.0959,
+        "compressMs": 419.9137,
+        "decompressMs": 306.2662,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 2640283,
+        "ratio": 0.1478,
+        "compressMs": 232.422,
+        "decompressMs": 136.061,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 1713200,
+        "ratio": 0.0959,
+        "compressMs": 355.5086,
+        "decompressMs": 108.3791,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "fixture-10000-metadata-only",
+      "group": "json-snapshot",
+      "rawBytes": 17867577,
+      "rawSha256": "a21b67d55bfeda527b7389f8bbdc9a2aaff3a1542b0abffd9e76ac0795e9d74a",
+      "zipOptimal": {
+        "zipBytes": 1713013,
+        "ratio": 0.0959,
+        "compressMs": 338.5346,
+        "decompressMs": 97.9233,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 2639965,
+        "ratio": 0.1478,
+        "compressMs": 173.6845,
+        "decompressMs": 129.6211,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 1712899,
+        "ratio": 0.0959,
+        "compressMs": 294.5661,
+        "decompressMs": 101.2784,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "snapshot-embedded-jpeg-json",
+      "group": "json-snapshot",
+      "rawBytes": 11199072,
+      "rawSha256": "54243125a3654a1ac889f22c63f9bf9b70d32c0b959b540b473f924174384053",
+      "zipOptimal": {
+        "zipBytes": 8467729,
+        "ratio": 0.7561,
+        "compressMs": 677.9583,
+        "decompressMs": 171.5759,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 8605002,
+        "ratio": 0.7684,
+        "compressMs": 555.5512,
+        "decompressMs": 215.3483,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 8467615,
+        "ratio": 0.7561,
+        "compressMs": 632.3242,
+        "decompressMs": 171.1603,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "unicode-json-text",
+      "group": "text",
+      "rawBytes": 1571558,
+      "rawSha256": "29b48fad2f9466cadbc5838c8adbe301a0aad4752baa909c9e01eba074477b07",
+      "zipOptimal": {
+        "zipBytes": 78618,
+        "ratio": 0.05,
+        "compressMs": 20.139,
+        "decompressMs": 7.2027,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 94942,
+        "ratio": 0.0604,
+        "compressMs": 12.4433,
+        "decompressMs": 7.4831,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 78504,
+        "ratio": 0.05,
+        "compressMs": 13.0629,
+        "decompressMs": 8.2628,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "duplicates-json-lines",
+      "group": "text",
+      "rawBytes": 423000,
+      "rawSha256": "601485bd750c348151cbe0b2443de0eeb4939705c10d2a94be82f787b6af0bc6",
+      "zipOptimal": {
+        "zipBytes": 1899,
+        "ratio": 0.0045,
+        "compressMs": 3.5713,
+        "decompressMs": 2.3547,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 3168,
+        "ratio": 0.0075,
+        "compressMs": 2.224,
+        "decompressMs": 1.4127,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 1785,
+        "ratio": 0.0042,
+        "compressMs": 2.4713,
+        "decompressMs": 2.2232,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "html-print-export",
+      "group": "text",
+      "rawBytes": 222378,
+      "rawSha256": "1a855b0d6b0a7aa7a8f47f1a441a18d6710282da34ff0a88a3c933834011db0c",
+      "zipOptimal": {
+        "zipBytes": 159941,
+        "ratio": 0.7192,
+        "compressMs": 12.1072,
+        "decompressMs": 3.5492,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 163768,
+        "ratio": 0.7364,
+        "compressMs": 10.1364,
+        "decompressMs": 3.9978,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 159827,
+        "ratio": 0.7187,
+        "compressMs": 10.4958,
+        "decompressMs": 3.2431,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "jpeg-12mp-synthetic-test",
+      "group": "media",
+      "rawBytes": 8399162,
+      "rawSha256": "4e67fd7f0eae45c29b2c6ddf7a9c88a1b43d095ab5718d4cdbb5d6eb49d1f298",
+      "zipOptimal": {
+        "zipBytes": 8386398,
+        "ratio": 0.9985,
+        "compressMs": 362.6978,
+        "decompressMs": 129.5912,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 8389476,
+        "ratio": 0.9988,
+        "compressMs": 358.0555,
+        "decompressMs": 133.6018,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 8386284,
+        "ratio": 0.9985,
+        "compressMs": 325.3226,
+        "decompressMs": 129.6277,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "jpeg-13mp-synthetic-test",
+      "group": "media",
+      "rawBytes": 4553893,
+      "rawSha256": "0ef013bd76802dd215fd51c34aafefd035ce0cb011169ee57596bf4bf8cc36cf",
+      "zipOptimal": {
+        "zipBytes": 4527426,
+        "ratio": 0.9942,
+        "compressMs": 203.2102,
+        "decompressMs": 72.8397,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 4522283,
+        "ratio": 0.9931,
+        "compressMs": 208.6397,
+        "decompressMs": 73.0735,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 4527312,
+        "ratio": 0.9942,
+        "compressMs": 184.3685,
+        "decompressMs": 72.1588,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "jpeg-320x240",
+      "group": "media",
+      "rawBytes": 6721,
+      "rawSha256": "06e15353067fc1bfff7c07d82607f2f280b8d7a3c2098fbe062f2603ff75c94c",
+      "zipOptimal": {
+        "zipBytes": 4552,
+        "ratio": 0.6773,
+        "compressMs": 0.2824,
+        "decompressMs": 0.1178,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 4574,
+        "ratio": 0.6806,
+        "compressMs": 0.1965,
+        "decompressMs": 0.1128,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 4438,
+        "ratio": 0.6603,
+        "compressMs": 0.1809,
+        "decompressMs": 0.0995,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "png-icon-192",
+      "group": "media",
+      "rawBytes": 29734,
+      "rawSha256": "ab6960b00f763affb85410566531d44b694a6753808176292d59735762a5e5d6",
+      "zipOptimal": {
+        "zipBytes": 29749,
+        "ratio": 1.0005,
+        "compressMs": 1.0779,
+        "decompressMs": 0.5587,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 29763,
+        "ratio": 1.001,
+        "compressMs": 0.8865,
+        "decompressMs": 0.4338,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 29635,
+        "ratio": 0.9967,
+        "compressMs": 0.8132,
+        "decompressMs": 0.4277,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "png-logo",
+      "group": "media",
+      "rawBytes": 155328,
+      "rawSha256": "bd1cee2f143776ec8f442a9c4a74fab5d49319fc0eb9530ca1fa2976eaec34b6",
+      "zipOptimal": {
+        "zipBytes": 154822,
+        "ratio": 0.9967,
+        "compressMs": 4.9656,
+        "decompressMs": 0.7821,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 154877,
+        "ratio": 0.9971,
+        "compressMs": 5.1387,
+        "decompressMs": 0.7913,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 154708,
+        "ratio": 0.996,
+        "compressMs": 4.591,
+        "decompressMs": 0.8989,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "png-synthetic-raw-deflate",
+      "group": "media",
+      "rawBytes": 786681,
+      "rawSha256": "f25f8a8ee18d1c1d4ed63da71badce151f789239aaea390eaa31753210410af7",
+      "zipOptimal": {
+        "zipBytes": 787035,
+        "ratio": 1.0004,
+        "compressMs": 26.5244,
+        "decompressMs": 2.3977,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 787035,
+        "ratio": 1.0004,
+        "compressMs": 27.097,
+        "decompressMs": 2.3464,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 786921,
+        "ratio": 1.0003,
+        "compressMs": 23.519,
+        "decompressMs": 2.6942,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "pdf-export-fixture",
+      "group": "media",
+      "rawBytes": 206569,
+      "rawSha256": "75872a55076a6d584f1e2072ad4e4a1b02dbf1f7cc2b68d1d7959777f40a9202",
+      "zipOptimal": {
+        "zipBytes": 200939,
+        "ratio": 0.9727,
+        "compressMs": 8.4222,
+        "decompressMs": 1.3142,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 201317,
+        "ratio": 0.9746,
+        "compressMs": 7.1417,
+        "decompressMs": 1.2896,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 200825,
+        "ratio": 0.9722,
+        "compressMs": 6.8625,
+        "decompressMs": 1.2864,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "docx-export-fixture",
+      "group": "office",
+      "rawBytes": 167369,
+      "rawSha256": "4c4130dcabdcca68348b53b1950621f50af594993b3b93bc58b7a559db9df777",
+      "zipOptimal": {
+        "zipBytes": 166066,
+        "ratio": 0.9922,
+        "compressMs": 6.1726,
+        "decompressMs": 0.7574,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 166159,
+        "ratio": 0.9928,
+        "compressMs": 5.3424,
+        "decompressMs": 0.8926,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 165952,
+        "ratio": 0.9915,
+        "compressMs": 4.7175,
+        "decompressMs": 0.8709,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "xlsx-export-fixture",
+      "group": "office",
+      "rawBytes": 37436,
+      "rawSha256": "0e2c300c4d5e0fff5f087ca8e5c9588b81cbf97b622ec9a6a9bfe046025f4c6b",
+      "zipOptimal": {
+        "zipBytes": 7783,
+        "ratio": 0.2079,
+        "compressMs": 0.9348,
+        "decompressMs": 0.355,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 8872,
+        "ratio": 0.237,
+        "compressMs": 0.5026,
+        "decompressMs": 0.505,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 7669,
+        "ratio": 0.2049,
+        "compressMs": 0.8853,
+        "decompressMs": 0.4219,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "random-1mb",
+      "group": "incompressible",
+      "rawBytes": 1048576,
+      "rawSha256": "1d6fbb88d770b5a1e1c5c5b82848eb9fc31f8028447a456a3d30390af8a74115",
+      "zipOptimal": {
+        "zipBytes": 1049010,
+        "ratio": 1.0004,
+        "compressMs": 37.4615,
+        "decompressMs": 3.1847,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 1049010,
+        "ratio": 1.0004,
+        "compressMs": 38.3227,
+        "decompressMs": 3.3322,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 1048896,
+        "ratio": 1.0003,
+        "compressMs": 33.4118,
+        "decompressMs": 3.1181,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "truncated-jpeg-200k",
+      "group": "corrupt-or-truncated",
+      "rawBytes": 204800,
+      "rawSha256": "03acc7c71de4d8a7b99a3800c1ead3f695122253facb29338c3f59faa6585f16",
+      "zipOptimal": {
+        "zipBytes": 204443,
+        "ratio": 0.9983,
+        "compressMs": 8.2452,
+        "decompressMs": 3.0912,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 204537,
+        "ratio": 0.9987,
+        "compressMs": 8.5006,
+        "decompressMs": 2.977,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 204329,
+        "ratio": 0.9977,
+        "compressMs": 7.7877,
+        "decompressMs": 3.1589,
+        "roundTripSha256": true
+      }
+    },
+    {
+      "id": "truncated-pdf-50k",
+      "group": "corrupt-or-truncated",
+      "rawBytes": 51200,
+      "rawSha256": "1be350779280da8eb2da214cc9c28c0283dcb8cbd897077f03d11691b5e75ee6",
+      "zipOptimal": {
+        "zipBytes": 46905,
+        "ratio": 0.9161,
+        "compressMs": 1.7086,
+        "decompressMs": 0.6169,
+        "roundTripSha256": true
+      },
+      "zipFastest": {
+        "zipBytes": 47203,
+        "ratio": 0.9219,
+        "compressMs": 1.7971,
+        "decompressMs": 0.637,
+        "roundTripSha256": true
+      },
+      "rawDeflateOptimal": {
+        "bytes": 46791,
+        "ratio": 0.9139,
+        "compressMs": 1.6602,
+        "decompressMs": 0.6859,
+        "roundTripSha256": true
+      }
+    }
+  ],
+  "streamingZipOptimal": [
+    {
+      "totalBytes": 16777216,
+      "zipBytes": 49010,
+      "ratio": 0.0029,
+      "compressMs": 180.8153,
+      "decompressMs": 90.1594,
+      "throughputMBs": 88.4881,
+      "roundTripSha256": true,
+      "managedBeforeBytes": 184144,
+      "managedAfterBytes": 356368,
+      "peakWorkingSetBytes": 26042368
+    },
+    {
+      "totalBytes": 67108864,
+      "zipBytes": 195485,
+      "ratio": 0.0029,
+      "compressMs": 708.1479,
+      "decompressMs": 349.4716,
+      "throughputMBs": 90.3766,
+      "roundTripSha256": true,
+      "managedBeforeBytes": 579600,
+      "managedAfterBytes": 866512,
+      "peakWorkingSetBytes": 26218496
+    },
+    {
+      "totalBytes": 134217728,
+      "zipBytes": 390785,
+      "ratio": 0.0029,
+      "compressMs": 1430.6052,
+      "decompressMs": 691.0078,
+      "throughputMBs": 89.4726,
+      "roundTripSha256": true,
+      "managedBeforeBytes": 580384,
+      "managedAfterBytes": 1014752,
+      "peakWorkingSetBytes": 26218496
+    }
+  ],
+  "nodeDeflateRaw6Comparison": {
+    "snap-0-orders": {
+      "nodeRawBytes": 602,
+      "nodeDeflate6Bytes": 338
+    },
+    "snap-1-order": {
+      "nodeRawBytes": 1897,
+      "nodeDeflate6Bytes": 762
+    },
+    "snap-100-orders": {
+      "nodeRawBytes": 128163,
+      "nodeDeflate6Bytes": 10507
+    },
+    "golden-backup-26k": {
+      "nodeRawBytes": 26422,
+      "nodeDeflate6Bytes": 4559
+    },
+    "fixture-1000-orders": {
+      "nodeRawBytes": 1747370,
+      "nodeDeflate6Bytes": 166130
+    },
+    "fixture-10000-orders-tiny-photos": {
+      "nodeRawBytes": 17869837,
+      "nodeDeflate6Bytes": 1687128
+    },
+    "fixture-10000-metadata-only": {
+      "nodeRawBytes": 17867577,
+      "nodeDeflate6Bytes": 1686837
+    },
+    "snapshot-embedded-jpeg-json": {
+      "nodeRawBytes": 11199072,
+      "nodeDeflate6Bytes": 8415106
+    },
+    "unicode-json-text": {
+      "nodeRawBytes": 1571558,
+      "nodeDeflate6Bytes": 76900
+    },
+    "duplicates-json-lines": {
+      "nodeRawBytes": 423000,
+      "nodeDeflate6Bytes": 1785
+    },
+    "html-print-export": {
+      "nodeRawBytes": 223377,
+      "nodeDeflate6Bytes": 159120
+    },
+    "jpeg-12mp-synthetic-test": {
+      "nodeRawBytes": 8399162,
+      "nodeDeflate6Bytes": 8382988
+    },
+    "jpeg-13mp-synthetic-test": {
+      "nodeRawBytes": 4553893,
+      "nodeDeflate6Bytes": 4527389
+    },
+    "jpeg-320x240": {
+      "nodeRawBytes": 6721,
+      "nodeDeflate6Bytes": 4446
+    },
+    "png-icon-192": {
+      "nodeRawBytes": 29734,
+      "nodeDeflate6Bytes": 29634
+    },
+    "png-logo": {
+      "nodeRawBytes": 155328,
+      "nodeDeflate6Bytes": 154730
+    },
+    "png-synthetic-raw-deflate": {
+      "nodeRawBytes": 786681,
+      "nodeDeflate6Bytes": 786926
+    },
+    "pdf-export-fixture": {
+      "nodeRawBytes": 206569,
+      "nodeDeflate6Bytes": 200916
+    },
+    "docx-export-fixture": {
+      "nodeRawBytes": 167369,
+      "nodeDeflate6Bytes": 165986
+    },
+    "xlsx-export-fixture": {
+      "nodeRawBytes": 37436,
+      "nodeDeflate6Bytes": 7705
+    },
+    "random-1mb": {
+      "nodeRawBytes": 1048576,
+      "nodeDeflate6Bytes": 1048901
+    },
+    "truncated-jpeg-200k": {
+      "nodeRawBytes": 204800,
+      "nodeDeflate6Bytes": 204259
+    },
+    "truncated-pdf-50k": {
+      "nodeRawBytes": 51200,
+      "nodeDeflate6Bytes": 46837
+    }
+  }
+}

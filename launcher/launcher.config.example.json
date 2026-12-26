@@ -15,5 +15,6 @@
   "AutoBackup": true,
   "BackupKeep": 30,
   "BackupIncludePhotos": true,
-  "BackupAutoRotate": true
+  "BackupAutoRotate": true,
+  "ArchiveV54": true
 }
