@@ -89,7 +89,7 @@ function Test-InstallerVariant {
         if ($ExpectedVersion) {
             $v = Get-Content -LiteralPath (Join-Path $installDir 'app\version.json') -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($v.version -ne $ExpectedVersion) { Fail "Installed version mismatch: $($v.version) != $ExpectedVersion" }
-            if ($v.releaseId -ne '2026.12.25-backup1') { Fail "releaseId mismatch: $($v.releaseId)" }
+            if ($v.releaseId -ne '2026.12.26-milestone-abc') { Fail "releaseId mismatch: $($v.releaseId)" }
         }
         $res.steps += "installed to $installDir; required files verified"
 
@@ -140,12 +140,12 @@ try {
     $guid2 = [Guid]::NewGuid().ToString().ToUpperInvariant()
     $tests = @(
         @{
-            Name = 'combined'; IssSource = (Join-Path $StageDir 'Ekspertiza-5.3.0.iss');
+            Name = 'combined'; IssSource = (Join-Path $StageDir 'Ekspertiza-5.3.1.iss');
             OldAppId = '{{A4AE88B7-92A1-47CD-9371-C7DA28BB97F2}'; NewAppId = ('{{' + $guid1 + '}');
-            OldOut = 'OutputBaseFilename=Ekspertiza-5.3.0-Setup'; NewOut = 'OutputBaseFilename=Ekspertiza-InstallerTest-Setup';
+            OldOut = 'OutputBaseFilename=Ekspertiza-5.3.1-Setup'; NewOut = 'OutputBaseFilename=Ekspertiza-InstallerTest-Setup';
             OldRun = 'ValueName: "EkspertizaCameraBridge"'; NewRun = 'ValueName: "EkspertizaCameraBridgeInstallerTest"';
             RequiredFiles = @('EkspertizaLauncher.exe', 'app\index.html', 'app\version.json', 'app\js\app.js', 'app\js\storage.js', 'app\ui\camera.js', 'app\ui\migration.js', 'app\sw.js', 'app\style.css', 'Microsoft.Web.WebView2.Core.dll', 'WebView2Loader.dll', 'launcher.config.json', 'Bridge\EkspertizaCameraBridge.exe', 'Bridge\README.txt', 'Bridge\assets\ekspertiza_logo.png');
-            ExpectedVersion = '5.3.0'
+            ExpectedVersion = '5.3.1'
         },
         @{
             Name = 'bridge'; IssSource = (Join-Path $StageDir 'EkspertizaCameraBridge-1.1.0.iss');

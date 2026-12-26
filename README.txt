@@ -1,8 +1,8 @@
 EKSPERTIZA v14
 Pokretanje: otvorite index.html (za offline rad / instalaciju kao aplikaciju služiti preko http, npr. "python -m http.server").
 data/dokument_tekstovi.js  svi tekstovi dokumenata, granice, redosled sekcija
-data/baza_tekstova.js      šabloni mišljenja (editor: data/editortekstova.html)
-data/baza_akumulatora.js   modeli akumulatora (editor: data/editorakumulatora.html)
+data/baza_tekstova.js      šabloni mišljenja
+data/baza_akumulatora.js   modeli akumulatora
 js/app.js                  forma, proračuni, pretraga, istorija, izvoz
 js/generator_*.js, opravdana.js  Word/PDF generatori
 

@@ -10,10 +10,18 @@
 (function () {
   var TOKEN_KEY = 'eksp_backup_token';
   var token = '';
+  var pageId = '';
+  try {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') pageId = window.crypto.randomUUID();
+    else pageId = 'page-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  } catch (e) {
+    pageId = 'page-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
   var restoreRequested = false;
   var paused = false;
   var busy = false;
   var polling = false;
+  var heartbeatBusy = false;
   var started = false;
   var restoreHandled = false;
   var timer = null;
@@ -61,7 +69,7 @@
   }
 
   function headers(extra) {
-    var h = { 'X-Backup-Token': token };
+    var h = { 'X-Backup-Token': token, 'X-Backup-Page': pageId };
     if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) h[k] = extra[k];
     return h;
   }
@@ -122,15 +130,17 @@
   async function ready() {
     if (!token) return;
     try {
-      await request('/api/backup/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      await request('/api/backup/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageId: pageId }) });
     } catch (e) {}
   }
 
   async function heartbeat() {
-    if (!token || !started) return;
+    if (!token || !started || heartbeatBusy) return;
+    heartbeatBusy = true;
     try {
-      await request('/api/backup/heartbeat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    } catch (e) {}
+      await request('/api/backup/heartbeat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageId: pageId }) });
+    } catch (e) {
+    } finally { heartbeatBusy = false; }
   }
 
   function notifyUnavailable() {
@@ -144,12 +154,17 @@
         keepalive: true,
         cache: 'no-store',
         headers: headers({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ reason: 'Aplikaciona stranica je zatvorena.' })
+        body: JSON.stringify({ reason: 'Aplikaciona stranica je zatvorena.', pageId: pageId })
       }).catch(function () {});
     } catch (e) {}
   }
 
   window.addEventListener('pagehide', notifyUnavailable);
+  window.addEventListener('pageshow', function () { heartbeat(); if (started) poll(); });
+  window.addEventListener('focus', function () { heartbeat(); if (started) poll(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { heartbeat(); if (started) poll(); }
+  });
 
   function handleRestoreIntent() {
     if (!restoreRequested || restoreHandled) return;
@@ -175,6 +190,28 @@
         }, 180);
       } catch (e) {}
     }, 0);
+  }
+
+  function openRestore() {
+    restoreRequested = true;
+    restoreHandled = false;
+    if (started) handleRestoreIntent();
+    else {
+      try { if (window.EkspertizaAppReady) onAppReady(); } catch (e) {}
+    }
+    return true;
+  }
+
+  async function notifyRestored() {
+    if (!token) return false;
+    try {
+      var r = await request('/api/backup/restored', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      return !!(r.res && r.res.ok && r.json && r.json.ok);
+    } catch (e) { return false; }
   }
 
   function startPolling() {
@@ -214,12 +251,16 @@
 
   window.EkspertizaBackupAgent = {
     active: !!token,
+    pageId: pageId,
     restoreRequested: restoreRequested,
     pause: function () { paused = true; },
     resume: function () { paused = false; poll(); },
     pollNow: function () { return poll(); },
     readyNow: function () { return ready(); },
+    heartbeatNow: function () { return heartbeat(); },
     runNow: function () { return poll(); },
+    openRestore: openRestore,
+    notifyRestored: notifyRestored,
     _tokenLoaded: function () { return !!token; },
     _started: function () { return started; }
   };

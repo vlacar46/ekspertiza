@@ -405,9 +405,10 @@ namespace EkspertizaLauncher
             {
                 if (e.Code == "port-in-use" && ProbeExistingApp(cfg.Port))
                 {
-                    var ex = Ok("existing-app-server", "Aplikacija već radi na portu " + cfg.Port + " preko postojećeg lokalnog servera (npr. x.bat). Launcher nije pokrenuo drugi server.");
+                    var ex = Ok("existing-app-server", "Aplikacija već radi na portu " + cfg.Port + " preko postojećeg lokalnog servera (npr. x.bat). Launcher nije pokrenuo drugi server. Backup API nije dostupan u ovom režimu; pokrenite Ekspertizu preko launcher-a za automatski backup.");
                     ex["url"] = "http://127.0.0.1:" + cfg.Port + "/"; ex["port"] = (long)cfg.Port;
                     ex["installedVersion"] = vi.Found ? vi.Version : "0.0.0"; ex["mode"] = mode;
+                    ex["backupAvailable"] = false; ex["externalServerMode"] = true;
                     return Finish(opt, ex, 0);
                 }
                 throw;
@@ -438,7 +439,13 @@ namespace EkspertizaLauncher
             if (!created)
             {
                 heldMutex.Dispose(); heldMutex = null;
+                if (LauncherIpc.TrySend(stateDir, "open-app", 1800))
+                {
+                    log.Info("Launcher already running; activation sent to existing instance to open/activate the WebView2 application only.");
+                    return 0;
+                }
                 string url = "http://127.0.0.1:" + cfg.Port + "/";
+                log.Warn("Launcher already running but IPC activation was unavailable; showing existing-instance notice.");
                 MessageBox.Show("Ekspertiza launcher je već pokrenut.\nAplikacija radi na:\n" + url + "\n\nOtvorite je iz launcher prozora dugmetom \"Otvori aplikaciju\" ili ručno u pregledaču.", "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 0;
             }
@@ -470,7 +477,11 @@ namespace EkspertizaLauncher
                 "--webview2-probe <file> / --webview2-test-script <file> / --webview2-test-result <file> / --migration-token <token> : testni hook-ovi\n" +
                 "--camera-token <token> / --bridge-url <http://127.0.0.1:8444> / --bridge-data-dir <folder> / --bridge-token <token> : camera API konfiguracija/test hookovi\n" +
                 "--backup-token <token> / --backup-dir <folder> / --backup-keep <n> / --no-auto-backup / --backup-no-photos / --backup-no-rotate : backup API/test hookovi\n" +
-                "--backup-tick-ms <n> / --backup-session-stale-ms <n> / --backup-validation-delay-ms <n> / --backup-finalize-delay-ms <n> : backup dijagnosticki/test hookovi\n" +
+                "--backup-tick-ms <n> / --backup-session-stale-ms <n> / --backup-timeout-seconds <n> / --backup-upload-timeout-seconds <n> / --backup-validation-delay-ms <n> / --backup-finalize-delay-ms <n> / --backup-list-delay-ms <n> : backup dijagnosticki/test hookovi\n" +
+                "--test-restore-on-ready / --no-auto-tray / --no-tray : launcher test/ponasanje hookovi (tray i restore)\n" +
+                "--launcher-theme light|dark / --launcher-screenshot <png> / --test-open-folder-on-ready / --test-manual-backup-on-ready : launcher GUI prihvatni test hookovi\n" +
+                "--webview2-test-minimize-ms <n> / --webview2-test-restore-ms <n> : testni hook za minimizirani WebView2\n" +
+                "--webview2-test-process-failed-ms <n> / --webview2-test-process-failed-kind <kind> : testni hook za ProcessFailed\n" +
                 "--external-browser : pokreni aplikaciju u podrazumevanom pregledaču umesto WebView2 prozora\n" +
                 "--no-startup-update : preskoči proveru ažuriranja pre pokretanja (testno/dijagnostički)\n" +
                 "--serve            : samo lokalni server (za testove/headless), bez GUI\n" +

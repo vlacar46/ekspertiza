@@ -1,15 +1,15 @@
-EKSPERTIZA 5.3.0 + EKSPERTIZA CAMERA BRIDGE 1.1.0 — UPUTSTVO ZA INSTALACIJU I PRVO UPARIVANJE
+EKSPERTIZA 5.3.1 + EKSPERTIZA CAMERA BRIDGE 1.1.0 — UPUTSTVO ZA INSTALACIJU I PRVO UPARIVANJE
 ==========================================================================================
 
 SADRZAJ PAKETA
 --------------
-- Ekspertiza-5.3.0-Setup.exe
-  Preporuceni kombinovani per-user installer: Ekspertiza 5.3.0 + Ekspertiza Camera Bridge 1.1.0.
+- Ekspertiza-5.3.1-Setup.exe
+  Preporuceni kombinovani per-user installer: Ekspertiza 5.3.1 + Ekspertiza Camera Bridge 1.1.0.
 - EkspertizaCameraBridge-1.1.0-Setup.exe
   Samostalni installer samo za Bridge (ako Ekspertizu vec instalirate/azurirate odvojeno).
 - EkspertizaCameraBridge-1.1.0-win-x64.zip
   Prenosna (portable) verzija Bridge-a (self-contained single-file EXE + assets + README).
-- Ekspertiza-5.3.0.zip
+- Ekspertiza-5.3.1.zip
   Samo web aplikacija Ekspertize (produkcijski fajlovi, bez launcher-a i bez podataka).
 - android\EkspertizaCamera-1.0.0-debug-installable.apk
   Instalabilan testni APK (debug potpis, isti kao ranije testirani Android 1.0.0).
@@ -17,13 +17,13 @@ SADRZAJ PAKETA
   Release build APK bez potpisa; potpisati sopstvenim produkcionim kljucem po android\SIGNING-README.txt.
 - android\sign-release-apk.ps1, android\SIGNING-README.txt
   Skripta i uputstvo za finalno Android potpisivanje (bez izmisljanja produkcijskog kljuca).
-- FINAL-CAMERA-REPORT.md, SHA256SUMS.txt
-  Zavrsni izvestaj i SHA-256 svih isporucenih fajlova.
+- SHA256SUMS.txt
+  SHA-256 svih isporucenih fajlova.
 
 PRE INSTALACIJE
 ---------------
 1. Proverite SHA-256 fajlova (PowerShell):
-   Get-FileHash .\Ekspertiza-5.3.0-Setup.exe -Algorithm SHA256
+   Get-FileHash .\Ekspertiza-5.3.1-Setup.exe -Algorithm SHA256
    Uporedite sa SHA256SUMS.txt.
 2. Zatvorite postojece Ekspertiza prozore i Bridge (desni klik na tray ikonu -> Izlaz).
 3. Za Android: ako jos nemate instaliranu Ekspertiza Camera 1.0.0, instalirajte
@@ -32,15 +32,15 @@ PRE INSTALACIJE
 
 INSTALACIJA (KOMBINOVANI INSTALLER — PREPORUCENO)
 -------------------------------------------------
-1. Pokrenite Ekspertiza-5.3.0-Setup.exe (per-user, ne trazi administratorska prava).
+1. Pokrenite Ekspertiza-5.3.1-Setup.exe (per-user, ne trazi administratorska prava).
 2. Podrazumevani folder: %LOCALAPPDATA%\Programs\Ekspertiza
-   Ako vec imate Ekspertizu 5.1.x/5.2.x u tom folderu, installer radi nadogradnju programskih fajlova;
+   Ako vec imate Ekspertizu 5.1.x/5.2.x/5.3.x u tom folderu, installer radi nadogradnju programskih fajlova;
    IndexedDB podaci, fotografije, podesavanja, backup-i, Bridge originali i adapter token se NE brisu.
 3. Ostavite ukljucenu opciju "Automatski pokreni Ekspertiza Camera Bridge pri prijavi korisnika"
    (HKCU Run). Opciono izaberite Desktop precicu.
 4. Zavrsite instalaciju. Po potrebi pokrenite "Ekspertiza Camera Bridge" iz Start menija
    (ili sacekajte prvu prijavu na Windows ako je autostart izabran).
-5. Pokrenite "Ekspertiza 5.3.0" iz Start menija. Launcher pokrece lokalni server na
+5. Pokrenite "Ekspertiza 5.3.1" iz Start menija. Launcher pokrece lokalni server na
    http://127.0.0.1:8080/ i WebView2 prozor, i automatski povezuje stranicu sa Bridge-om.
 
 SAMOSTALNI BRIDGE INSTALLER
@@ -106,11 +106,11 @@ NADOGRADNJA
   zamenjuju; %LOCALAPPDATA%\EkspertizaLauncher i %LOCALAPPDATA%\EkspertizaCameraBridgePoC
   ostaju netaknuti. Zatvorite Ekspertizu i Bridge pre instalacije.
 - Ekspertiza launcher i dalje proverava potpisana azuriranja sa podesene javne adrese; lokalno
-  instalirana verzija 5.3.0 je novija od objavljene 5.2.0 i nece se sama downgrade-ovati.
+  instalirana verzija 5.3.1 je novija od prethodno objavljene 5.3.0 i nece se sama downgrade-ovati.
 
 DEINSTALACIJA
 -------------
-- Iz Windows podesavanja "Instalirane aplikacije" uklonite "Ekspertiza 5.3.0 + Ekspertiza Camera
+- Iz Windows podesavanja "Instalirane aplikacije" uklonite "Ekspertiza 5.3.1 + Ekspertiza Camera
   Bridge 1.1.0" (ili pokrenite unins000.exe u folderu instalacije).
 - Deinstalacija brise samo programske fajlove, Start/Desktop precice i HKCU Run autostart unos.
   NE brise %LOCALAPPDATA%\EkspertizaLauncher ni %LOCALAPPDATA%\EkspertizaCameraBridgePoC.
@@ -121,6 +121,9 @@ BEZBEDNOSNE NAPOMENE
 --------------------
 - Ne delite %LOCALAPPDATA%\EkspertizaCameraBridgePoC niti adapter.token; Bridge prihvata adapter
   API samo sa 127.0.0.1 i vazecim tokenom, a /admin i /api/camera samo sa loopbacka i tokenom.
-- Exe fajlovi u ovom paketu nisu komercijalno code-signed (nema sertifikata izdavaoca). Ako
-  Windows SmartScreen upozori, proverite SHA-256 iz SHA256SUMS.txt pre pokretanja.
+- Exe fajlovi u ovom paketu nisu komercijalno code-signed (nema sertifikata izdavaca); odluka
+  je dokumentovana u CODE-SIGNING.json u release folderu. Ako Windows SmartScreen upozori,
+  proverite SHA-256 iz SHA256SUMS.txt pre pokretanja. Provera potpisa (kada je potpis prisutan):
+  Get-AuthenticodeSignature .\Ekspertiza-5.3.1-Setup.exe
+  Ocekivano za ovo izdanje: Status = NotSigned; za buduce potpisano izdanje Status = Valid.
 - Ovaj paket ne objavljuje nista na GitHub; release feed ostaje postojeci javni feed Ekspertize.

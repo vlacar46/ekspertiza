@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-Builds the local Ekspertiza 5.3.0 + Ekspertiza Camera Bridge 1.1.0 release artifacts
+Builds the local Ekspertiza 5.3.1 + Ekspertiza Camera Bridge 1.1.0 release artifacts
 from a clean staging copy. Does NOT publish to GitHub, does NOT touch any installed
 Ekspertiza/Bridge data folder and never runs the installed applications.
 #>
@@ -10,7 +10,11 @@ param(
     [string]$CameraDir = '',
     [string]$StageDir = '',
     [string]$OutDir = '',
-    [string]$ReportPath = ''
+    [string]$ReportPath = '',
+    [string]$SignThumbprint = '',
+    [string]$SignToolPath = '',
+    [string]$TimestampUrl = 'http://timestamp.digicert.com',
+    [switch]$RequireCodeSignature
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,11 +22,58 @@ Set-StrictMode -Version Latest
 function Fail([string]$m) { throw $m }
 function Get-Sha256([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
 
+function Resolve-SignTool {
+    if (-not [string]::IsNullOrWhiteSpace($SignToolPath)) {
+        if (-not (Test-Path -LiteralPath $SignToolPath -PathType Leaf)) { Fail "signtool.exe not found: $SignToolPath" }
+        return $SignToolPath
+    }
+    $cmd = Get-Command 'signtool.exe' -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source) { return $cmd.Source }
+    $roots = @('C:\Program Files (x86)\Windows Kits\10\bin', 'C:\Program Files\Windows Kits\10\bin')
+    foreach ($root in $roots) {
+        if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
+        $found = Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | ForEach-Object {
+            Join-Path $_.FullName 'x64\signtool.exe'
+        } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        if ($found) { return $found }
+    }
+    return ''
+}
+
+function Get-AuthenticodeState([string]$file) {
+    $sig = Get-AuthenticodeSignature -LiteralPath $file
+    $signer = ''
+    if ($sig.SignerCertificate) { $signer = $sig.SignerCertificate.Subject }
+    $ts = ''
+    if ($sig.TimeStamperCertificate) { $ts = $sig.TimeStamperCertificate.Subject }
+    return [ordered]@{
+        file = $file
+        status = [string]$sig.Status
+        statusMessage = [string]$sig.StatusMessage
+        signer = $signer
+        timestampSigner = $ts
+    }
+}
+
+function Sign-AndVerify([string]$file) {
+    if ([string]::IsNullOrWhiteSpace($SignThumbprint)) {
+        return Get-AuthenticodeState $file
+    }
+    $tool = Resolve-SignTool
+    if (-not $tool) { Fail 'Code signing requested (-SignThumbprint) but signtool.exe was not found. Pass -SignToolPath or install Windows SDK.' }
+    Write-Host "Signing $file ..."
+    & $tool sign /sha1 $SignThumbprint /fd SHA256 /tr $TimestampUrl /td SHA256 $file | Out-Host
+    if ($LASTEXITCODE -ne 0) { Fail "Authenticode signing failed ($LASTEXITCODE): $file" }
+    $state = Get-AuthenticodeState $file
+    if ($state.status -ne 'Valid') { Fail "Authenticode signature verification failed: $file (Status=$($state.status): $($state.statusMessage))" }
+    return $state
+}
+
 # Defaults are repository-relative; release outputs go outside the repository unless explicitly overridden.
 if ([string]::IsNullOrWhiteSpace($WorkDir)) { $WorkDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 if ([string]::IsNullOrWhiteSpace($CameraDir)) { $CameraDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
-if ([string]::IsNullOrWhiteSpace($StageDir)) { $StageDir = Join-Path ([IO.Path]::GetTempPath()) 'Ekspertiza-Camera-5.3.0-Staging' }
-if ([string]::IsNullOrWhiteSpace($OutDir)) { $OutDir = Join-Path ([IO.Path]::GetTempPath()) 'Ekspertiza-Camera-5.3.0-Release' }
+if ([string]::IsNullOrWhiteSpace($StageDir)) { $StageDir = Join-Path ([IO.Path]::GetTempPath()) 'Ekspertiza-Camera-5.3.1-Staging' }
+if ([string]::IsNullOrWhiteSpace($OutDir)) { $OutDir = Join-Path ([IO.Path]::GetTempPath()) 'Ekspertiza-Camera-5.3.1-Release' }
 
 $dotnet = Join-Path $env:USERPROFILE '.dotnet\dotnet.exe'
 if (-not (Test-Path -LiteralPath $dotnet -PathType Leaf)) { Fail "dotnet SDK not found: $dotnet" }
@@ -31,6 +82,9 @@ if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) { Fail "Inno Setup 7 ISC
 foreach ($p in @($WorkDir, $CameraDir)) { if (-not (Test-Path -LiteralPath $p -PathType Container)) { Fail "Missing path: $p" } }
 if (Test-Path -LiteralPath $StageDir) { Fail "Staging directory already exists (refusing to reuse/overwrite): $StageDir" }
 if (Test-Path -LiteralPath $OutDir) { Fail "Release output directory already exists (refusing to overwrite): $OutDir" }
+if ($RequireCodeSignature -and [string]::IsNullOrWhiteSpace($SignThumbprint)) {
+    Fail 'Code signature is required (-RequireCodeSignature) but no commercial certificate thumbprint was provided (-SignThumbprint).'
+}
 
 Write-Host '=== Build release staging ==='
 Write-Host "Work:     $WorkDir"
@@ -61,29 +115,75 @@ try {
     Write-Host 'Preparing clean release staging copy...'
     & node (Join-Path $CameraDir 'packaging\prepare-staging.mjs') --work $WorkDir --staging $StageDir --bridge $tmpPublish
     if ($LASTEXITCODE -ne 0) { Fail "Staging preparation failed ($LASTEXITCODE)" }
+
+    # Verify combined installer contains Launcher + app + Bridge in one Setup EXE specification.
+    foreach ($rel in @('Ekspertiza\EkspertizaLauncher.exe', 'Ekspertiza\app\index.html', 'Ekspertiza\app\version.json', 'Ekspertiza\launcher.config.json', 'Bridge\EkspertizaCameraBridge.exe', 'Ekspertiza-5.3.1.iss')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $StageDir $rel) -PathType Leaf)) { Fail "Staging missing required combined-installer input: $rel" }
+    }
+    $combinedIss = Get-Content -LiteralPath (Join-Path $StageDir 'Ekspertiza-5.3.1.iss') -Raw -Encoding UTF8
+    foreach ($needle in @('Source: "Ekspertiza\EkspertizaLauncher.exe"', 'Source: "Ekspertiza\app\*"', 'Source: "Bridge\EkspertizaCameraBridge.exe"')) {
+        if (-not $combinedIss.Contains($needle)) { Fail "Combined installer spec does not include required payload: $needle" }
+    }
+    Write-Host 'Combined installer spec includes Launcher + app + Bridge payload.'
 } finally {
     if (Test-Path -LiteralPath $tmpPublish) { Remove-Item -LiteralPath $tmpPublish -Recurse -Force -ErrorAction SilentlyContinue }
 }
+
+# Optional Authenticode signing of installed executables BEFORE packaging into the installer.
+$stagedLauncher = Join-Path $StageDir 'Ekspertiza\EkspertizaLauncher.exe'
+$stagedBridge = Join-Path $StageDir 'Bridge\EkspertizaCameraBridge.exe'
+$launcherSignState = Sign-AndVerify $stagedLauncher
+$bridgeSignState = Sign-AndVerify $stagedBridge
 
 # 4) Compile Windows installers with pinned Inno Setup (never execute them here).
 Write-Host 'Compiling installers...'
 Push-Location $StageDir
 try {
-    & $iscc /Q (Join-Path $StageDir 'Ekspertiza-5.3.0.iss') | Out-Host
+    & $iscc /Q (Join-Path $StageDir 'Ekspertiza-5.3.1.iss') | Out-Host
     if ($LASTEXITCODE -ne 0) { Fail "Combined installer compile failed ($LASTEXITCODE)" }
     & $iscc /Q (Join-Path $StageDir 'EkspertizaCameraBridge-1.1.0.iss') | Out-Host
     if ($LASTEXITCODE -ne 0) { Fail "Bridge installer compile failed ($LASTEXITCODE)" }
 } finally { Pop-Location }
 
-$combinedSetup = Join-Path $StageDir 'out\Ekspertiza-5.3.0-Setup.exe'
+$combinedSetup = Join-Path $StageDir 'out\Ekspertiza-5.3.1-Setup.exe'
 $bridgeSetup = Join-Path $StageDir 'out\EkspertizaCameraBridge-1.1.0-Setup.exe'
 foreach ($p in @($combinedSetup, $bridgeSetup)) { if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { Fail "Expected installer missing: $p" } }
+$combinedSignState = Sign-AndVerify $combinedSetup
+$bridgeSetupSignState = Sign-AndVerify $bridgeSetup
 
 # 5) Assemble release folder.
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
-Copy-Item -LiteralPath $combinedSetup -Destination (Join-Path $OutDir 'Ekspertiza-5.3.0-Setup.exe')
+Copy-Item -LiteralPath $combinedSetup -Destination (Join-Path $OutDir 'Ekspertiza-5.3.1-Setup.exe')
 Copy-Item -LiteralPath $bridgeSetup -Destination (Join-Path $OutDir 'EkspertizaCameraBridge-1.1.0-Setup.exe')
-Copy-Item -LiteralPath (Join-Path $StageDir 'Ekspertiza-5.3.0.zip') -Destination (Join-Path $OutDir 'Ekspertiza-5.3.0.zip')
+Copy-Item -LiteralPath (Join-Path $StageDir 'Ekspertiza-5.3.1.zip') -Destination (Join-Path $OutDir 'Ekspertiza-5.3.1.zip')
+
+# Verify Authenticode state of the final copied installers and record signing decision/result.
+$outCombinedSetup = Join-Path $OutDir 'Ekspertiza-5.3.1-Setup.exe'
+$outBridgeSetup = Join-Path $OutDir 'EkspertizaCameraBridge-1.1.0-Setup.exe'
+$finalCombinedSign = Get-AuthenticodeState $outCombinedSetup
+$finalBridgeSign = Get-AuthenticodeState $outBridgeSetup
+if (-not [string]::IsNullOrWhiteSpace($SignThumbprint)) {
+    if ($finalCombinedSign.status -ne 'Valid') { Fail "Final combined installer signature is not valid: $($finalCombinedSign.status)" }
+    if ($finalBridgeSign.status -ne 'Valid') { Fail "Final Bridge installer signature is not valid: $($finalBridgeSign.status)" }
+} elseif ($finalCombinedSign.status -eq 'Valid' -or $finalBridgeSign.status -eq 'Valid') {
+    Fail 'Unexpected existing signature without -SignThumbprint; re-verify release signing procedure.'
+} else {
+    Write-Warning 'Code signing not configured (-SignThumbprint missing): installers and EXEs are UNSIGNED; SmartScreen warning expected. This must be recorded in the release report.'
+}
+$signingDecision = 'unsigned-no-commercial-certificate'
+if (-not [string]::IsNullOrWhiteSpace($SignThumbprint)) { $signingDecision = 'commercial-authenticode-signed' }
+$signingRecord = [ordered]@{
+    generatedAtUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+    decision = $signingDecision
+    requireCodeSignature = [bool]$RequireCodeSignature
+    certificateThumbprint = $SignThumbprint
+    timestampUrl = $TimestampUrl
+    launcher = $launcherSignState
+    bridge = $bridgeSignState
+    combinedInstaller = $finalCombinedSign
+    bridgeInstaller = $finalBridgeSign
+}
+$signingRecord | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $OutDir 'CODE-SIGNING.json') -Encoding UTF8
 
 # Standalone Bridge portable ZIP with a top-level folder.
 $tmpZipRoot = Join-Path $env:TEMP ('ekp-bridge-zip-' + [Guid]::NewGuid().ToString('N'))
@@ -114,8 +214,11 @@ foreach ($n in @('UPUTSTVO-ZA-INSTALACIJU.txt', 'README-RELEASE.txt')) {
     $src = Join-Path $CameraDir ('packaging\' + $n)
     if (Test-Path -LiteralPath $src -PathType Leaf) { Copy-Item -LiteralPath $src -Destination (Join-Path $OutDir $n) }
 }
-$report = if ([string]::IsNullOrEmpty($ReportPath)) { Join-Path $WorkDir 'FINAL-CAMERA-REPORT.md' } else { $ReportPath }
-if (Test-Path -LiteralPath $report -PathType Leaf) { Copy-Item -LiteralPath $report -Destination (Join-Path $OutDir 'FINAL-CAMERA-REPORT.md') }
+# Optional extra report; default build does not bundle the historical FINAL-CAMERA-REPORT.md.
+if (-not [string]::IsNullOrWhiteSpace($ReportPath)) {
+    if (-not (Test-Path -LiteralPath $ReportPath -PathType Leaf)) { Fail "Report path not found: $ReportPath" }
+    Copy-Item -LiteralPath $ReportPath -Destination (Join-Path $OutDir (Split-Path -Leaf $ReportPath))
+}
 
 # 6) SHA-256 manifest of all release files.
 $sums = @()

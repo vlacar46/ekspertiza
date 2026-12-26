@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Net;
 using System.Net.Cache;
 using System.Net.Security;
@@ -13,7 +14,7 @@ namespace EkspertizaLauncher
 {
     internal static class LauncherInfo
     {
-        public const string LauncherVersion = "5.3.0";
+        public const string LauncherVersion = "5.3.1";
         public static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         public static void InitTls()
@@ -132,6 +133,41 @@ namespace EkspertizaLauncher
         }
     }
 
+    internal static class LauncherIpc
+    {
+        public static string PipeName(string stateDir)
+        {
+            try
+            {
+                string norm = Path.GetFullPath(stateDir ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).ToLowerInvariant();
+                using (var sha = SHA256.Create())
+                {
+                    byte[] h = sha.ComputeHash(Encoding.UTF8.GetBytes(norm));
+                    return "EkspertizaLauncher-" + FileUtil.ToHex(h).Substring(0, 24);
+                }
+            }
+            catch { return "EkspertizaLauncher-default"; }
+        }
+
+        public static bool TrySend(string stateDir, string message, int timeoutMs)
+        {
+            try
+            {
+                using (var client = new NamedPipeClientStream(".", PipeName(stateDir), PipeDirection.Out))
+                {
+                    client.Connect(Math.Max(100, timeoutMs));
+                    using (var sw = new StreamWriter(client, new UTF8Encoding(false)))
+                    {
+                        sw.WriteLine(string.IsNullOrEmpty(message) ? "open-app" : message);
+                        sw.Flush();
+                    }
+                }
+                return true;
+            }
+            catch { return false; }
+        }
+    }
+
     internal class Logger
     {
         readonly object gate = new object();
@@ -216,9 +252,34 @@ namespace EkspertizaLauncher
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string tmp = path + ".tmp-" + Guid.NewGuid().ToString("N");
-            File.WriteAllText(tmp, text, LauncherInfo.Utf8NoBom);
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmp, path);
+            bool committed = false;
+            try
+            {
+                using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var sw = new StreamWriter(fs, LauncherInfo.Utf8NoBom))
+                {
+                    sw.Write(text ?? "");
+                    sw.Flush();
+                    fs.Flush(true);
+                }
+                if (File.Exists(path))
+                {
+                    // Atomic replace keeps the old file intact if anything fails before commit.
+                    File.Replace(tmp, path, null);
+                }
+                else
+                {
+                    File.Move(tmp, path);
+                }
+                committed = true;
+            }
+            finally
+            {
+                if (!committed)
+                {
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                }
+            }
         }
         public static void SafeDeleteDirectory(string path)
         {

@@ -58,6 +58,10 @@ test('Phase 3 release CLI: builds production-only ZIP, signs exact latest.json, 
   }
   assert.ok(names.every((n) => !n.startsWith('tests/') && !n.startsWith('launcher/') && !n.startsWith('dist/') && n !== 'x.bat' && !n.startsWith('.')), 'production-only package');
   assert.ok(names.every((n) => /\.(html|htm|css|js|json|png|jpg|jpeg|gif|svg|ico|ttf|woff|woff2|txt|md)$/i.test(n)));
+  for (const removed of ['look-classic.css', 'js/vendor/jspdf.umd.min.js', 'data/editorakumulatora.html', 'data/editortekstova.html']) {
+    assert.equal(names.includes(removed), false, 'cleanup: production ZIP must not include ' + removed);
+  }
+  assert.equal(names.some((n) => n.startsWith('js/vendor/')), false, 'cleanup: no duplicate vendor tree in ZIP');
   // tampered manifest or signature fails verification
   const tampered = Buffer.from(manifestBytes.toString('utf8').replace('"version": "' + version.version + '"', '"version": "9.9.9"'));
   assert.equal(verifyManifestBytes(tampered, sig, publicKey), false);

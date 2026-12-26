@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Media;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -30,6 +33,16 @@ namespace EkspertizaLauncher
         StagedUpdate staged;
         bool checking, installing, rollingBack, postponed, appStarted, existingServerDetected, layingOut, disposed;
         bool manualBusy, cameraQueryBusy, updateAvailable;
+        bool testRestoreTriggered, testManualBackupTriggered;
+        string pendingScreenshotPath;
+        bool exitingApplication, hiddenToTray, startupHadUpdate, trayHintLogged, startupComplete, pendingIpcOpen;
+        readonly bool trayEnabled;
+        readonly string pipeName;
+        NotifyIcon trayIcon;
+        ContextMenuStrip trayMenu;
+        Icon trayIconOwned;
+        Thread ipcThread;
+        volatile bool ipcRunning;
         string installedVersion = "0.0.0", availableVersion = "";
         string serverRuntimeVersion = "";
         string statusLine = "Status: pokretanje...";
@@ -76,6 +89,14 @@ namespace EkspertizaLauncher
             cfg = config;
             opt = options ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             log = logger;
+            if (opt.ContainsKey("launcher-theme"))
+            {
+                string theme = (opt["launcher-theme"] ?? "").Trim().ToLowerInvariant();
+                if (theme == "light") LauncherTheme.Dark = false;
+                else if (theme == "dark") LauncherTheme.Dark = true;
+            }
+            if (opt.ContainsKey("launcher-screenshot") && !string.IsNullOrEmpty(opt["launcher-screenshot"]))
+                pendingScreenshotPath = Path.GetFullPath(opt["launcher-screenshot"]);
             baseUrl = "http://127.0.0.1:" + cfg.Port + "/";
             service = new UpdateService(cfg, appRoot, stateDir, log);
             bool explicitBridge = opt.ContainsKey("bridge-url") || opt.ContainsKey("bridge-data-dir");
@@ -84,6 +105,8 @@ namespace EkspertizaLauncher
                 || opt.ContainsKey("browser-no-launch") || opt.ContainsKey("result")
                 || opt.ContainsKey("test-suppress-dialogs") || opt.ContainsKey("shortcut-test-delay-ms");
             suppressCameraProbe = legacyHooks && !explicitBridge;
+            trayEnabled = !opt.ContainsKey("no-tray");
+            pipeName = LauncherIpc.PipeName(stateDir);
             backup = new BackupService(stateDir, cfg, opt, log);
             backup.Changed += delegate { SafeUi(delegate { RefreshBackupUi(); }); };
 
@@ -114,7 +137,7 @@ namespace EkspertizaLauncher
                 await OnShownAsync();
             };
             FormClosing += OnClosing;
-            Resize += delegate { LayoutUi(); };
+            Resize += delegate { OnLauncherResize(); };
             KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.KeyCode == Keys.F5 && !checking && !installing && !rollingBack)
@@ -318,6 +341,7 @@ namespace EkspertizaLauncher
             {
                 if (!max) ClientSize = keep;
                 LauncherTheme.ApplyWindowTheme(this);
+                SyncTrayIcon();
                 Invalidate(true);
             }
             catch { }
@@ -564,6 +588,177 @@ namespace EkspertizaLauncher
             catch { }
         }
 
+        // ---------------- Tray / single-instance activation ----------------
+
+        void EnsureTrayIcon()
+        {
+            if (!trayEnabled) return;
+            if (trayIcon != null) { SyncTrayIcon(); return; }
+            try
+            {
+                trayMenu = new ContextMenuStrip();
+                var openItem = new ToolStripMenuItem("Otvori Ekspertizu");
+                openItem.Click += delegate { OpenAppFromLauncher(); };
+                var showItem = new ToolStripMenuItem("Prikazi launcher");
+                showItem.Click += delegate { ShowLauncherFromTray(); };
+                var exitItem = new ToolStripMenuItem("Izlaz");
+                exitItem.Click += delegate { ExitApplication(); };
+                trayMenu.Items.Add(openItem);
+                trayMenu.Items.Add(showItem);
+                trayMenu.Items.Add(new ToolStripSeparator());
+                trayMenu.Items.Add(exitItem);
+                Icon source = windowIcon != null ? windowIcon : SystemIcons.Application;
+                trayIconOwned = (Icon)source.Clone();
+                trayIcon = new NotifyIcon
+                {
+                    Icon = trayIconOwned,
+                    Text = "Ekspertiza Launcher",
+                    Visible = true,
+                    ContextMenuStrip = trayMenu
+                };
+                trayIcon.DoubleClick += delegate { ShowLauncherFromTray(); };
+            }
+            catch (Exception e) { log.Warn("Tray icon could not be created: " + e.Message); }
+        }
+
+        void SyncTrayIcon()
+        {
+            if (!trayEnabled || trayIcon == null) return;
+            try
+            {
+                Icon source = windowIcon != null ? windowIcon : SystemIcons.Application;
+                Icon next = (Icon)source.Clone();
+                Icon old = trayIconOwned;
+                trayIconOwned = next;
+                trayIcon.Icon = next;
+                if (old != null) { try { old.Dispose(); } catch { } }
+            }
+            catch { }
+        }
+
+        void DisposeTrayIcon()
+        {
+            try { if (trayIcon != null) { trayIcon.Visible = false; trayIcon.Dispose(); } } catch { }
+            trayIcon = null;
+            try { if (trayMenu != null) trayMenu.Dispose(); } catch { }
+            trayMenu = null;
+            try { if (trayIconOwned != null) trayIconOwned.Dispose(); } catch { }
+            trayIconOwned = null;
+        }
+
+        void HideLauncherToTray(bool userMinimized)
+        {
+            if (!trayEnabled)
+            {
+                if (userMinimized) WindowState = FormWindowState.Minimized;
+                return;
+            }
+            EnsureTrayIcon();
+            hiddenToTray = true;
+            try
+            {
+                ShowInTaskbar = false;
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Hide();
+            }
+            catch { }
+            if (!trayHintLogged)
+            {
+                trayHintLogged = true;
+                log.Info(userMinimized ? "Launcher minimized to tray." : "Launcher hidden to tray (no update available).");
+            }
+        }
+
+        void ShowLauncherFromTray()
+        {
+            if (IsDisposed) return;
+            hiddenToTray = false;
+            try
+            {
+                ShowInTaskbar = true;
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                if (!Visible) Show();
+                Activate();
+                BringToFront();
+            }
+            catch { }
+        }
+
+        void ExitApplication()
+        {
+            exitingApplication = true;
+            ipcRunning = false;
+            try { if (trayIcon != null) trayIcon.Visible = false; } catch { }
+            try { Close(); } catch { try { Application.Exit(); } catch { } }
+        }
+
+        void OnLauncherResize()
+        {
+            LayoutUi();
+            if (trayEnabled && !hiddenToTray && Visible && WindowState == FormWindowState.Minimized)
+            {
+                try { BeginInvoke(new Action(delegate { if (!disposed && !hiddenToTray && Visible && WindowState == FormWindowState.Minimized) HideLauncherToTray(true); })); }
+                catch { HideLauncherToTray(true); }
+            }
+        }
+
+        void StartIpcServer()
+        {
+            if (ipcRunning || string.IsNullOrEmpty(pipeName)) return;
+            ipcRunning = true;
+            ipcThread = new Thread(IpcLoop);
+            ipcThread.IsBackground = true;
+            ipcThread.Name = "EkspertizaLauncherIpc";
+            ipcThread.Start();
+        }
+
+        void IpcLoop()
+        {
+            while (ipcRunning && !disposed)
+            {
+                try
+                {
+                    using (var server = new NamedPipeServerStream(pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.None))
+                    {
+                        server.WaitForConnection();
+                        if (!ipcRunning || disposed) return;
+                        string msg;
+                        using (var sr = new StreamReader(server, Encoding.UTF8, false, 256, true))
+                            msg = sr.ReadLine();
+                        msg = (msg ?? "").Trim().ToLowerInvariant();
+                        if (msg == "show") HandleIpcActivation(false);
+                        else HandleIpcActivation(true);
+                    }
+                }
+                catch (Exception e)
+                {
+                    if (ipcRunning && !disposed)
+                    {
+                        try { log.Warn("Launcher IPC listener error: " + e.Message); } catch { }
+                        try { Thread.Sleep(200); } catch { }
+                    }
+                }
+            }
+        }
+
+        void HandleIpcActivation(bool openApp)
+        {
+            if (disposed) return;
+            if (openApp && !startupComplete)
+            {
+                pendingIpcOpen = true;
+                log.Info("Second launcher invocation received during startup; opening application after startup completes.");
+                return;
+            }
+            if (openApp) log.Info("Second launcher invocation received; opening/activating WebView2 only (launcher stays in background).");
+            else log.Info("Second launcher invocation received; showing launcher window.");
+            SafeUi(delegate
+            {
+                if (openApp) OpenAppFromLauncher();
+                else ShowLauncherFromTray();
+            });
+        }
+
         void SetStatus(string s)
         {
             statusLine = "Status: " + (s ?? "");
@@ -701,7 +896,12 @@ namespace EkspertizaLauncher
         {
             if (pillSession == null || pillSession.IsDisposed) return;
             bool webOpen = appForm != null && !appForm.IsDisposed;
-            if (u != null && u.AppReady)
+            if (u != null && u.ExternalServerMode)
+            {
+                pillSession.SetState("Aplikacija: eksterni server", LauncherTheme.Warn, LauncherTheme.WarnSoft, LauncherTheme.Text);
+                pillSession.AccessibleDescription = u.ExternalServerMessage ?? "Aplikacija radi preko postojećeg servera; backup agent nije dostupan.";
+            }
+            else if (u != null && u.AppReady)
             {
                 string state = webOpen ? "Aplikacija: aktivna" : "Aplikacija: aktivna (pregledač)";
                 pillSession.SetState(state, LauncherTheme.Good, LauncherTheme.GoodSoft, LauncherTheme.Text);
@@ -733,7 +933,8 @@ namespace EkspertizaLauncher
             string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             string state; Color dot, fill, txt;
             // Never present an active/ready/success-current backup state while the application session is unavailable.
-            if (u.Running && u.AppReady) { state = "Backup: u toku…"; dot = LauncherTheme.Accent; fill = LauncherTheme.AccentSoft; txt = LauncherTheme.Text; }
+            if (u.ExternalServerMode || !u.BackupAvailable) { state = "Backup: nije dostupan (x.bat)"; dot = LauncherTheme.Warn; fill = LauncherTheme.WarnSoft; txt = LauncherTheme.Text; }
+            else if (u.Running && u.AppReady) { state = "Backup: u toku…"; dot = LauncherTheme.Accent; fill = LauncherTheme.AccentSoft; txt = LauncherTheme.Text; }
             else if (!u.Settings.Enabled) { state = "Backup: isključen"; dot = LauncherTheme.Muted2; fill = LauncherTheme.Card2; txt = LauncherTheme.Muted; }
             else if (!u.AppReady) { state = "Backup: čeka aplikaciju"; dot = LauncherTheme.Warn; fill = LauncherTheme.WarnSoft; txt = LauncherTheme.Text; }
             else if (!string.IsNullOrEmpty(u.LastError)) { state = "Backup: greška"; dot = LauncherTheme.Danger; fill = LauncherTheme.DangerSoft; txt = LauncherTheme.Text; }
@@ -758,7 +959,8 @@ namespace EkspertizaLauncher
             tileSize.Value = u.LastSizeText;
             tileCount.Value = u.BackupCountText;
             string shortNext;
-            if (!u.Settings.Enabled) shortNext = "—";
+            if (u.ExternalServerMode || !u.BackupAvailable) shortNext = "nije dostupan";
+            else if (!u.Settings.Enabled) shortNext = "—";
             else if (!u.AppReady) shortNext = "čeka app";
             else if (u.Running) shortNext = "u toku";
             else if ((u.LastAutoSuccessDate ?? "") == today) shortNext = "sutra";
@@ -767,9 +969,9 @@ namespace EkspertizaLauncher
             tileNext.Value = shortNext;
             if (!string.IsNullOrEmpty(u.LastError)) tileNext.ValueColor = LauncherTheme.Danger; else tileNext.ValueColor = LauncherTheme.Text;
 
-            lblBackupNext.Text = u.NextExpectedText;
+            lblBackupNext.Text = u.ExternalServerMode ? (u.ExternalServerMessage ?? u.NextExpectedText) : u.NextExpectedText;
             lblBackupNext.Tone = (!string.IsNullOrEmpty(u.LastError) && u.Settings.Enabled) ? UiInfoLabel.Kind.Error : UiInfoLabel.Kind.Muted;
-            lblBackupAttempt.Text = "Poslednji pokušaj: " + u.LastAttemptText;
+            lblBackupAttempt.Text = u.ExternalServerMode ? "Backup API nije dostupan (postojeći server)" : ("Poslednji pokušaj: " + u.LastAttemptText);
             lblBackupError.Text = string.IsNullOrEmpty(u.LastError) ? "" : "Poslednja greška: " + u.LastError;
             lblBackupNotice.Text = manualNotice ?? "";
             lblBackupNotice.Tone = manualNoticeTone == 1 ? UiInfoLabel.Kind.Success : UiInfoLabel.Kind.Error;
@@ -783,9 +985,9 @@ namespace EkspertizaLauncher
             if (btnBackupNow != null && !btnBackupNow.IsDisposed)
             {
                 btnBackupNow.Text = manualBusy ? "Backup je u toku…" : "Napravi backup sada";
-                btnBackupNow.Enabled = !manualBusy && !u.Running;
+                btnBackupNow.Enabled = !manualBusy && !u.Running && u.BackupAvailable;
             }
-            if (btnBackupSettings != null && !btnBackupSettings.IsDisposed) btnBackupSettings.Enabled = !u.Running;
+            if (btnBackupSettings != null && !btnBackupSettings.IsDisposed) btnBackupSettings.Enabled = !u.Running && u.BackupAvailable;
             if (btnOpenFolder != null && !btnOpenFolder.IsDisposed) btnOpenFolder.Enabled = true;
             if (btnRestore != null && !btnRestore.IsDisposed) btnRestore.Enabled = !installing && !rollingBack;
         }
@@ -820,6 +1022,24 @@ namespace EkspertizaLauncher
             try { btnRollback.Enabled = !installing && !rollingBack && !checking && service.HasBackupForApp(); } catch { btnRollback.Enabled = false; }
         }
 
+        void CaptureLauncherScreenshot(string file)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(file)) return;
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)));
+                Refresh();
+                Application.DoEvents();
+                using (var bmp = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
+                {
+                    DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                    bmp.Save(file, ImageFormat.Png);
+                }
+                log.Info("Launcher screenshot saved: " + Path.GetFileName(file) + " (theme=" + (LauncherTheme.Dark ? "dark" : "light") + ")");
+            }
+            catch (Exception e) { log.Warn("Launcher screenshot failed: " + e.Message); }
+        }
+
         void OnUiTick()
         {
             try
@@ -828,6 +1048,36 @@ namespace EkspertizaLauncher
                 RefreshServerUi();
                 RefreshBackupUi();
                 if (uiTick == 1 || uiTick % 5 == 0) QueryCameraStatus();
+                if (!string.IsNullOrEmpty(pendingScreenshotPath) && uiTick >= 2)
+                {
+                    string p = pendingScreenshotPath;
+                    pendingScreenshotPath = null;
+                    CaptureLauncherScreenshot(p);
+                }
+                if (!testManualBackupTriggered && opt.ContainsKey("test-manual-backup-on-ready") && appForm != null && !appForm.IsDisposed)
+                {
+                    try
+                    {
+                        if (backup.GetUiStatus().AppReady)
+                        {
+                            testManualBackupTriggered = true;
+                            var ignoredTask = RunManualBackupAsync();
+                        }
+                    }
+                    catch (Exception e) { log.Warn("Test manual backup trigger failed: " + e.Message); testManualBackupTriggered = true; }
+                }
+                if (!testRestoreTriggered && opt.ContainsKey("test-restore-on-ready") && appForm != null && !appForm.IsDisposed)
+                {
+                    try
+                    {
+                        if (backup.GetUiStatus().AppReady)
+                        {
+                            testRestoreTriggered = true;
+                            RestoreFromBackupEntry();
+                        }
+                    }
+                    catch (Exception e) { log.Warn("Test restore trigger failed: " + e.Message); testRestoreTriggered = true; }
+                }
             }
             catch { }
         }
@@ -839,15 +1089,16 @@ namespace EkspertizaLauncher
             EnsureApiServices();
             var parts = new List<string>();
             bool migrationPending = migration != null && !migration.IsCompleted;
+            bool agentTokensAllowed = !existingServerDetected && (backup == null || !backup.ExternalServerMode);
             if (migrationPending)
             {
                 parts.Add("target=" + Uri.EscapeDataString(migration.Token));
-                if (camera != null) parts.Add("camera=" + Uri.EscapeDataString(camera.Token));
-                if (backup != null && backup.AgentTokenExposed) parts.Add("backup=" + Uri.EscapeDataString(backup.Token));
+                if (camera != null && agentTokensAllowed) parts.Add("camera=" + Uri.EscapeDataString(camera.Token));
+                if (backup != null && backup.AgentTokenExposed && agentTokensAllowed) parts.Add("backup=" + Uri.EscapeDataString(backup.Token));
                 return baseUrl + "ui/migration.html#" + string.Join("&", parts.ToArray());
             }
-            if (camera != null) parts.Add("camera=" + Uri.EscapeDataString(camera.Token));
-            if (backup != null && backup.AgentTokenExposed) parts.Add("backup=" + Uri.EscapeDataString(backup.Token));
+            if (camera != null && agentTokensAllowed) parts.Add("camera=" + Uri.EscapeDataString(camera.Token));
+            if (backup != null && backup.AgentTokenExposed && agentTokensAllowed) parts.Add("backup=" + Uri.EscapeDataString(backup.Token));
             if (restore) parts.Add("restore=1");
             return baseUrl + (parts.Count > 0 ? "#" + string.Join("&", parts.ToArray()) : "");
         }
@@ -924,6 +1175,7 @@ namespace EkspertizaLauncher
                 s.Start();
                 server = s;
                 existingServerDetected = false;
+                backup.ClearExternalServerMode();
                 EnsureApiServices();
                 log.Info("GUI static server listening on http://127.0.0.1:" + cfg.Port + "/");
                 RefreshServerUi();
@@ -934,7 +1186,10 @@ namespace EkspertizaLauncher
                 if (e.Code == "port-in-use" && Program.ProbeExistingApp(cfg.Port))
                 {
                     existingServerDetected = true;
-                    SetStatus("Aplikacija već radi na http://127.0.0.1:" + cfg.Port + "/ preko postojećeg servera (npr. x.bat). Launcher ne pokreće drugi server; ažuriranje zahteva zatvaranje tog servera.");
+                    string extMsg = "Backup nije dostupan u režimu postojećeg servera (npr. x.bat). Pokrenite Ekspertizu preko launcher-a za automatski backup.";
+                    try { backup.MarkExternalServerMode(extMsg); } catch { }
+                    log.Info("Existing application server detected on port " + cfg.Port + "; launcher does not start its own server and backup API is unavailable.");
+                    SetStatus("Aplikacija već radi na http://127.0.0.1:" + cfg.Port + "/ preko postojećeg servera (npr. x.bat). Launcher ne pokreće drugi server; ažuriranje zahteva zatvaranje tog servera. " + extMsg);
                     RefreshServerUi();
                     return true;
                 }
@@ -947,7 +1202,7 @@ namespace EkspertizaLauncher
 
         void StopServer()
         {
-            try { if (backup != null) backup.MarkAppUnavailable("Lokalni server je zaustavljen (ažuriranje/rollback)."); } catch { }
+            try { if (backup != null) backup.MarkAppUnavailable("Lokalni server je zaustavljen (azuriranje/rollback)."); } catch { }
             if (server != null) { try { server.Stop(); } catch { } server = null; }
             existingServerDetected = false;
             RefreshServerUiSafe();
@@ -962,6 +1217,8 @@ namespace EkspertizaLauncher
         {
             SetStatus("Priprema...");
             uiTimer.Start();
+            StartIpcServer();
+            EnsureTrayIcon();
             try
             {
                 if (service.RecoverInterruptedInstall()) SetStatus("Prekinuta instalacija je oporavljena; proverite instaliranu verziju.");
@@ -990,6 +1247,18 @@ namespace EkspertizaLauncher
             RefreshAllUi();
             StartAppUi();
             try { if (btnOpen != null && !btnOpen.IsDisposed && btnOpen.CanFocus) btnOpen.Focus(); } catch { }
+            if (trayEnabled && !startupHadUpdate && !opt.ContainsKey("no-auto-tray"))
+                HideLauncherToTray(false);
+            startupComplete = true;
+            if (pendingIpcOpen)
+            {
+                pendingIpcOpen = false;
+                try { OpenAppFromLauncher(); } catch { }
+            }
+            if (opt.ContainsKey("test-open-folder-on-ready"))
+            {
+                try { OpenBackupFolder(); } catch { }
+            }
         }
 
         bool StartupHealthCheck()
@@ -1022,6 +1291,7 @@ namespace EkspertizaLauncher
                 var probeSvc = new UpdateService(probeCfg, appRoot, stateDir, log);
                 var check = await Task.Run(delegate { return probeSvc.CheckForUpdates(false, false, delegate(string m) { SetStatus(m); }); });
                 ApplyCheckResult(check);
+                startupHadUpdate = check.UpdateAvailable;
                 if (!check.UpdateAvailable || !check.CanInstall)
                 {
                     SetStatus(check.Message ?? "Aplikacija je ažurna.");
@@ -1146,13 +1416,32 @@ namespace EkspertizaLauncher
                         appStarted = false;
                         Show();
                         ShowInTaskbar = true;
-                        ShowMessageBox(message + "\n\nAplikacija će biti otvorena u podrazumevanom pregledaču.", "Ekspertiza — WebView2", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        ShowMessageBox(message + "\n\nAplikacija ce biti otvorena u podrazumevanom pregledacu.", "Ekspertiza - WebView2", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         OpenBrowser();
                     });
                 });
             appForm = f;
+            f.Resize += delegate
+            {
+                try { backup.SetAppWindowMinimized(f.WindowState == FormWindowState.Minimized); } catch { }
+            };
+            f.Activated += delegate
+            {
+                try { backup.SetAppWindowMinimized(f.WindowState == FormWindowState.Minimized); } catch { }
+            };
+            f.ProcessFailed += delegate(string message)
+            {
+                log.Warn("WebView2 ProcessFailed callback: " + message);
+                try { backup.MarkAppUnavailable(message); } catch { }
+                SafeUi(delegate
+                {
+                    SetStatus(message + " Aplikacija se ponovo ucitava ili je mozete ponovo otvoriti.");
+                    RefreshAllUi();
+                });
+            };
             f.FormClosed += delegate
             {
+                try { backup.SetAppWindowMinimized(false); } catch { }
                 if (appForm == f)
                 {
                     appForm = null;
@@ -1160,13 +1449,11 @@ namespace EkspertizaLauncher
                     try { backup.MarkAppUnavailable("WebView2 aplikacija je zatvorena."); } catch { }
                     SafeUi(delegate
                     {
-                        SetStatus("Aplikacija je zatvorena. Možete je ponovo otvoriti dugmetom „Otvori aplikaciju”.");
+                        SetStatus("Aplikacija je zatvorena. Mozete je ponovo otvoriti dugmetom ,Otvori aplikaciju.");
                         RefreshAllUi();
                     });
                 }
             };
-            ShowInTaskbar = true;
-            if (!Visible) Show();
             f.Show();
             try { f.Activate(); } catch { }
         }
@@ -1413,6 +1700,15 @@ namespace EkspertizaLauncher
         async Task RunManualBackupAsync()
         {
             if (manualBusy) return;
+            if (backup.ExternalServerMode || !backup.AgentTokenExposed)
+            {
+                manualNoticeTone = 0;
+                manualNotice = backup.ExternalServerMode
+                    ? (string.IsNullOrEmpty(backup.ExternalServerMessage) ? "Backup nije dostupan u režimu postojećeg servera." : backup.ExternalServerMessage)
+                    : "Backup API nije dostupan u ovom režimu rada.";
+                RefreshBackupUi();
+                return;
+            }
             manualBusy = true;
             manualNotice = "";
             RefreshBackupUi();
@@ -1457,11 +1753,15 @@ namespace EkspertizaLauncher
 
         void OpenBackupFolder()
         {
-            try { backup.OpenFolder(); }
+            try
+            {
+                backup.OpenFolder();
+                log.Info("Backup folder opened: " + backup.EffectiveDirectory());
+            }
             catch (Exception e)
             {
                 log.Warn("Backup folder could not be opened: " + e.Message);
-                ShowMessageBox("Folder backup-a nije mogao da se otvori:\n" + e.Message, "Ekspertiza — backup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ShowMessageBox("Folder backup-a nije mogao da se otvori:\n" + e.Message, "Ekspertiza - backup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -1500,7 +1800,7 @@ namespace EkspertizaLauncher
             string url = BuildAppUrl(true);
             if (appForm != null && !appForm.IsDisposed)
             {
-                appForm.NavigateTo(url);
+                appForm.OpenRestoreSection(url);
                 try { appForm.Show(); appForm.Activate(); } catch { }
                 return;
             }
@@ -1537,7 +1837,15 @@ namespace EkspertizaLauncher
                 ShowMessageBox("Instalacija ažuriranja je u toku. Sačekajte da se završi.", "Ekspertiza", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            if (!exitingApplication && !disposed && e.CloseReason == CloseReason.UserClosing && trayEnabled && !opt.ContainsKey("no-tray"))
+            {
+                e.Cancel = true;
+                HideLauncherToTray(false);
+                return;
+            }
             disposed = true;
+            ipcRunning = false;
+            DisposeTrayIcon();
             if (fadeTimer != null) { try { fadeTimer.Stop(); fadeTimer.Dispose(); } catch { } fadeTimer = null; }
             if (uiTimer != null) { try { uiTimer.Stop(); uiTimer.Dispose(); } catch { } uiTimer = null; }
             if (timer != null) { try { timer.Stop(); timer.Dispose(); } catch { } timer = null; }

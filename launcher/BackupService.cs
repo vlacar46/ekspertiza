@@ -112,6 +112,11 @@ namespace EkspertizaLauncher
         public int BackupCount = 0;
         public string BackupCountText = "0";
         public List<BackupFileEntry> Files = new List<BackupFileEntry>();
+        public bool ExternalServerMode = false;
+        public string ExternalServerMessage = "";
+        public bool BackupAvailable = true;
+        public int ActivePages = 0;
+        public bool WindowMinimized = false;
     }
 
     /// <summary>
@@ -131,12 +136,13 @@ namespace EkspertizaLauncher
         const int DefaultTickMs = 10000;
         const int DefaultSessionStaleMs = 8000;
 
-        readonly string stateDir, settingsPath, statePath, baseUrl;
+        readonly string stateDir, settingsPath, statePath, journalPath, baseUrl;
         readonly int port;
         readonly Logger log;
         readonly object gate = new object();
-        readonly int timeoutMs, retrySeconds, tickMs, sessionStaleMs;
-        readonly int validationDelayMs, finalizeDelayMs;
+        readonly int timeoutMs, uploadTimeoutMs, retrySeconds, tickMs, sessionStaleMs;
+        readonly int validationDelayMs, finalizeDelayMs, listDelayMs;
+        readonly bool crashAfterMove;
         readonly long freeReserveBytes;
         readonly bool agentSuppressed;
         readonly Timer scheduler;
@@ -158,12 +164,26 @@ namespace EkspertizaLauncher
 
         bool appReady = false;
         DateTime lastAgentSeenUtc = DateTime.MinValue;
+        readonly Dictionary<string, PageSession> pageSessions = new Dictionary<string, PageSession>(StringComparer.Ordinal);
+        bool appWindowMinimized = false;
+        bool externalServerMode = false;
+        string externalServerReason = "";
+        const string DefaultPageId = "default";
         bool running = false, uploadInProgress = false;
         string currentRequestId = "", currentKind = "", currentTrigger = "", activeDir = "";
         bool currentIncludePhotos = true;
+        DateTime uploadDeadlineUtc = DateTime.MinValue;
+        DateTime autoInvalidatedBeforeUtc = DateTime.MinValue;
         PendingRequest pending = null;
         TaskCompletionSource<BackupRunResult> activeTcs = null;
         int checkInFlight = 0;
+
+        readonly object filesGate = new object();
+        List<BackupFileEntry> cachedFiles = new List<BackupFileEntry>();
+        string filesCachedDir = "";
+        DateTime filesCachedUtc = DateTime.MinValue;
+        bool filesRefreshPending = false;
+        int filesRefreshRunning = 0;
 
         internal class OperationAbortedException : Exception
         {
@@ -176,6 +196,11 @@ namespace EkspertizaLauncher
             }
         }
 
+        internal class BackupPersistenceException : Exception
+        {
+            public BackupPersistenceException(string message, Exception inner = null) : base(message, inner) { }
+        }
+
         class PendingRequest
         {
             public string Id = "";
@@ -183,17 +208,35 @@ namespace EkspertizaLauncher
             public string Trigger = "";
             public bool IncludePhotos = true;
             public string RequestedAtUtc = "";
+            public string ClaimedPageId = "";
+        }
+
+        class PageSession
+        {
+            public DateTime LastSeenUtc = DateTime.MinValue;
+            public string LastEvent = "";
         }
 
         public event Action Changed;
 
         public bool AgentTokenExposed { get { return !agentSuppressed; } }
 
+        public bool ExternalServerMode
+        {
+            get { lock (gate) return externalServerMode; }
+        }
+
+        public string ExternalServerMessage
+        {
+            get { lock (gate) return externalServerReason ?? ""; }
+        }
+
         public BackupService(string stateDirPath, LauncherConfig cfg, Dictionary<string, string> opt, Logger logger)
         {
             stateDir = Path.GetFullPath(stateDirPath);
             settingsPath = Path.Combine(stateDir, "backup-settings.json");
             statePath = Path.Combine(stateDir, "backup-state.json");
+            journalPath = Path.Combine(stateDir, "backup-journal.json");
             port = cfg == null ? 8080 : cfg.Port;
             baseUrl = "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
             log = logger;
@@ -212,8 +255,14 @@ namespace EkspertizaLauncher
             int staleMs = ParseIntOpt(opt, "backup-session-stale-ms", DefaultSessionStaleMs);
             if (staleMs < 100) staleMs = 100;
             sessionStaleMs = Math.Min(3600000, staleMs);
+            int uploadTimeoutSec = ParseIntOpt(opt, "backup-upload-timeout-seconds", Math.Max(1, timeoutSec));
+            if (uploadTimeoutSec < 1) uploadTimeoutSec = 1;
+            if (uploadTimeoutSec > 86400) uploadTimeoutSec = 86400;
+            uploadTimeoutMs = uploadTimeoutSec * 1000;
             validationDelayMs = Math.Max(0, Math.Min(10000, ParseIntOpt(opt, "backup-validation-delay-ms", 0)));
             finalizeDelayMs = Math.Max(0, Math.Min(10000, ParseIntOpt(opt, "backup-finalize-delay-ms", 0)));
+            listDelayMs = Math.Max(0, Math.Min(10000, ParseIntOpt(opt, "backup-list-delay-ms", 0)));
+            crashAfterMove = opt.ContainsKey("backup-crash-after-move");
             long reserveBytes = ParseLongOpt(opt, "backup-min-free-bytes", -1L);
             if (reserveBytes >= 0) freeReserveBytes = reserveBytes;
             else
@@ -256,7 +305,10 @@ namespace EkspertizaLauncher
                 + ", includePhotos=" + BoolText(settings.IncludePhotos)
                 + ", autoRotate=" + BoolText(settings.AutoRotate)
                 + ", agent=" + BoolText(!agentSuppressed)
-                + ", sessionStaleMs=" + sessionStaleMs.ToString(CultureInfo.InvariantCulture));
+                + ", sessionStaleMs=" + sessionStaleMs.ToString(CultureInfo.InvariantCulture)
+                + ", uploadTimeoutMs=" + uploadTimeoutMs.ToString(CultureInfo.InvariantCulture));
+            if (!agentSuppressed) RecoverUploadJournal();
+            RequestFilesRefresh(true);
 
             scheduler = new Timer(SchedulerTick, null, 1000, tickMs);
         }
@@ -268,38 +320,173 @@ namespace EkspertizaLauncher
             return running && uploadInProgress && string.Equals(currentRequestId, id, StringComparison.Ordinal);
         }
 
+        bool UploadDeadlineExpired(DateTime deadlineUtc)
+        {
+            return deadlineUtc != DateTime.MinValue && DateTime.UtcNow >= deadlineUtc;
+        }
+
+        int UploadRemainingMs(DateTime deadlineUtc)
+        {
+            if (deadlineUtc == DateTime.MinValue) return Math.Min(60000, uploadTimeoutMs);
+            double ms = (deadlineUtc - DateTime.UtcNow).TotalMilliseconds;
+            if (ms <= 0) return 0;
+            return (int)Math.Min((double)int.MaxValue, Math.Max(1.0, ms));
+        }
+
+        string UploadTimeoutMessage()
+        {
+            return "Backup upload je prekoračio dozvoljeno vreme (" + (uploadTimeoutMs / 1000).ToString(CultureInfo.InvariantCulture) + " s) i prekinut je.";
+        }
+
+        void CheckUploadActiveLocked(string id, DateTime deadlineUtc)
+        {
+            if (UploadDeadlineExpired(deadlineUtc))
+                throw new OperationAbortedException("upload_timeout", UploadTimeoutMessage(), 408);
+            if (!UploadActiveLocked(id))
+                throw new OperationAbortedException("backup_canceled", "Backup zahtev je prekinut.", 409);
+        }
+
+        void CheckUploadActiveLocked(string id)
+        {
+            CheckUploadActiveLocked(id, uploadDeadlineUtc);
+        }
+
         void CheckUploadActive(string id)
         {
-            bool active;
-            lock (gate) active = UploadActiveLocked(id);
-            if (!active) throw new OperationAbortedException("backup_canceled", "Backup zahtev je prekinut.", 409);
+            lock (gate) CheckUploadActiveLocked(id);
+        }
+
+        void CheckUploadActive(string id, DateTime deadlineUtc)
+        {
+            lock (gate) CheckUploadActiveLocked(id, deadlineUtc);
+        }
+
+        int UploadReadTimeoutMs(string id, DateTime deadlineUtc)
+        {
+            lock (gate)
+            {
+                CheckUploadActiveLocked(id, deadlineUtc);
+                int ms = UploadRemainingMs(deadlineUtc);
+                if (ms <= 0) throw new OperationAbortedException("upload_timeout", UploadTimeoutMessage(), 408);
+                return ms;
+            }
         }
 
         void WaitWithCancel(string id, int delayMs)
         {
+            WaitWithCancel(id, delayMs, DateTime.MinValue);
+        }
+
+        void WaitWithCancel(string id, int delayMs, DateTime deadlineUtc)
+        {
             int left = delayMs;
             while (left > 0)
             {
-                CheckUploadActive(id);
+                CheckUploadActive(id, deadlineUtc);
                 int step = Math.Min(50, left);
                 Thread.Sleep(step);
                 left -= step;
             }
-            CheckUploadActive(id);
+            CheckUploadActive(id, deadlineUtc);
+        }
+
+        static string NormalizePageId(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return DefaultPageId;
+            string s = raw.Trim();
+            if (s.Length > 80) s = s.Substring(0, 80);
+            var sb = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (char.IsLetterOrDigit(c) || c == '_' || c == '-' || c == '.') sb.Append(c);
+            }
+            return sb.Length == 0 ? DefaultPageId : sb.ToString();
+        }
+
+        static string HeaderValue(MigrationRequest req, string name)
+        {
+            string v;
+            if (req == null || req.Headers == null || !req.Headers.TryGetValue(name, out v)) return "";
+            return v == null ? "" : v.Trim();
+        }
+
+        static string PageIdFromRequest(MigrationRequest req, byte[] jsonBody)
+        {
+            string id = HeaderValue(req, "X-Backup-Page");
+            if (string.IsNullOrEmpty(id)) id = HeaderValue(req, "X-Backup-Tab");
+            if (string.IsNullOrEmpty(id) && jsonBody != null && jsonBody.Length > 0)
+            {
+                try
+                {
+                    var o = MiniJson.AsObject(MiniJson.Parse(Encoding.UTF8.GetString(jsonBody)));
+                    if (o != null)
+                    {
+                        id = MiniJson.GetString(o, "pageId", "") ?? "";
+                        if (string.IsNullOrEmpty(id)) id = MiniJson.GetString(o, "tabId", "") ?? "";
+                    }
+                }
+                catch { }
+            }
+            if (string.IsNullOrEmpty(id)) id = QueryParam(req == null ? "" : req.Query, "page");
+            if (string.IsNullOrEmpty(id)) id = QueryParam(req == null ? "" : req.Query, "pageId");
+            return NormalizePageId(id);
+        }
+
+        void RefreshLastSeenLocked()
+        {
+            DateTime max = DateTime.MinValue;
+            foreach (var kv in pageSessions)
+            {
+                if (kv.Value != null && kv.Value.LastSeenUtc > max) max = kv.Value.LastSeenUtc;
+            }
+            lastAgentSeenUtc = max;
+            appReady = pageSessions.Count > 0;
+        }
+
+        bool RemoveStalePagesLocked(DateTime now)
+        {
+            if (appWindowMinimized) return false;
+            List<string> remove = null;
+            foreach (var kv in pageSessions)
+            {
+                PageSession ps = kv.Value;
+                if (ps == null || (now - ps.LastSeenUtc).TotalMilliseconds > sessionStaleMs)
+                {
+                    if (remove == null) remove = new List<string>();
+                    remove.Add(kv.Key);
+                }
+            }
+            if (remove == null) return false;
+            for (int i = 0; i < remove.Count; i++) pageSessions.Remove(remove[i]);
+            return true;
         }
 
         bool IsSessionStaleLocked()
         {
             if (!appReady) return false;
             if (uploadInProgress) return false; // an in-flight upload itself proves the page is alive; heartbeat also runs
+            if (externalServerMode) return false;
+            if (appWindowMinimized) return false; // minimized WebView2 may throttle page timers; native form/window is alive
+            DateTime now = DateTime.UtcNow;
+            if (pageSessions.Count > 0)
+            {
+                if (RemoveStalePagesLocked(now) && pageSessions.Count == 0) return true;
+                if (pageSessions.Count > 0)
+                {
+                    RefreshLastSeenLocked();
+                    return false;
+                }
+            }
             if (lastAgentSeenUtc == DateTime.MinValue) return true;
-            return (DateTime.UtcNow - lastAgentSeenUtc).TotalMilliseconds > sessionStaleMs;
+            return (now - lastAgentSeenUtc).TotalMilliseconds > sessionStaleMs;
         }
 
         bool ExpireSessionIfStaleLocked()
         {
             if (!IsSessionStaleLocked()) return false;
             appReady = false;
+            pageSessions.Clear();
             return true;
         }
 
@@ -311,8 +498,84 @@ namespace EkspertizaLauncher
 
         void TouchSessionLocked()
         {
-            appReady = true;
-            lastAgentSeenUtc = DateTime.UtcNow;
+            TouchSessionLocked(DefaultPageId, "");
+        }
+
+        void TouchSessionLocked(string pageId)
+        {
+            TouchSessionLocked(pageId, "");
+        }
+
+        void TouchSessionLocked(string pageId, string lastEvent)
+        {
+            if (externalServerMode) return;
+            string pid = NormalizePageId(pageId);
+            var ps = new PageSession();
+            ps.LastSeenUtc = DateTime.UtcNow;
+            ps.LastEvent = lastEvent ?? "";
+            pageSessions[pid] = ps;
+            RefreshLastSeenLocked();
+        }
+
+        /// <summary>Native WebView2 window state: minimized pages may throttle JS timers, so session stays ready while minimized.</summary>
+        public void SetAppWindowMinimized(bool minimized)
+        {
+            bool changed = false;
+            lock (gate)
+            {
+                if (appWindowMinimized == minimized) return;
+                appWindowMinimized = minimized;
+                changed = true;
+                if (!minimized && pageSessions.Count > 0)
+                {
+                    DateTime now = DateTime.UtcNow;
+                    foreach (var kv in pageSessions)
+                    {
+                        if (kv.Value != null) kv.Value.LastSeenUtc = now;
+                    }
+                    RefreshLastSeenLocked();
+                }
+            }
+            if (changed)
+            {
+                if (minimized) log.Info("Application window minimized; backup session kept alive despite WebView2 timer throttling.");
+                else log.Info("Application window restored; backup session grace refreshed.");
+                Notify();
+            }
+        }
+
+        public void MarkExternalServerMode(string message)
+        {
+            string msg = string.IsNullOrEmpty(message)
+                ? "Backup nije dostupan u režimu postojećeg servera (npr. x.bat)."
+                : message;
+            lock (gate)
+            {
+                externalServerMode = true;
+                externalServerReason = msg;
+                appReady = false;
+                lastAgentSeenUtc = DateTime.MinValue;
+                pageSessions.Clear();
+            }
+            log.Warn("Backup unavailable: " + msg);
+            Notify();
+        }
+
+        public void ClearExternalServerMode()
+        {
+            bool changed = false;
+            lock (gate)
+            {
+                if (!externalServerMode) return;
+                externalServerMode = false;
+                externalServerReason = "";
+                changed = true;
+            }
+            if (changed)
+            {
+                log.Info("Backup API available again (launcher-owned local server).");
+                Notify();
+            }
         }
 
         public void Dispose()
@@ -328,6 +591,7 @@ namespace EkspertizaLauncher
             {
                 appReady = false;
                 lastAgentSeenUtc = DateTime.MinValue;
+                pageSessions.Clear();
                 id = currentRequestId ?? "";
             }
             string why = string.IsNullOrEmpty(reason) ? "Aplikacija više nije dostupna." : reason;
@@ -449,8 +713,7 @@ namespace EkspertizaLauncher
             o["keep"] = (long)settings.Keep;
             o["includePhotos"] = settings.IncludePhotos;
             o["autoRotate"] = settings.AutoRotate;
-            try { FileUtil.WriteAllTextAtomic(settingsPath, MiniJson.Stringify(o)); }
-            catch (Exception e) { log.Warn("Backup settings could not be saved: " + e.Message); }
+            FileUtil.WriteAllTextAtomic(settingsPath, MiniJson.Stringify(o));
         }
 
         void LoadState()
@@ -479,6 +742,8 @@ namespace EkspertizaLauncher
                 lastAttemptSize = MiniJson.GetLong(o, "lastAttemptSize", 0L);
                 string retry = MiniJson.GetString(o, "nextAutoRetryAtUtc", "") ?? "";
                 nextAutoRetryUtc = ParseUtc(retry, DateTime.MinValue);
+                string invalidated = MiniJson.GetString(o, "autoInvalidatedBeforeUtc", "") ?? "";
+                autoInvalidatedBeforeUtc = ParseUtc(invalidated, DateTime.MinValue);
                 records.Clear();
                 var arr = MiniJson.AsArray(o.ContainsKey("records") ? o["records"] : null);
                 if (arr != null)
@@ -491,12 +756,21 @@ namespace EkspertizaLauncher
                 }
                 if (lastAttemptStatus == "running")
                 {
-                    lastAttemptStatus = "failed";
-                    lastError = "Prethodni backup je prekinut (launcher je zatvoren u toku backup-a).";
-                    nextAutoRetryUtc = DateTime.UtcNow;
-                    AddRecordLocked(NewRecordLocked("failed", lastAttemptKind, lastAttemptTrigger, "", 0, "", 0, 0, 0, true, lastError));
-                    SaveStateLocked();
-                    log.Warn("Previous backup was interrupted; stale temporary files are cleaned on start.");
+                    StateBackup snap = CaptureStateLocked();
+                    try
+                    {
+                        lastAttemptStatus = "failed";
+                        lastError = "Prethodni backup je prekinut (launcher je zatvoren u toku backup-a).";
+                        nextAutoRetryUtc = DateTime.UtcNow;
+                        AddRecordLocked(NewRecordLocked("failed", lastAttemptKind, lastAttemptTrigger, "", 0, "", 0, 0, 0, true, lastError));
+                        SaveStateLocked();
+                        log.Warn("Previous backup was interrupted; stale temporary files are cleaned on start.");
+                    }
+                    catch (Exception se)
+                    {
+                        RestoreStateLocked(snap);
+                        log.Warn("Interrupted backup state could not be persisted: " + se.Message);
+                    }
                 }
             }
             catch (Exception e) { log.Warn("Backup state could not be read: " + e.Message); }
@@ -504,31 +778,262 @@ namespace EkspertizaLauncher
 
         void SaveStateLocked()
         {
+            var o = new Dictionary<string, object>();
+            o["lastSuccessDate"] = lastSuccessDate ?? "";
+            o["lastSuccessAtUtc"] = lastSuccessAtUtc ?? "";
+            o["lastSuccessPath"] = lastSuccessPath ?? "";
+            o["lastSuccessKind"] = lastSuccessKind ?? "";
+            o["lastSuccessName"] = lastSuccessName ?? "";
+            o["lastSuccessSize"] = lastSuccessSize;
+            o["lastAutoSuccessDate"] = lastAutoSuccessDate ?? "";
+            o["lastAutoSuccessAtUtc"] = lastAutoSuccessAtUtc ?? "";
+            o["lastAutoSuccessPath"] = lastAutoSuccessPath ?? "";
+            o["lastAutoSuccessName"] = lastAutoSuccessName ?? "";
+            o["lastAutoSuccessSize"] = lastAutoSuccessSize;
+            o["lastAttemptAtUtc"] = lastAttemptAtUtc ?? "";
+            o["lastAttemptStatus"] = lastAttemptStatus ?? "idle";
+            o["lastAttemptTrigger"] = lastAttemptTrigger ?? "";
+            o["lastAttemptKind"] = lastAttemptKind ?? "";
+            o["lastError"] = lastError ?? "";
+            o["lastAttemptSize"] = lastAttemptSize;
+            o["nextAutoRetryAtUtc"] = nextAutoRetryUtc == DateTime.MinValue ? "" : nextAutoRetryUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+            o["autoInvalidatedBeforeUtc"] = autoInvalidatedBeforeUtc == DateTime.MinValue ? "" : autoInvalidatedBeforeUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+            o["records"] = records;
+            FileUtil.WriteAllTextAtomic(statePath, MiniJson.Stringify(o));
+        }
+
+        class StateBackup
+        {
+            public string lastSuccessDate, lastSuccessAtUtc, lastSuccessPath, lastSuccessKind, lastSuccessName;
+            public long lastSuccessSize;
+            public string lastAutoSuccessDate, lastAutoSuccessAtUtc, lastAutoSuccessPath, lastAutoSuccessName;
+            public long lastAutoSuccessSize;
+            public string lastAttemptAtUtc, lastAttemptStatus, lastAttemptTrigger, lastAttemptKind, lastError;
+            public long lastAttemptSize;
+            public DateTime nextAutoRetryUtc, autoInvalidatedBeforeUtc;
+            public List<Dictionary<string, object>> records;
+        }
+
+        StateBackup CaptureStateLocked()
+        {
+            return new StateBackup
+            {
+                lastSuccessDate = lastSuccessDate, lastSuccessAtUtc = lastSuccessAtUtc, lastSuccessPath = lastSuccessPath,
+                lastSuccessKind = lastSuccessKind, lastSuccessName = lastSuccessName, lastSuccessSize = lastSuccessSize,
+                lastAutoSuccessDate = lastAutoSuccessDate, lastAutoSuccessAtUtc = lastAutoSuccessAtUtc,
+                lastAutoSuccessPath = lastAutoSuccessPath, lastAutoSuccessName = lastAutoSuccessName,
+                lastAutoSuccessSize = lastAutoSuccessSize,
+                lastAttemptAtUtc = lastAttemptAtUtc, lastAttemptStatus = lastAttemptStatus,
+                lastAttemptTrigger = lastAttemptTrigger, lastAttemptKind = lastAttemptKind, lastError = lastError,
+                lastAttemptSize = lastAttemptSize, nextAutoRetryUtc = nextAutoRetryUtc,
+                autoInvalidatedBeforeUtc = autoInvalidatedBeforeUtc,
+                records = new List<Dictionary<string, object>>(records)
+            };
+        }
+
+        void RestoreStateLocked(StateBackup s)
+        {
+            if (s == null) return;
+            lastSuccessDate = s.lastSuccessDate; lastSuccessAtUtc = s.lastSuccessAtUtc; lastSuccessPath = s.lastSuccessPath;
+            lastSuccessKind = s.lastSuccessKind; lastSuccessName = s.lastSuccessName; lastSuccessSize = s.lastSuccessSize;
+            lastAutoSuccessDate = s.lastAutoSuccessDate; lastAutoSuccessAtUtc = s.lastAutoSuccessAtUtc;
+            lastAutoSuccessPath = s.lastAutoSuccessPath; lastAutoSuccessName = s.lastAutoSuccessName;
+            lastAutoSuccessSize = s.lastAutoSuccessSize;
+            lastAttemptAtUtc = s.lastAttemptAtUtc; lastAttemptStatus = s.lastAttemptStatus;
+            lastAttemptTrigger = s.lastAttemptTrigger; lastAttemptKind = s.lastAttemptKind; lastError = s.lastError;
+            lastAttemptSize = s.lastAttemptSize; nextAutoRetryUtc = s.nextAutoRetryUtc;
+            autoInvalidatedBeforeUtc = s.autoInvalidatedBeforeUtc;
+            records = new List<Dictionary<string, object>>(s.records ?? new List<Dictionary<string, object>>());
+        }
+
+        static string LocalDateFromUtcText(string utc)
+        {
+            DateTime d = ParseUtc(utc, DateTime.MinValue);
+            if (d == DateTime.MinValue) return TodayLocal();
+            return d.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        void ApplySuccessStateLocked(string kind, string trigger, string fileName, string filePath, long size, string sha256,
+            int kvEntries, int photoRecords, int photoCount, bool photosIncluded, string createdAtUtc)
+        {
+            string today = LocalDateFromUtcText(createdAtUtc);
+            lastAttemptAtUtc = UtcNowText();
+            lastAttemptStatus = "success";
+            lastAttemptTrigger = trigger ?? "";
+            lastAttemptKind = kind ?? "";
+            lastError = "";
+            lastAttemptSize = size;
+            nextAutoRetryUtc = DateTime.MinValue;
+            if (kind == "auto" || kind == "manual")
+            {
+                lastSuccessDate = today;
+                lastSuccessAtUtc = createdAtUtc;
+                lastSuccessPath = filePath;
+                lastSuccessName = fileName;
+                lastSuccessKind = kind;
+                lastSuccessSize = size;
+            }
+            if (kind == "auto")
+            {
+                lastAutoSuccessDate = today;
+                lastAutoSuccessAtUtc = createdAtUtc;
+                lastAutoSuccessPath = filePath;
+                lastAutoSuccessName = fileName;
+                lastAutoSuccessSize = size;
+            }
+            try { AddRecordLocked(NewRecordLocked("success", kind, trigger, fileName, size, sha256, kvEntries, photoRecords, photoCount, photosIncluded, "")); } catch { }
+        }
+
+        void TryDeleteJournal()
+        {
+            try { if (File.Exists(journalPath)) File.Delete(journalPath); } catch (Exception e) { log.Warn("Backup journal could not be removed: " + e.Message); }
+        }
+
+        void ArchiveInvalidJournal()
+        {
             try
             {
-                var o = new Dictionary<string, object>();
-                o["lastSuccessDate"] = lastSuccessDate ?? "";
-                o["lastSuccessAtUtc"] = lastSuccessAtUtc ?? "";
-                o["lastSuccessPath"] = lastSuccessPath ?? "";
-                o["lastSuccessKind"] = lastSuccessKind ?? "";
-                o["lastSuccessName"] = lastSuccessName ?? "";
-                o["lastSuccessSize"] = lastSuccessSize;
-                o["lastAutoSuccessDate"] = lastAutoSuccessDate ?? "";
-                o["lastAutoSuccessAtUtc"] = lastAutoSuccessAtUtc ?? "";
-                o["lastAutoSuccessPath"] = lastAutoSuccessPath ?? "";
-                o["lastAutoSuccessName"] = lastAutoSuccessName ?? "";
-                o["lastAutoSuccessSize"] = lastAutoSuccessSize;
-                o["lastAttemptAtUtc"] = lastAttemptAtUtc ?? "";
-                o["lastAttemptStatus"] = lastAttemptStatus ?? "idle";
-                o["lastAttemptTrigger"] = lastAttemptTrigger ?? "";
-                o["lastAttemptKind"] = lastAttemptKind ?? "";
-                o["lastError"] = lastError ?? "";
-                o["lastAttemptSize"] = lastAttemptSize;
-                o["nextAutoRetryAtUtc"] = nextAutoRetryUtc == DateTime.MinValue ? "" : nextAutoRetryUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
-                o["records"] = records;
-                FileUtil.WriteAllTextAtomic(statePath, MiniJson.Stringify(o));
+                if (!File.Exists(journalPath)) return;
+                string bad = journalPath + ".invalid-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+                File.Move(journalPath, bad);
+                log.Warn("Invalid backup journal preserved as " + Path.GetFileName(bad));
             }
-            catch (Exception e) { log.Warn("Backup state could not be saved: " + e.Message); }
+            catch { TryDeleteJournal(); }
+        }
+
+        void WriteJournalLocked(string id, string finalName, string finalPath, string kind, string trigger, bool includePhotos,
+            string sha256, int kvEntries, int photoRecords, int photoCount, long size, string createdAtUtc, string localDate)
+        {
+            var o = new Dictionary<string, object>();
+            o["id"] = id ?? "";
+            o["finalName"] = finalName ?? "";
+            o["finalPath"] = finalPath ?? "";
+            o["kind"] = kind ?? "";
+            o["trigger"] = trigger ?? "";
+            o["includePhotos"] = includePhotos;
+            o["sha256"] = sha256 ?? "";
+            o["kvEntries"] = (long)kvEntries;
+            o["photoRecords"] = (long)photoRecords;
+            o["photoCount"] = (long)photoCount;
+            o["size"] = size;
+            o["createdAtUtc"] = createdAtUtc ?? "";
+            o["localDate"] = localDate ?? "";
+            try { FileUtil.WriteAllTextAtomic(journalPath, MiniJson.Stringify(o)); }
+            catch (Exception e) { throw new BackupPersistenceException("Dnevnik backup-a nije moguće sačuvati: " + e.Message, e); }
+        }
+
+        void RecoverUploadJournal()
+        {
+            if (!File.Exists(journalPath)) return;
+            lock (gate)
+            {
+                try
+                {
+                    Dictionary<string, object> j;
+                    try { j = MiniJson.AsObject(MiniJson.Parse(File.ReadAllText(journalPath, Encoding.UTF8))); }
+                    catch (Exception e)
+                    {
+                        log.Warn("Backup crash journal is unreadable: " + e.Message);
+                        ArchiveInvalidJournal();
+                        return;
+                    }
+                    if (j == null) { ArchiveInvalidJournal(); return; }
+                    string finalPath = MiniJson.GetString(j, "finalPath", "") ?? "";
+                    string finalName = MiniJson.GetString(j, "finalName", "") ?? "";
+                    string kind = NormalizeKind(MiniJson.GetString(j, "kind", "manual"));
+                    string trigger = MiniJson.GetString(j, "trigger", "api") ?? "api";
+                    bool includePhotos = MiniJson.GetBool(j, "includePhotos", true);
+                    string sha = MiniJson.GetString(j, "sha256", "") ?? "";
+                    string createdAtUtc = MiniJson.GetString(j, "createdAtUtc", "") ?? "";
+                    if (string.IsNullOrEmpty(finalPath) || string.IsNullOrEmpty(finalName))
+                    {
+                        log.Warn("Backup crash journal has incomplete file identity.");
+                        ArchiveInvalidJournal();
+                        return;
+                    }
+                    try
+                    {
+                        string fullFinal = Path.GetFullPath(finalPath);
+                        if (!string.Equals(Path.GetFileName(fullFinal), finalName, StringComparison.OrdinalIgnoreCase)
+                            || !finalName.StartsWith("Ekspertiza-", StringComparison.OrdinalIgnoreCase)
+                            || !finalName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                        {
+                            log.Warn("Backup crash journal points to an invalid archive target.");
+                            ArchiveInvalidJournal();
+                            return;
+                        }
+                        finalPath = fullFinal;
+                    }
+                    catch
+                    {
+                        log.Warn("Backup crash journal archive path is invalid.");
+                        ArchiveInvalidJournal();
+                        return;
+                    }
+                    if (!File.Exists(finalPath))
+                    {
+                        log.Warn("Backup crash journal found but final archive is missing: " + finalName);
+                        TryDeleteJournal();
+                        return;
+                    }
+                    if (string.Equals(lastSuccessPath, finalPath, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(lastSuccessName, finalName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        log.Info("Backup crash journal already reflected in state; cleaning journal.");
+                        TryDeleteJournal();
+                        return;
+                    }
+                    DateTime journalTime = ParseUtc(createdAtUtc, DateTime.MinValue);
+                    DateTime stateTime = ParseUtc(lastSuccessAtUtc, DateTime.MinValue);
+                    if (journalTime != DateTime.MinValue && stateTime > journalTime)
+                    {
+                        log.Warn("Stale backup crash journal ignored because state already has a newer success; removing uncommitted archive.");
+                        if (!string.Equals(lastSuccessPath, finalPath, StringComparison.OrdinalIgnoreCase)) TryDelete(finalPath);
+                        ArchiveInvalidJournal();
+                        RequestFilesRefresh(true);
+                        return;
+                    }
+                    int kv, pr, pc;
+                    string verr;
+                    if (!ValidateSnapshotFile(finalPath, includePhotos, out kv, out pr, out pc, out verr))
+                    {
+                        log.Error("Backup crash journal final archive failed validation: " + finalName + " (" + verr + "); removing uncommitted archive.");
+                        TryDelete(finalPath);
+                        ArchiveInvalidJournal();
+                        RequestFilesRefresh(true);
+                        return;
+                    }
+                    string actualSha = FileUtil.Sha256File(finalPath);
+                    if (!string.IsNullOrEmpty(sha) && !string.Equals(actualSha, sha, StringComparison.OrdinalIgnoreCase))
+                    {
+                        log.Error("Backup crash journal final archive SHA-256 mismatch: " + finalName + "; removing uncommitted archive.");
+                        TryDelete(finalPath);
+                        ArchiveInvalidJournal();
+                        RequestFilesRefresh(true);
+                        return;
+                    }
+                    long size = new FileInfo(finalPath).Length;
+                    StateBackup snap = CaptureStateLocked();
+                    try
+                    {
+                        ApplySuccessStateLocked(kind, trigger, finalName, finalPath, size, actualSha, kv, pr, pc, includePhotos, createdAtUtc);
+                        SaveStateLocked();
+                    }
+                    catch (Exception ex)
+                    {
+                        RestoreStateLocked(snap);
+                        log.Warn("Recovered backup state could not be saved: " + ex.Message);
+                        return;
+                    }
+                    log.Info("Recovered completed backup from crash journal: kind=" + kind + ", file=" + finalName + ", size=" + size + ", sha256=" + actualSha);
+                    TryDeleteJournal();
+                    RequestFilesRefresh(true);
+                }
+                catch (Exception e)
+                {
+                    log.Warn("Backup crash journal recovery failed: " + e.Message);
+                }
+            }
         }
 
         void AddRecordLocked(Dictionary<string, object> rec)
@@ -608,11 +1113,16 @@ namespace EkspertizaLauncher
 
         public List<BackupFileEntry> ListBackups()
         {
+            return ListBackupsFromDirectory(EffectiveDirectory());
+        }
+
+        List<BackupFileEntry> ListBackupsFromDirectory(string dir)
+        {
             var list = new List<BackupFileEntry>();
-            string dir = EffectiveDirectory();
             try
             {
-                if (!Directory.Exists(dir)) return list;
+                if (listDelayMs > 0) Thread.Sleep(listDelayMs); // test/diagnostic hook for slow/unavailable folders
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return list;
                 foreach (string path in Directory.GetFiles(dir, "Ekspertiza*.json"))
                 {
                     try
@@ -642,6 +1152,93 @@ namespace EkspertizaLauncher
             return list;
         }
 
+        public void RequestFilesRefresh(bool force)
+        {
+            string dir;
+            lock (gate) dir = ResolveDirectory(settings.Directory);
+            lock (filesGate)
+            {
+                DateTime now = DateTime.UtcNow;
+                bool fresh = !force && string.Equals(filesCachedDir, dir, StringComparison.OrdinalIgnoreCase)
+                    && filesCachedUtc != DateTime.MinValue
+                    && (now - filesCachedUtc).TotalMilliseconds < 1000;
+                if (fresh) return;
+                if (filesRefreshRunning != 0)
+                {
+                    filesRefreshPending = true;
+                    return;
+                }
+                filesRefreshRunning = 1;
+                filesRefreshPending = false;
+            }
+            Task.Run(delegate { RefreshFilesWorker(); });
+        }
+
+        void RefreshFilesWorker()
+        {
+            try
+            {
+                while (true)
+                {
+                    string dir;
+                    lock (gate) dir = ResolveDirectory(settings.Directory);
+                    List<BackupFileEntry> list = ListBackupsFromDirectory(dir);
+                    bool again = false;
+                    lock (filesGate)
+                    {
+                        cachedFiles = list;
+                        filesCachedDir = dir;
+                        filesCachedUtc = DateTime.UtcNow;
+                        if (filesRefreshPending)
+                        {
+                            filesRefreshPending = false;
+                            again = true;
+                        }
+                        else
+                        {
+                            filesRefreshRunning = 0;
+                            Monitor.PulseAll(filesGate);
+                        }
+                    }
+                    if (!again) return;
+                }
+            }
+            catch (Exception e)
+            {
+                lock (filesGate)
+                {
+                    filesRefreshRunning = 0;
+                    filesRefreshPending = false;
+                    Monitor.PulseAll(filesGate);
+                }
+                log.Warn("Backup file refresh failed: " + e.Message);
+            }
+        }
+
+        public void WaitForFilesRefresh(int timeoutMs = 5000)
+        {
+            DateTime end = DateTime.UtcNow.AddMilliseconds(Math.Max(100, timeoutMs));
+            lock (filesGate)
+            {
+                while (filesRefreshRunning != 0)
+                {
+                    int left = (int)Math.Max(1.0, (end - DateTime.UtcNow).TotalMilliseconds);
+                    if (left <= 1) break;
+                    Monitor.Wait(filesGate, Math.Min(left, 100));
+                }
+            }
+        }
+
+        List<BackupFileEntry> CachedFilesSnapshot(string currentDir)
+        {
+            RequestFilesRefresh(false);
+            lock (filesGate)
+            {
+                if (!string.Equals(filesCachedDir, currentDir, StringComparison.OrdinalIgnoreCase)) return new List<BackupFileEntry>();
+                return new List<BackupFileEntry>(cachedFiles);
+            }
+        }
+
         static string FormatSize(long n)
         {
             if (n <= 0) return "0 B";
@@ -654,17 +1251,24 @@ namespace EkspertizaLauncher
         public BackupUiStatus GetUiStatus()
         {
             BackupUiStatus u = new BackupUiStatus();
-            bool ready, isRunning;
+            bool ready, isRunning, minimized, external;
+            string externalMsg;
+            int activePages;
             BackupSettings s;
             string sd, sat, sname, spath, skind, sad, snameAuto, aat, astatus, atrigger, akind, err, dir, retryText;
             string sessionState, lastSeenText;
             long ssize, autoSize;
+            List<BackupFileEntry> files;
             lock (gate)
             {
                 s = settings.Clone();
                 dir = ResolveDirectory(s.Directory);
                 if (IsSessionStaleLocked()) appReady = false;
                 ready = appReady; isRunning = running;
+                minimized = appWindowMinimized;
+                external = externalServerMode;
+                externalMsg = externalServerReason ?? "";
+                activePages = pageSessions.Count;
                 sessionState = ready ? "active" : (lastAgentSeenUtc == DateTime.MinValue ? "unavailable" : "expired");
                 lastSeenText = lastAgentSeenUtc == DateTime.MinValue ? "" : lastAgentSeenUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
                 sd = lastSuccessDate; sat = lastSuccessAtUtc; sname = lastSuccessName; spath = lastSuccessPath;
@@ -672,8 +1276,14 @@ namespace EkspertizaLauncher
                 sad = lastAutoSuccessDate; snameAuto = lastAutoSuccessName; autoSize = lastAutoSuccessSize;
                 aat = lastAttemptAtUtc; astatus = lastAttemptStatus; atrigger = lastAttemptTrigger; akind = lastAttemptKind; err = lastError;
                 retryText = nextAutoRetryUtc == DateTime.MinValue ? "" : nextAutoRetryUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+                files = CachedFilesSnapshot(dir);
             }
             u.Settings = s; u.Running = isRunning; u.AppReady = ready; u.AppSessionState = sessionState; u.LastAgentSeenUtc = lastSeenText; u.DirectoryPath = dir;
+            u.ExternalServerMode = external;
+            u.ExternalServerMessage = externalMsg;
+            u.BackupAvailable = !external;
+            u.ActivePages = activePages;
+            u.WindowMinimized = minimized;
             u.LastSuccessDate = sd ?? "";
             u.LastSuccessAtUtc = sat ?? "";
             if (!string.IsNullOrEmpty(sat)) u.LastSuccessText = LocalFromUtc(sat) + (string.IsNullOrEmpty(skind) ? "" : " · " + KindLabel(skind));
@@ -692,13 +1302,14 @@ namespace EkspertizaLauncher
                 u.LastAttemptText = LocalFromUtc(aat) + " · " + StatusLabel(u.LastAttemptStatus) + (string.IsNullOrEmpty(atrigger) ? "" : " (" + TriggerLabel(atrigger) + ")");
             else u.LastAttemptText = "Nema pokušaja";
             u.LastError = err ?? "";
-            u.Files = ListBackups();
+            u.Files = files ?? new List<BackupFileEntry>();
             u.BackupCount = u.Files.Count;
             u.BackupCountText = u.BackupCount.ToString(CultureInfo.InvariantCulture);
             string today = TodayLocal();
             u.NextRetryAtUtc = retryText;
             DateTime retryAt = ParseUtc(retryText, DateTime.MinValue);
-            if (!s.Enabled) u.NextExpectedText = "Automatski backup je isključen";
+            if (external) u.NextExpectedText = externalMsg;
+            else if (!s.Enabled) u.NextExpectedText = "Automatski backup je isključen";
             else if (isRunning && ready) u.NextExpectedText = "Backup je u toku…";
             else if (!ready && (sad ?? "") == today) u.NextExpectedText = "Aplikacija nije dostupna; današnji automatski backup je već sačuvan (sledeći: sutra)";
             else if (!ready) u.NextExpectedText = "Sledeći očekivani: odmah kada aplikacija ponovo bude spremna";
@@ -752,12 +1363,19 @@ namespace EkspertizaLauncher
 
         Dictionary<string, object> StatusDictionary()
         {
+            RequestFilesRefresh(true);
+            WaitForFilesRefresh(Math.Max(5000, listDelayMs + 5000));
             BackupUiStatus u = GetUiStatus();
             var o = new Dictionary<string, object>();
             o["ok"] = true;
             o["running"] = u.Running;
             o["appReady"] = u.AppReady;
             o["appSession"] = u.AppSessionState ?? "unavailable";
+            o["backupAvailable"] = u.BackupAvailable;
+            o["externalServerMode"] = u.ExternalServerMode;
+            o["externalServerMessage"] = u.ExternalServerMessage ?? "";
+            o["activePages"] = (long)u.ActivePages;
+            o["windowMinimized"] = u.WindowMinimized;
             o["lastAgentSeenUtc"] = u.LastAgentSeenUtc ?? "";
             o["lastSuccessDate"] = u.LastSuccessDate ?? "";
             o["lastSuccessAtUtc"] = u.LastSuccessAtUtc ?? "";
@@ -801,15 +1419,23 @@ namespace EkspertizaLauncher
             if (updated.Keep < 1) updated.Keep = 1;
             if (updated.Keep > 1000) updated.Keep = 1000;
             updated.Directory = ResolveDirectory(updated.Directory);
-            EnsureWritableDirectory(updated.Directory);
+            // Disabling automatic backup must work even when the old/current backup folder is unavailable or read-only.
+            if (updated.Enabled) EnsureWritableDirectory(updated.Directory);
             lock (gate)
             {
+                BackupSettings previous = settings;
                 settings = updated;
-                SaveSettingsLocked();
+                try { SaveSettingsLocked(); }
+                catch (Exception e)
+                {
+                    settings = previous;
+                    throw new BackupPersistenceException("Podešavanja backup-a nije moguće sačuvati: " + e.Message, e);
+                }
             }
             log.Info("Backup settings updated: enabled=" + BoolText(updated.Enabled) + ", dir=" + updated.Directory
                 + ", keep=" + updated.Keep + ", includePhotos=" + BoolText(updated.IncludePhotos)
                 + ", autoRotate=" + BoolText(updated.AutoRotate));
+            RequestFilesRefresh(true);
             Notify();
             if (updated.Enabled) QueueCheck("settings");
         }
@@ -846,7 +1472,7 @@ namespace EkspertizaLauncher
         {
             try
             {
-                bool enabled, ready, run;
+                bool enabled, ready, run, external;
                 string today = TodayLocal();
                 bool dateChanged = false;
                 bool sessionExpired = false;
@@ -855,6 +1481,7 @@ namespace EkspertizaLauncher
                 lock (gate)
                 {
                     sessionExpired = ExpireSessionIfStaleLocked();
+                    external = externalServerMode;
                     enabled = settings.Enabled;
                     ready = appReady;
                     run = running;
@@ -875,7 +1502,7 @@ namespace EkspertizaLauncher
                     Notify();
                 }
                 if (dateChanged) Notify();
-                if (!enabled || !ready || run) return;
+                if (external || !enabled || !ready || run) return;
                 if ((autoDate ?? "") == today && !dateChanged) return;
                 if (!dateChanged && retryAt != DateTime.MinValue && retryAt > DateTime.UtcNow) return;
                 string trigger = dateChanged ? "timer" : (string.IsNullOrEmpty(lastErr) ? "timer" : "retry");
@@ -897,6 +1524,11 @@ namespace EkspertizaLauncher
 
         public async Task<BackupRunResult> CheckDailyIfDueAsync(string trigger)
         {
+            bool external;
+            string externalMsg;
+            lock (gate) { external = externalServerMode; externalMsg = externalServerReason ?? ""; }
+            if (external)
+                return Skip("external_server_mode", string.IsNullOrEmpty(externalMsg) ? "Backup nije dostupan u režimu postojećeg servera (npr. x.bat)." : externalMsg, "auto", trigger);
             BackupSettings s = GetSettings();
             if (!s.Enabled)
                 return Skip("disabled", "Automatski backup je isključen.", "auto", trigger);
@@ -919,6 +1551,7 @@ namespace EkspertizaLauncher
             string existing = FindValidAutoBackupForDate(s.Directory, today);
             if (!string.IsNullOrEmpty(existing))
             {
+                string persistError = null;
                 try
                 {
                     var fi = new FileInfo(existing);
@@ -926,23 +1559,38 @@ namespace EkspertizaLauncher
                     {
                         if (lastAutoSuccessDate != today || running)
                         {
-                            lastAutoSuccessDate = today;
-                            lastAutoSuccessAtUtc = fi.LastWriteTimeUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
-                            lastAutoSuccessPath = fi.FullName;
-                            lastAutoSuccessName = fi.Name;
-                            lastAutoSuccessSize = fi.Length;
-                            lastSuccessDate = today;
-                            lastSuccessAtUtc = lastAutoSuccessAtUtc;
-                            lastSuccessPath = fi.FullName;
-                            lastSuccessName = fi.Name;
-                            lastSuccessKind = "auto";
-                            lastSuccessSize = fi.Length;
-                            nextAutoRetryUtc = DateTime.MinValue;
-                            var rec = NewRecordLocked("success", "auto", "recovery", fi.Name, fi.Length, "", 0, 0, 0, true, "");
-                            rec["note"] = "Pronađen postojeći današnji automatski backup.";
-                            AddRecordLocked(rec);
-                            SaveStateLocked();
+                            StateBackup snap = CaptureStateLocked();
+                            try
+                            {
+                                lastAutoSuccessDate = today;
+                                lastAutoSuccessAtUtc = fi.LastWriteTimeUtc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+                                lastAutoSuccessPath = fi.FullName;
+                                lastAutoSuccessName = fi.Name;
+                                lastAutoSuccessSize = fi.Length;
+                                lastSuccessDate = today;
+                                lastSuccessAtUtc = lastAutoSuccessAtUtc;
+                                lastSuccessPath = fi.FullName;
+                                lastSuccessName = fi.Name;
+                                lastSuccessKind = "auto";
+                                lastSuccessSize = fi.Length;
+                                nextAutoRetryUtc = DateTime.MinValue;
+                                var rec = NewRecordLocked("success", "auto", "recovery", fi.Name, fi.Length, "", 0, 0, 0, true, "");
+                                rec["note"] = "Pronađen postojeći današnji automatski backup.";
+                                AddRecordLocked(rec);
+                                SaveStateLocked();
+                            }
+                            catch (Exception se)
+                            {
+                                RestoreStateLocked(snap);
+                                persistError = "Status backup-a nije moguće sačuvati: " + se.Message;
+                            }
                         }
+                    }
+                    if (persistError != null)
+                    {
+                        log.Warn("Existing daily backup state could not be saved: " + persistError);
+                        Notify();
+                        return new BackupRunResult { Ok = false, Code = "state_save_failed", Message = persistError, Kind = "auto", Trigger = trigger, PhotosIncluded = s.IncludePhotos };
                     }
                     log.Info("Auto backup already exists for " + today + ": " + Path.GetFileName(existing));
                     Notify();
@@ -959,6 +1607,8 @@ namespace EkspertizaLauncher
             {
                 string d = ResolveDirectory(dir);
                 if (!Directory.Exists(d) || string.IsNullOrEmpty(localDate)) return null;
+                DateTime invalidatedBefore;
+                lock (gate) invalidatedBefore = autoInvalidatedBeforeUtc;
                 string pattern = "Ekspertiza-auto-" + localDate + "_*.json";
                 var candidates = new List<FileInfo>();
                 foreach (string f in Directory.GetFiles(d, pattern))
@@ -968,6 +1618,7 @@ namespace EkspertizaLauncher
                         var fi = new FileInfo(f);
                         if (fi.Length <= 0) continue;
                         if (!fi.Name.StartsWith("Ekspertiza-auto-" + localDate + "_", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (invalidatedBefore != DateTime.MinValue && fi.LastWriteTimeUtc <= invalidatedBefore) continue;
                         candidates.Add(fi);
                     }
                     catch { }
@@ -999,15 +1650,18 @@ namespace EkspertizaLauncher
         {
             kind = NormalizeKind(kind);
             trigger = string.IsNullOrEmpty(trigger) ? "manual" : trigger;
-            string dir, requestId;
+            string dir, requestId = "";
             TaskCompletionSource<BackupRunResult> tcs = null;
             BackupRunResult earlyFail = null;
             string startUtc = UtcNowText();
             lock (gate)
             {
+                if (externalServerMode)
+                    return new BackupRunResult { Ok = false, Code = "external_server_mode", Message = string.IsNullOrEmpty(externalServerReason) ? "Backup nije dostupan u režimu postojećeg servera (npr. x.bat)." : externalServerReason, Kind = kind, Trigger = trigger, PhotosIncluded = includePhotos };
                 if (running) return Busy("Backup je već u toku.", kind, trigger);
                 if (!AppReadyLocked()) return new BackupRunResult { Ok = false, Code = "app_not_ready", Message = "Aplikacija trenutno nije dostupna za bezbedan izvoz podataka. Otvorite Ekspertizu i pokušajte ponovo.", Kind = kind, Trigger = trigger, PhotosIncluded = includePhotos };
                 dir = ResolveDirectory(settings.Directory);
+                StateBackup snap = CaptureStateLocked();
                 try
                 {
                     EnsureWritableDirectory(dir);
@@ -1019,41 +1673,68 @@ namespace EkspertizaLauncher
                 {
                     string msg = e.Message;
                     string code = freeReserveBytes > 0 && msg.IndexOf("slobodnog prostora", StringComparison.OrdinalIgnoreCase) >= 0 ? "disk_full" : "directory_error";
-                    lastAttemptAtUtc = startUtc;
-                    lastAttemptStatus = "failed";
-                    lastAttemptTrigger = trigger;
-                    lastAttemptKind = kind;
-                    lastError = msg;
-                    lastAttemptSize = 0;
-                    if (kind == "auto") nextAutoRetryUtc = DateTime.UtcNow.AddSeconds(retrySeconds);
-                    AddRecordLocked(NewRecordLocked("failed", kind, trigger, "", 0, "", 0, 0, 0, includePhotos, msg));
-                    SaveStateLocked();
+                    try
+                    {
+                        lastAttemptAtUtc = startUtc;
+                        lastAttemptStatus = "failed";
+                        lastAttemptTrigger = trigger;
+                        lastAttemptKind = kind;
+                        lastError = msg;
+                        lastAttemptSize = 0;
+                        if (kind == "auto") nextAutoRetryUtc = DateTime.UtcNow.AddSeconds(retrySeconds);
+                        AddRecordLocked(NewRecordLocked("failed", kind, trigger, "", 0, "", 0, 0, 0, includePhotos, msg));
+                        SaveStateLocked();
+                    }
+                    catch (Exception se)
+                    {
+                        RestoreStateLocked(snap);
+                        log.Warn("Backup failure state could not be saved: " + se.Message);
+                        msg = "Status backup-a nije moguće sačuvati: " + se.Message;
+                        code = "state_save_failed";
+                    }
                     earlyFail = new BackupRunResult { Ok = false, Code = code, Message = msg, Kind = kind, Trigger = trigger, PhotosIncluded = includePhotos };
                 }
                 if (earlyFail == null)
                 {
-                    requestId = Guid.NewGuid().ToString("N");
-                    currentRequestId = requestId;
-                    currentKind = kind;
-                    currentTrigger = trigger;
-                    currentIncludePhotos = includePhotos;
-                    activeDir = dir;
-                    running = true;
-                    uploadInProgress = false;
-                    pending = new PendingRequest { Id = requestId, Kind = kind, Trigger = trigger, IncludePhotos = includePhotos, RequestedAtUtc = startUtc };
-                    tcs = new TaskCompletionSource<BackupRunResult>();
-                    activeTcs = tcs;
-                    lastAttemptAtUtc = startUtc;
-                    lastAttemptStatus = "running";
-                    lastAttemptTrigger = trigger;
-                    lastAttemptKind = kind;
-                    lastError = "";
-                    lastAttemptSize = 0;
-                    SaveStateLocked();
-                    requestId = currentRequestId;
-                    lastAgentSeenUtc = DateTime.UtcNow;
+                    StateBackup startSnap = CaptureStateLocked();
+                    try
+                    {
+                        requestId = Guid.NewGuid().ToString("N");
+                        currentRequestId = requestId;
+                        currentKind = kind;
+                        currentTrigger = trigger;
+                        currentIncludePhotos = includePhotos;
+                        activeDir = dir;
+                        running = true;
+                        uploadInProgress = false;
+                        uploadDeadlineUtc = DateTime.MinValue;
+                        pending = new PendingRequest { Id = requestId, Kind = kind, Trigger = trigger, IncludePhotos = includePhotos, RequestedAtUtc = startUtc };
+                        tcs = new TaskCompletionSource<BackupRunResult>();
+                        activeTcs = tcs;
+                        lastAttemptAtUtc = startUtc;
+                        lastAttemptStatus = "running";
+                        lastAttemptTrigger = trigger;
+                        lastAttemptKind = kind;
+                        lastError = "";
+                        lastAttemptSize = 0;
+                        SaveStateLocked();
+                    }
+                    catch (Exception se)
+                    {
+                        RestoreStateLocked(startSnap);
+                        running = false;
+                        uploadInProgress = false;
+                        uploadDeadlineUtc = DateTime.MinValue;
+                        pending = null;
+                        activeTcs = null;
+                        currentRequestId = "";
+                        currentKind = "";
+                        currentTrigger = "";
+                        requestId = "";
+                        log.Warn("Backup start state could not be saved: " + se.Message);
+                        earlyFail = new BackupRunResult { Ok = false, Code = "state_save_failed", Message = "Status backup-a nije moguće sačuvati: " + se.Message, Kind = kind, Trigger = trigger, PhotosIncluded = includePhotos };
+                    }
                 }
-                else requestId = "";
             }
             if (earlyFail != null)
             {
@@ -1069,29 +1750,42 @@ namespace EkspertizaLauncher
             {
                 Task done = await Task.WhenAny(tcs.Task, Task.Delay(interval));
                 if (done == tcs.Task) break;
-                bool up;
-                bool expired = false;
+                bool up = false, expired = false, uploadTimedOut = false;
                 lock (gate)
                 {
-                    up = uploadInProgress;
-                    if (!up && running && currentRequestId == requestId)
+                    if (running && currentRequestId == requestId)
                     {
-                        if (IsSessionStaleLocked()) { appReady = false; expired = true; }
-                        else if (!appReady) expired = true;
+                        if (uploadInProgress)
+                        {
+                            if (uploadDeadlineUtc != DateTime.MinValue && DateTime.UtcNow >= uploadDeadlineUtc)
+                                uploadTimedOut = true;
+                        }
+                        else
+                        {
+                            if (IsSessionStaleLocked()) { appReady = false; expired = true; }
+                            else if (!appReady) expired = true;
+                        }
                     }
+                    up = running && currentRequestId == requestId && uploadInProgress;
+                }
+                if (uploadTimedOut)
+                {
+                    FailActiveIfCurrent(requestId, "upload_timeout", UploadTimeoutMessage());
+                    break;
                 }
                 if (expired)
                 {
                     DeferActiveIfCurrent(requestId, "Aplikacija više nije dostupna; backup je odložen do sledeće dostupne sesije.");
                     break;
                 }
-                if (up) { waited = 0; interval = 1000; continue; }
+                if (up) { waited = 0; interval = 200; continue; }
                 if (waited >= timeoutMs)
                 {
                     FailActiveIfCurrent(requestId, "timeout", "Aplikacija nije završila backup na vreme.");
                     break;
                 }
                 waited += interval;
+                interval = 500;
             }
             return await tcs.Task;
         }
@@ -1125,6 +1819,7 @@ namespace EkspertizaLauncher
         {
             TaskCompletionSource<BackupRunResult> tcs = null;
             BackupRunResult res = null;
+            bool persistenceFailed = false;
             lock (gate)
             {
                 if (!running || currentRequestId != id) return;
@@ -1136,18 +1831,35 @@ namespace EkspertizaLauncher
                     Ok = false, Skipped = true, Code = "app_unavailable", Message = msg, Id = currentRequestId,
                     Kind = currentKind, Trigger = currentTrigger, PhotosIncluded = currentIncludePhotos
                 };
-                lastAttemptAtUtc = UtcNowText();
-                lastAttemptStatus = "deferred";
-                lastAttemptTrigger = currentTrigger;
-                lastAttemptKind = currentKind;
-                lastError = "";
-                lastAttemptSize = 0;
-                nextAutoRetryUtc = DateTime.MinValue;
-                AddRecordLocked(NewRecordLocked("deferred", currentKind, currentTrigger, "", 0, "", 0, 0, 0, currentIncludePhotos, ""));
-                SaveStateLocked();
+                StateBackup snap = CaptureStateLocked();
+                try
+                {
+                    lastAttemptAtUtc = UtcNowText();
+                    lastAttemptStatus = "deferred";
+                    lastAttemptTrigger = currentTrigger;
+                    lastAttemptKind = currentKind;
+                    lastError = "";
+                    lastAttemptSize = 0;
+                    nextAutoRetryUtc = DateTime.MinValue;
+                    AddRecordLocked(NewRecordLocked("deferred", currentKind, currentTrigger, "", 0, "", 0, 0, 0, currentIncludePhotos, ""));
+                    SaveStateLocked();
+                }
+                catch (Exception e)
+                {
+                    RestoreStateLocked(snap);
+                    persistenceFailed = true;
+                    log.Warn("Backup defer state could not be saved: " + e.Message);
+                    res = new BackupRunResult
+                    {
+                        Ok = false, Skipped = false, Code = "state_save_failed",
+                        Message = "Status backup-a nije moguće sačuvati: " + e.Message,
+                        Id = currentRequestId, Kind = currentKind, Trigger = currentTrigger, PhotosIncluded = currentIncludePhotos
+                    };
+                }
                 tcs = activeTcs;
                 running = false;
                 uploadInProgress = false;
+                uploadDeadlineUtc = DateTime.MinValue;
                 pending = null;
                 activeTcs = null;
                 currentRequestId = "";
@@ -1156,44 +1868,67 @@ namespace EkspertizaLauncher
             }
             if (res != null)
             {
-                log.Info("Backup deferred: " + res.Message);
+                if (persistenceFailed) log.Warn("Backup could not be deferred cleanly: " + res.Message);
+                else log.Info("Backup deferred: " + res.Message);
                 if (tcs != null) tcs.TrySetResult(res);
                 Notify();
             }
         }
 
-        void FailActiveIfCurrent(string id, string code, string message)
+        BackupRunResult FailActiveIfCurrent(string id, string code, string message)
         {
             TaskCompletionSource<BackupRunResult> tcs = null;
             BackupRunResult res = null;
             bool notify = false;
+            bool persistenceFailed = false;
             lock (gate)
             {
-                if (!running || currentRequestId != id) return;
+                if (!running || currentRequestId != id) return null;
                 res = new BackupRunResult { Ok = false, Code = code ?? "backup_failed", Message = message ?? "Backup nije uspeo.", Id = currentRequestId, Kind = currentKind, Trigger = currentTrigger, PhotosIncluded = currentIncludePhotos };
-                lastAttemptAtUtc = UtcNowText();
-                lastAttemptStatus = "failed";
-                lastAttemptTrigger = currentTrigger;
-                lastAttemptKind = currentKind;
-                lastError = res.Message;
-                lastAttemptSize = 0;
-                if (currentKind == "auto") nextAutoRetryUtc = DateTime.UtcNow.AddSeconds(retrySeconds);
-                AddRecordLocked(NewRecordLocked("failed", currentKind, currentTrigger, "", 0, "", 0, 0, 0, currentIncludePhotos, res.Message));
-                SaveStateLocked();
+                StateBackup snap = CaptureStateLocked();
+                try
+                {
+                    lastAttemptAtUtc = UtcNowText();
+                    lastAttemptStatus = "failed";
+                    lastAttemptTrigger = currentTrigger;
+                    lastAttemptKind = currentKind;
+                    lastError = res.Message;
+                    lastAttemptSize = 0;
+                    if (currentKind == "auto") nextAutoRetryUtc = DateTime.UtcNow.AddSeconds(retrySeconds);
+                    AddRecordLocked(NewRecordLocked("failed", currentKind, currentTrigger, "", 0, "", 0, 0, 0, currentIncludePhotos, res.Message));
+                    SaveStateLocked();
+                }
+                catch (Exception se)
+                {
+                    RestoreStateLocked(snap);
+                    persistenceFailed = true;
+                    log.Warn("Backup failure state could not be saved: " + se.Message);
+                    res = new BackupRunResult
+                    {
+                        Ok = false, Code = "state_save_failed",
+                        Message = "Status backup-a nije moguće sačuvati: " + se.Message,
+                        Id = currentRequestId, Kind = currentKind, Trigger = currentTrigger, PhotosIncluded = currentIncludePhotos
+                    };
+                }
                 tcs = activeTcs;
                 running = false;
                 uploadInProgress = false;
+                uploadDeadlineUtc = DateTime.MinValue;
                 pending = null;
                 activeTcs = null;
                 currentRequestId = "";
+                currentKind = "";
+                currentTrigger = "";
                 notify = true;
             }
-            if (notify)
+            if (notify && res != null)
             {
-                log.Warn("Backup failed [" + res.Code + "]: " + res.Message);
+                if (persistenceFailed) log.Warn("Backup failed and state could not be saved [" + res.Code + "]: " + res.Message);
+                else log.Warn("Backup failed [" + res.Code + "]: " + res.Message);
                 if (tcs != null) tcs.TrySetResult(res);
                 Notify();
             }
+            return res;
         }
 
         void FinishActiveSuccessLocked(string id, string fileName, string filePath, long size, string sha256,
@@ -1203,8 +1938,6 @@ namespace EkspertizaLauncher
             tcs = null;
             result = null;
             if (!running || currentRequestId != id) return;
-            DateTime nowLocal = DateTime.Now;
-            string today = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             result = new BackupRunResult
             {
                 Ok = true,
@@ -1223,40 +1956,30 @@ namespace EkspertizaLauncher
                 PhotoCount = photoCount,
                 PhotosIncluded = photosIncluded
             };
-            lastAttemptAtUtc = UtcNowText();
-            lastAttemptStatus = "success";
-            lastAttemptTrigger = currentTrigger;
-            lastAttemptKind = currentKind;
-            lastError = "";
-            lastAttemptSize = size;
-            nextAutoRetryUtc = DateTime.MinValue;
-            if (currentKind == "auto" || currentKind == "manual")
+            StateBackup snapshot = CaptureStateLocked();
+            try
             {
-                lastSuccessDate = today;
-                lastSuccessAtUtc = createdAtUtc;
-                lastSuccessPath = filePath;
-                lastSuccessName = fileName;
-                lastSuccessKind = currentKind;
-                lastSuccessSize = size;
+                ApplySuccessStateLocked(currentKind, currentTrigger, fileName, filePath, size, sha256, kvEntries, photoRecords, photoCount, photosIncluded, createdAtUtc);
+                SaveStateLocked();
             }
-            if (currentKind == "auto")
+            catch (Exception e)
             {
-                lastAutoSuccessDate = today;
-                lastAutoSuccessAtUtc = createdAtUtc;
-                lastAutoSuccessPath = filePath;
-                lastAutoSuccessName = fileName;
-                lastAutoSuccessSize = size;
+                RestoreStateLocked(snapshot);
+                throw new BackupPersistenceException("Status backup-a nije moguće sačuvati: " + e.Message, e);
             }
-            try { AddRecordLocked(NewRecordLocked("success", currentKind, currentTrigger, fileName, size, sha256, kvEntries, photoRecords, photoCount, photosIncluded, "")); } catch { }
-            SaveStateLocked();
             if (currentKind == "auto" && settings.AutoRotate)
                 RotateAutoLocked(activeDir, filePath, settings.Keep);
+            TryDeleteJournal();
+            RequestFilesRefresh(true);
             tcs = activeTcs;
             running = false;
             uploadInProgress = false;
+            uploadDeadlineUtc = DateTime.MinValue;
             pending = null;
             activeTcs = null;
             currentRequestId = "";
+            currentKind = "";
+            currentTrigger = "";
         }
 
         void RotateAutoLocked(string dir, string currentPath, int keep)
@@ -1313,6 +2036,7 @@ namespace EkspertizaLauncher
                 if (action == "next" && method == "GET") { HandleNext(req); return true; }
                 if (action == "upload" && method == "POST") { HandleUpload(req); return true; }
                 if (action == "error" && method == "POST") { HandleError(req); return true; }
+                if (action == "restored" && method == "POST") { HandleRestored(req); return true; }
                 if (action == "status" && method == "GET") { WriteJson(req, 200, StatusDictionary()); return true; }
                 if (action == "settings" && method == "GET") { WriteJson(req, 200, SettingsResponse()); return true; }
                 if (action == "settings" && method == "POST") { HandleSettings(req); return true; }
@@ -1359,9 +2083,18 @@ namespace EkspertizaLauncher
         {
             byte[] body = ReadSmallBody(req, MaxSmallBodyBytes);
             if (body == null) return;
-            lock (gate) TouchSessionLocked();
-            log.Info("Backup agent ready (application page loaded).");
-            WriteJson(req, 200, OkDictionary());
+            string pageId = PageIdFromRequest(req, body);
+            int pages;
+            lock (gate)
+            {
+                TouchSessionLocked(pageId, "ready");
+                pages = pageSessions.Count;
+            }
+            log.Info("Backup agent ready (page=" + pageId + ", activePages=" + pages.ToString(CultureInfo.InvariantCulture) + ").");
+            var res = OkDictionary();
+            res["pageId"] = pageId;
+            res["activePages"] = (long)pages;
+            WriteJson(req, 200, res);
             Notify();
             QueueCheck("app-ready");
         }
@@ -1370,18 +2103,23 @@ namespace EkspertizaLauncher
         {
             byte[] body = ReadSmallBody(req, MaxSmallBodyBytes);
             if (body == null) return;
+            string pageId = PageIdFromRequest(req, body);
             bool becameReady;
+            int pages;
             lock (gate)
             {
                 becameReady = !AppReadyLocked();
-                TouchSessionLocked();
+                TouchSessionLocked(pageId, "heartbeat");
+                pages = pageSessions.Count;
             }
             var res = OkDictionary();
             res["appReady"] = true;
+            res["pageId"] = pageId;
+            res["activePages"] = (long)pages;
             WriteJson(req, 200, res);
             if (becameReady)
             {
-                log.Info("Backup agent heartbeat received; application session ready.");
+                log.Info("Backup agent heartbeat received; application session ready (page=" + pageId + ").");
                 Notify();
                 QueueCheck("app-ready");
             }
@@ -1391,6 +2129,7 @@ namespace EkspertizaLauncher
         {
             byte[] body = ReadSmallBody(req, MaxSmallBodyBytes);
             if (body == null) return;
+            string pageId = PageIdFromRequest(req, body);
             string reason = "Aplikaciona sesija je zatvorena.";
             if (body.Length > 0)
             {
@@ -1406,7 +2145,32 @@ namespace EkspertizaLauncher
                 }
                 catch { }
             }
-            MarkAppUnavailable(reason);
+            bool lastClosed = false;
+            int remainingPages = 0;
+            lock (gate)
+            {
+                pageSessions.Remove(pageId);
+                DateTime now = DateTime.UtcNow;
+                if (!appWindowMinimized) RemoveStalePagesLocked(now);
+                remainingPages = pageSessions.Count;
+                if (remainingPages == 0)
+                {
+                    lastClosed = true;
+                }
+                else
+                {
+                    RefreshLastSeenLocked();
+                }
+            }
+            if (lastClosed)
+            {
+                MarkAppUnavailable(reason);
+            }
+            else
+            {
+                log.Info("Backup agent page closed (page=" + pageId + "); " + remainingPages.ToString(CultureInfo.InvariantCulture) + " other page session(s) remain active.");
+                Notify();
+            }
             WriteJson(req, 200, OkDictionary());
         }
 
@@ -1415,28 +2179,49 @@ namespace EkspertizaLauncher
             bool becameReady = false;
             Dictionary<string, object> requestObj = null;
             bool isRunning;
+            string pageId = PageIdFromRequest(req, null);
             lock (gate)
             {
                 becameReady = !AppReadyLocked();
-                TouchSessionLocked();
+                TouchSessionLocked(pageId, "next");
                 if (running && pending != null && !uploadInProgress)
                 {
-                    requestObj = new Dictionary<string, object>();
-                    requestObj["id"] = pending.Id;
-                    requestObj["kind"] = pending.Kind;
-                    requestObj["trigger"] = pending.Trigger;
-                    requestObj["includePhotos"] = pending.IncludePhotos;
-                    requestObj["requestedAtUtc"] = pending.RequestedAtUtc;
+                    bool canClaim = string.IsNullOrEmpty(pending.ClaimedPageId)
+                        || string.Equals(pending.ClaimedPageId, pageId, StringComparison.Ordinal);
+                    if (!canClaim)
+                    {
+                        PageSession claimSession;
+                        if (!pageSessions.TryGetValue(pending.ClaimedPageId, out claimSession) || claimSession == null
+                            || (!appWindowMinimized && (DateTime.UtcNow - claimSession.LastSeenUtc).TotalMilliseconds > sessionStaleMs))
+                        {
+                            pending.ClaimedPageId = pageId;
+                            canClaim = true;
+                        }
+                    }
+                    else if (string.IsNullOrEmpty(pending.ClaimedPageId))
+                    {
+                        pending.ClaimedPageId = pageId;
+                    }
+                    if (canClaim)
+                    {
+                        requestObj = new Dictionary<string, object>();
+                        requestObj["id"] = pending.Id;
+                        requestObj["kind"] = pending.Kind;
+                        requestObj["trigger"] = pending.Trigger;
+                        requestObj["includePhotos"] = pending.IncludePhotos;
+                        requestObj["requestedAtUtc"] = pending.RequestedAtUtc;
+                    }
                 }
                 isRunning = running;
             }
             var res = OkDictionary();
             res["request"] = requestObj;
             res["running"] = isRunning;
+            res["pageId"] = pageId;
             WriteJson(req, 200, res);
             if (becameReady)
             {
-                log.Info("Backup agent connected via /next; application ready.");
+                log.Info("Backup agent connected via /next; application ready (page=" + pageId + ").");
                 Notify();
                 QueueCheck("app-ready");
             }
@@ -1469,12 +2254,69 @@ namespace EkspertizaLauncher
             if (o.ContainsKey("includePhotos")) ns.IncludePhotos = MiniJson.GetBool(o, "includePhotos", ns.IncludePhotos);
             if (o.ContainsKey("autoRotate")) ns.AutoRotate = MiniJson.GetBool(o, "autoRotate", ns.AutoRotate);
             try { UpdateSettings(ns); }
+            catch (BackupPersistenceException e)
+            {
+                log.Warn("Backup settings could not be saved: " + e.Message);
+                WriteJson(req, 500, ErrorObject("settings_save_failed", e.Message));
+                return;
+            }
             catch (Exception e)
             {
                 WriteJson(req, 409, ErrorObject("invalid-settings", e.Message));
                 return;
             }
             WriteJson(req, 200, SettingsResponse());
+        }
+
+        void HandleRestored(MigrationRequest req)
+        {
+            byte[] body = ReadSmallBody(req, MaxSmallBodyBytes);
+            if (body == null) return;
+            string deferId = "";
+            string failure = "";
+            string invalidatedText = "";
+            lock (gate)
+            {
+                StateBackup snap = CaptureStateLocked();
+                bool saved = false;
+                try
+                {
+                    lastAutoSuccessDate = "";
+                    lastAutoSuccessAtUtc = "";
+                    lastAutoSuccessPath = "";
+                    lastAutoSuccessName = "";
+                    lastAutoSuccessSize = 0;
+                    nextAutoRetryUtc = DateTime.MinValue;
+                    autoInvalidatedBeforeUtc = DateTime.UtcNow;
+                    DateTime invNow = autoInvalidatedBeforeUtc;
+                    invalidatedText = invNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+                    if (running && !string.IsNullOrEmpty(currentRequestId)) deferId = currentRequestId;
+                    SaveStateLocked();
+                    saved = true;
+                }
+                catch (Exception e)
+                {
+                    RestoreStateLocked(snap);
+                    failure = "Status backup-a nije moguće sačuvati: " + e.Message;
+                    deferId = "";
+                    invalidatedText = "";
+                }
+                if (saved && !string.IsNullOrEmpty(deferId))
+                    DeferActiveIfCurrent(deferId, "Podaci su vraćeni iz backup-a; prethodni backup zahtev je odložen.");
+            }
+            if (!string.IsNullOrEmpty(failure))
+            {
+                log.Warn("Backup state could not be invalidated after restore: " + failure);
+                WriteJson(req, 500, ErrorObject("state_save_failed", failure));
+                return;
+            }
+            log.Info("Daily automatic backup state invalidated after data restore.");
+            Notify();
+            RequestFilesRefresh(true);
+            var res = OkDictionary();
+            res["invalidated"] = true;
+            res["autoInvalidatedBeforeUtc"] = invalidatedText;
+            WriteJson(req, 200, res);
         }
 
         void HandleRequest(MigrationRequest req)
@@ -1514,7 +2356,7 @@ namespace EkspertizaLauncher
                     if (done != null && (done.Code == "app_unavailable" || done.Code == "app_not_ready")) { WriteJson(req, 409, ErrorObject(done.Code, done.Message)); return; }
                     var err = done == null ? new Dictionary<string, object>() : done.ToDictionary();
                     err["ok"] = false;
-                    WriteJson(req, done != null && done.Code == "disk_full" ? 507 : 500, err);
+                    WriteJson(req, BackupErrorHttpStatus(done == null ? "" : done.Code), err);
                     return;
                 }
                 string id = "";
@@ -1532,8 +2374,15 @@ namespace EkspertizaLauncher
             if (r.Ok) { WriteJson(req, 200, r.ToDictionary()); return; }
             var errObj = r.ToDictionary();
             errObj["ok"] = false;
-            int status = (r.Busy || r.Code == "app_unavailable" || r.Code == "app_not_ready") ? 409 : (r.Code == "disk_full" ? 507 : 500);
+            int status = (r.Busy || r.Code == "app_unavailable" || r.Code == "app_not_ready") ? 409 : BackupErrorHttpStatus(r.Code);
             WriteJson(req, status, errObj);
+        }
+
+        static int BackupErrorHttpStatus(string code)
+        {
+            if (code == "disk_full") return 507;
+            if (code == "upload_timeout") return 408;
+            return 500;
         }
 
         void HandleError(MigrationRequest req)
@@ -1547,7 +2396,12 @@ namespace EkspertizaLauncher
             string msg = o == null ? "Nepoznata greška u aplikaciji." : (MiniJson.GetString(o, "message", "Backup nije uspeo.") ?? "Backup nije uspeo.");
             msg = LogSanitizer.Sanitize(msg);
             if (msg.Length > 2000) msg = msg.Substring(0, 2000);
-            FailActiveIfCurrent(id, "app_error", msg);
+            BackupRunResult failed = FailActiveIfCurrent(id, "app_error", msg);
+            if (failed != null && failed.Code == "state_save_failed")
+            {
+                WriteJson(req, 500, ErrorObject("state_save_failed", failed.Message));
+                return;
+            }
             WriteJson(req, 200, OkDictionary());
         }
 
@@ -1557,18 +2411,21 @@ namespace EkspertizaLauncher
             string dir = "";
             string activeId = "";
             string rejectCode = "", rejectMessage = "";
+            DateTime deadlineUtc = DateTime.MinValue;
             lock (gate)
             {
                 if (!running || string.IsNullOrEmpty(currentRequestId)) { rejectCode = "no-active-request"; rejectMessage = "Nema aktivnog backup zahteva."; }
                 else if (string.IsNullOrEmpty(id) || !string.Equals(id, currentRequestId, StringComparison.Ordinal)) { rejectCode = "wrong-request"; rejectMessage = "ID backup zahteva se ne poklapa."; }
-                else if (uploadInProgress) { rejectCode = "upload-in-progress"; rejectMessage = "Backup prenos je već u toku."; }
+                else if (uploadInProgress) { rejectCode = "upload-in-progress"; rejectMessage = "Backup prenos je vec u toku."; }
                 else if (!AppReadyLocked()) { rejectCode = "app_not_ready"; rejectMessage = "Aplikacija nije spremna."; }
                 else
                 {
                     uploadInProgress = true;
                     activeId = currentRequestId;
                     dir = activeDir;
-                    TouchSessionLocked();
+                    deadlineUtc = DateTime.UtcNow.AddMilliseconds(uploadTimeoutMs);
+                    uploadDeadlineUtc = deadlineUtc;
+                    TouchSessionLocked(PageIdFromRequest(req, null), "upload");
                 }
             }
             if (!string.IsNullOrEmpty(rejectCode))
@@ -1580,6 +2437,7 @@ namespace EkspertizaLauncher
             string tmp = null;
             string movedFinalPath = null;
             bool handedToSuccess = false;
+            bool journalWritten = false;
             try
             {
                 string ct;
@@ -1593,7 +2451,7 @@ namespace EkspertizaLauncher
                 if (!req.Headers.TryGetValue("Content-Length", out lt) || !long.TryParse(lt, NumberStyles.Integer, CultureInfo.InvariantCulture, out length) || length <= 0)
                     throw new InvalidOperationException("content_length");
                 if (length > MaxUploadBytes) throw new InvalidOperationException("too_large");
-                CheckUploadActive(activeId);
+                CheckUploadActive(activeId, deadlineUtc);
                 Directory.CreateDirectory(dir);
                 CleanupStaleParts(dir);
                 try
@@ -1608,14 +2466,13 @@ namespace EkspertizaLauncher
                 TryDelete(tmp);
                 long total = 0;
                 byte[] hash;
-                try { if (req.Stream.CanTimeout) req.Stream.ReadTimeout = 60000; } catch { }
                 using (var sha = SHA256.Create())
                 using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     int initial = Math.Min(req.InitialBodyLength, (int)Math.Min(length, int.MaxValue));
                     if (initial > 0)
                     {
-                        CheckUploadActive(activeId);
+                        CheckUploadActive(activeId, deadlineUtc);
                         fs.Write(req.InitialBody, req.InitialBodyOffset, initial);
                         sha.TransformBlock(req.InitialBody, req.InitialBodyOffset, initial, null, 0);
                     }
@@ -1623,11 +2480,20 @@ namespace EkspertizaLauncher
                     byte[] buf = new byte[65536];
                     while (total < length)
                     {
-                        CheckUploadActive(activeId);
+                        CheckUploadActive(activeId, deadlineUtc);
                         int want = (int)Math.Min(buf.Length, length - total);
-                        int n = req.Stream.Read(buf, 0, want);
+                        int readTimeout = UploadReadTimeoutMs(activeId, deadlineUtc);
+                        try { if (req.Stream.CanTimeout) req.Stream.ReadTimeout = readTimeout; } catch { }
+                        int n;
+                        try { n = req.Stream.Read(buf, 0, want); }
+                        catch (Exception readEx)
+                        {
+                            if (readEx is OperationAbortedException) throw;
+                            CheckUploadActive(activeId, deadlineUtc);
+                            throw;
+                        }
                         if (n <= 0) throw new IOException("Prenos backup-a je prekinut.");
-                        CheckUploadActive(activeId);
+                        CheckUploadActive(activeId, deadlineUtc);
                         fs.Write(buf, 0, n);
                         sha.TransformBlock(buf, 0, n, null, 0);
                         total += n;
@@ -1636,53 +2502,61 @@ namespace EkspertizaLauncher
                     hash = sha.Hash;
                     fs.Flush(true);
                 }
+                CheckUploadActive(activeId, deadlineUtc);
                 string shaHex = ToHex(hash);
                 CleanupStalePartsExcept(dir, tmp);
 
-                if (validationDelayMs > 0) WaitWithCancel(activeId, validationDelayMs);
-                CheckUploadActive(activeId);
+                if (validationDelayMs > 0) WaitWithCancel(activeId, validationDelayMs, deadlineUtc);
+                CheckUploadActive(activeId, deadlineUtc);
                 bool requestIncludePhotos;
                 lock (gate)
                 {
-                    if (!UploadActiveLocked(activeId))
-                        throw new OperationAbortedException("backup_canceled", "Backup zahtev je prekinut pre validacije.");
+                    CheckUploadActiveLocked(activeId, deadlineUtc);
                     requestIncludePhotos = currentIncludePhotos;
                 }
                 int kvEntries, photoRecords, photoCount;
                 string validationError;
-                if (!ValidateSnapshotFile(tmp, requestIncludePhotos, out kvEntries, out photoRecords, out photoCount, out validationError))
+                if (!ValidateSnapshotFile(tmp, requestIncludePhotos, out kvEntries, out photoRecords, out photoCount, out validationError,
+                    delegate { CheckUploadActive(activeId, deadlineUtc); }))
                     throw new InvalidOperationException("invalid_backup: " + validationError);
-                CheckUploadActive(activeId);
+                CheckUploadActive(activeId, deadlineUtc);
 
+                if (finalizeDelayMs > 0) WaitWithCancel(activeId, finalizeDelayMs, deadlineUtc);
                 TaskCompletionSource<BackupRunResult> tcs = null;
                 BackupRunResult result = null;
                 string finalName = null;
                 long size = 0;
                 lock (gate)
                 {
-                    if (!UploadActiveLocked(activeId))
-                        throw new OperationAbortedException("backup_canceled", "Backup zahtev je prekinut pre finalizacije.");
-                    if (finalizeDelayMs > 0) Thread.Sleep(finalizeDelayMs);
+                    CheckUploadActiveLocked(activeId, deadlineUtc);
                     string kind = currentKind;
                     bool photosForFinal = currentIncludePhotos;
                     DateTime nowLocal = DateTime.Now;
                     string createdAtUtc = UtcNowText();
                     finalName = UniqueBackupName(dir, KindPrefix(kind), nowLocal);
                     string finalPath = Path.Combine(dir, finalName);
+                    WriteJournalLocked(activeId, finalName, finalPath, kind, currentTrigger, photosForFinal, shaHex,
+                        kvEntries, photoRecords, photoCount, total, createdAtUtc, LocalDateFromUtcText(createdAtUtc));
+                    journalWritten = true;
+                    CheckUploadActiveLocked(activeId, deadlineUtc);
                     FoundationMove(tmp, finalPath);
                     tmp = null;
                     movedFinalPath = finalPath;
+                    if (crashAfterMove) Environment.Exit(86);
+                    CheckUploadActiveLocked(activeId, deadlineUtc);
                     size = new FileInfo(finalPath).Length;
                     FinishActiveSuccessLocked(activeId, finalName, finalPath, size, shaHex, kvEntries, photoRecords, photoCount, photosForFinal, createdAtUtc, out tcs, out result);
                     if (result == null)
                     {
                         TryDelete(finalPath);
                         movedFinalPath = null;
-                        throw new OperationAbortedException("backup_canceled", "Backup zahtev je otkazan pre završetka.");
+                        if (journalWritten) { TryDeleteJournal(); journalWritten = false; }
+                        throw new OperationAbortedException("backup_canceled", "Backup zahtev je otkazan pre zavrsetka.");
                     }
                 }
                 handedToSuccess = true;
                 movedFinalPath = null;
+                journalWritten = false;
                 log.Info("Backup saved: kind=" + result.Kind + ", file=" + finalName + ", size=" + size + ", sha256=" + shaHex
                     + ", kv=" + kvEntries + ", photoRecords=" + photoRecords + ", photos=" + photoCount);
                 if (tcs != null) tcs.TrySetResult(result);
@@ -1692,63 +2566,51 @@ namespace EkspertizaLauncher
             catch (OperationAbortedException oae)
             {
                 if (!string.IsNullOrEmpty(tmp)) TryDelete(tmp);
-                if (!handedToSuccess && !string.IsNullOrEmpty(movedFinalPath)) TryDelete(movedFinalPath);
-                bool stillActive;
-                lock (gate) stillActive = running && string.Equals(currentRequestId, activeId, StringComparison.Ordinal);
-                if (stillActive) DeferActiveIfCurrent(activeId, oae.Message);
-                DrainRequestBody(req, 16L * 1024 * 1024);
+                if (!handedToSuccess && !string.IsNullOrEmpty(movedFinalPath)) { TryDelete(movedFinalPath); movedFinalPath = null; }
+                if (!handedToSuccess && journalWritten) { TryDeleteJournal(); journalWritten = false; }
+                if (!handedToSuccess)
+                {
+                    if (oae.Code == "upload_timeout")
+                        FailActiveIfCurrent(activeId, "upload_timeout", oae.Message);
+                    else
+                    {
+                        bool stillActive;
+                        lock (gate) stillActive = running && string.Equals(currentRequestId, activeId, StringComparison.Ordinal);
+                        if (stillActive) DeferActiveIfCurrent(activeId, oae.Message);
+                    }
+                }
+                DrainRequestBody(req, 16L * 1024 * 1024, 600);
                 try { WriteJson(req, oae.Status, ErrorObject(oae.Code, oae.Message)); } catch { }
             }
             catch (Exception e)
             {
                 if (!string.IsNullOrEmpty(tmp)) TryDelete(tmp);
-                if (!handedToSuccess && !string.IsNullOrEmpty(movedFinalPath)) TryDelete(movedFinalPath);
+                if (!handedToSuccess && !string.IsNullOrEmpty(movedFinalPath)) { TryDelete(movedFinalPath); movedFinalPath = null; }
+                if (!handedToSuccess && journalWritten) { TryDeleteJournal(); journalWritten = false; }
                 string msg = FriendlyUploadError(e);
                 string code = ClassifyUploadError(e);
                 if (!handedToSuccess)
                 {
-                    TaskCompletionSource<BackupRunResult> tcs = null;
-                    BackupRunResult result = null;
-                    lock (gate)
+                    bool stillActive;
+                    lock (gate) stillActive = running && string.Equals(currentRequestId, activeId, StringComparison.Ordinal);
+                    if (stillActive)
                     {
-                        if (running && currentRequestId == activeId)
+                        BackupRunResult failed = FailActiveIfCurrent(activeId, code, msg);
+                        if (failed != null && failed.Code == "state_save_failed")
                         {
-                            result = new BackupRunResult { Ok = false, Code = code, Message = msg, Id = activeId, Kind = currentKind, Trigger = currentTrigger, PhotosIncluded = currentIncludePhotos };
-                            lastAttemptAtUtc = UtcNowText();
-                            lastAttemptStatus = "failed";
-                            lastAttemptTrigger = currentTrigger;
-                            lastAttemptKind = currentKind;
-                            lastError = msg;
-                            lastAttemptSize = 0;
-                            if (currentKind == "auto") nextAutoRetryUtc = DateTime.UtcNow.AddSeconds(retrySeconds);
-                            AddRecordLocked(NewRecordLocked("failed", currentKind, currentTrigger, "", 0, "", 0, 0, 0, currentIncludePhotos, msg));
-                            SaveStateLocked();
-                            tcs = activeTcs;
-                            running = false;
-                            uploadInProgress = false;
-                            pending = null;
-                            activeTcs = null;
-                            currentRequestId = "";
+                            code = failed.Code;
+                            msg = failed.Message;
                         }
                     }
-                    if (result != null)
-                    {
-                        log.Warn("Backup upload failed [" + code + "]: " + msg);
-                        DrainRequestBody(req, 16L * 1024 * 1024);
-                        try { WriteJson(req, code == "disk_full" ? 507 : (code == "too_large" ? 413 : (code == "invalid_backup" || code == "content_type" || code == "content_length" || code == "chunked_unsupported" ? 400 : 500)), ErrorObject(code, msg)); } catch { }
-                        if (tcs != null) tcs.TrySetResult(result);
-                        Notify();
-                    }
-                    else
-                    {
-                        DrainRequestBody(req, 16L * 1024 * 1024);
-                        try { WriteJson(req, 500, ErrorObject(code, msg)); } catch { }
-                    }
+                    log.Warn("Backup upload failed [" + code + "]: " + msg);
+                    DrainRequestBody(req, 16L * 1024 * 1024, 600);
+                    int status = code == "disk_full" ? 507 : (code == "too_large" ? 413 : (code == "invalid_backup" || code == "content_type" || code == "content_length" || code == "chunked_unsupported" ? 400 : 500));
+                    try { WriteJson(req, status, ErrorObject(code, msg)); } catch { }
                 }
             }
         }
 
-        static void DrainRequestBody(MigrationRequest req, long maxBytes)
+        static void DrainRequestBody(MigrationRequest req, long maxBytes, int maxMs = 1000)
         {
             try
             {
@@ -1763,10 +2625,13 @@ namespace EkspertizaLauncher
                     // Best effort only: do not block on an oversized/broken body.
                     remaining = Math.Min(remaining, maxBytes);
                 }
-                try { if (req.Stream != null && req.Stream.CanTimeout) req.Stream.ReadTimeout = 500; } catch { }
+                DateTime end = DateTime.UtcNow.AddMilliseconds(Math.Max(50, maxMs));
                 byte[] buf = new byte[16384];
                 while (remaining > 0)
                 {
+                    int leftMs = (int)(end - DateTime.UtcNow).TotalMilliseconds;
+                    if (leftMs <= 0) break;
+                    try { if (req.Stream != null && req.Stream.CanTimeout) req.Stream.ReadTimeout = Math.Max(1, Math.Min(leftMs, 250)); } catch { }
                     int n = req.Stream.Read(buf, 0, (int)Math.Min(buf.Length, remaining));
                     if (n <= 0) break;
                     remaining -= n;
@@ -1784,6 +2649,7 @@ namespace EkspertizaLauncher
         static string ClassifyUploadError(Exception e)
         {
             string m = e == null ? "" : (e.Message ?? "");
+            if (e is BackupPersistenceException) return "state_save_failed";
             if (m.StartsWith("invalid_backup")) return "invalid_backup";
             if (m.StartsWith("disk_full")) return "disk_full";
             if (m == "content_type") return "content_type";
@@ -1802,6 +2668,7 @@ namespace EkspertizaLauncher
         static string FriendlyUploadError(Exception e)
         {
             string m = e == null ? "" : (e.Message ?? "");
+            if (e is BackupPersistenceException) return m;
             if (m.StartsWith("invalid_backup")) return m.Substring("invalid_backup".Length).TrimStart(':', ' ');
             if (m.StartsWith("disk_full")) return m.Substring("disk_full".Length).TrimStart(':', ' ');
             if (m == "content_type") return "Neispravan Content-Type backup upload-a.";
@@ -1829,64 +2696,710 @@ namespace EkspertizaLauncher
 
         static bool ValidateSnapshotFile(string path, bool? includePhotos, out int kvEntries, out int photoRecords, out int photoCount, out string error)
         {
+            return ValidateSnapshotFile(path, includePhotos, out kvEntries, out photoRecords, out photoCount, out error, null);
+        }
+
+        static bool ValidateSnapshotFile(string path, bool? includePhotos, out int kvEntries, out int photoRecords, out int photoCount, out string error, Action checkCancel)
+        {
             kvEntries = 0;
             photoRecords = 0;
             photoCount = 0;
             error = "";
             try
             {
-                string text = File.ReadAllText(path, Encoding.UTF8);
-                var o = MiniJson.AsObject(MiniJson.Parse(text));
-                if (o == null) { error = "Backup nije JSON objekat."; return false; }
-                if ((MiniJson.GetString(o, "format", "") ?? "") != "ekspertiza-backup") { error = "Nepoznat format backup-a (očekivano „ekspertiza-backup“)."; return false; }
-                if (!o.ContainsKey("version")) { error = "Nedostaje verzija backup formata."; return false; }
-                if (MiniJson.GetLong(o, "version", 0L) != 5L) { error = "Nepodržana verzija backup formata."; return false; }
-                bool? declaredPhotos = null;
-                if (o.ContainsKey("photosIncluded"))
+                var v = new SnapshotStreamValidator(path, checkCancel);
+                v.ParseDocument();
+                if (!v.IsObject) { error = "Backup nije JSON objekat."; return false; }
+                if (!v.FormatOk) { error = "Nepoznat format backup-a (očekivano „ekspertiza-backup“)."; return false; }
+                if (!v.VersionPresent) { error = "Nedostaje verzija backup formata."; return false; }
+                if (v.VersionValue != 5L) { error = "Nepodržana verzija backup formata."; return false; }
+                if (v.PhotosIncludedPresent)
                 {
-                    object pv = o["photosIncluded"];
-                    if (pv is bool) declaredPhotos = (bool)pv;
-                    else { error = "Polje photosIncluded nije logička vrednost."; return false; }
+                    if (!v.PhotosIncludedIsBool) { error = "Polje photosIncluded nije logička vrednost."; return false; }
+                    if (includePhotos == true && !v.PhotosIncludedValue) { error = "Backup ne sadrži fotografije i priloge (photosIncluded nije true)."; return false; }
+                    if (includePhotos == false && v.PhotosIncludedValue) { error = "Backup sadrži fotografije suprotno izabranoj opciji."; return false; }
                 }
-                if (includePhotos == true && declaredPhotos != true) { error = "Backup ne sadrži fotografije i priloge (photosIncluded nije true)."; return false; }
-                if (includePhotos == false && declaredPhotos == true) { error = "Backup sadrži fotografije suprotno izabranoj opciji."; return false; }
-                if (!o.ContainsKey("kv")) { error = "Nedostaje niz kv zapisa."; return false; }
-                List<object> kv = MiniJson.AsArray(o["kv"]);
-                if (kv == null) { error = "Polje kv nije niz."; return false; }
-                if (kv.Count == 0) { error = "Backup nema nijedan kv zapis."; return false; }
-                foreach (object item in kv)
+                else if (includePhotos == true)
                 {
-                    var ko = item as Dictionary<string, object>;
-                    if (ko == null) { error = "Neispravan kv zapis u backup-u."; return false; }
-                    string key = MiniJson.GetString(ko, "key", "");
-                    if (string.IsNullOrEmpty(key)) { error = "Kv zapis nema ispravan ključ."; return false; }
-                    if (!ko.ContainsKey("value")) { error = "Kv zapis nema vrednost."; return false; }
-                    kvEntries++;
+                    error = "Backup ne sadrži fotografije i priloge (photosIncluded nije true).";
+                    return false;
                 }
-                if (!o.ContainsKey("photos")) { error = "Nedostaje niz fotografija."; return false; }
-                List<object> photos = MiniJson.AsArray(o["photos"]);
-                if (photos == null) { error = "Polje photos nije niz."; return false; }
-                foreach (object item in photos)
-                {
-                    var po = item as Dictionary<string, object>;
-                    if (po == null) { error = "Neispravan zapis fotografija u backup-u."; return false; }
-                    string key = MiniJson.GetString(po, "key", "");
-                    if (string.IsNullOrEmpty(key)) { error = "Zapis fotografija nema ispravan ključ."; return false; }
-                    List<object> list = MiniJson.AsArray(po.ContainsKey("photos") ? po["photos"] : null);
-                    if (list == null) { error = "Zapis fotografija nema niz photos."; return false; }
-                    foreach (object p in list)
-                    {
-                        var pmo = p as Dictionary<string, object>;
-                        if (pmo == null) { error = "Neispravna stavka fotografije."; return false; }
-                        string d = MiniJson.GetString(pmo, "d", "");
-                        if (string.IsNullOrEmpty(d)) { error = "Fotografija nema podatke slike."; return false; }
-                        photoCount++;
-                    }
-                    photoRecords++;
-                }
+                if (!v.KvPresent) { error = "Nedostaje niz kv zapisa."; return false; }
+                if (!v.KvIsArray) { error = "Polje kv nije niz."; return false; }
+                if (v.KvError != null) { error = v.KvError; return false; }
+                if (v.KvEntries == 0) { error = "Backup nema nijedan kv zapis."; return false; }
+                if (!v.PhotosPresent) { error = "Nedostaje niz fotografija."; return false; }
+                if (!v.PhotosIsArray) { error = "Polje photos nije niz."; return false; }
+                if (v.PhotosError != null) { error = v.PhotosError; return false; }
+                kvEntries = v.KvEntries;
+                photoRecords = v.PhotoRecords;
+                photoCount = v.PhotoCount;
                 return true;
             }
+            catch (OperationAbortedException) { throw; }
             catch (Exception e) { error = "Backup nije čitljiv JSON: " + e.Message; return false; }
+        }
+
+        sealed class SnapshotStreamValidator
+        {
+            readonly string path;
+            readonly Action checkCancel;
+            StreamReader reader;
+            readonly char[] buffer = new char[32768];
+            int pos = 0, len = 0;
+            bool eof = false;
+
+            public bool IsObject = false;
+            public bool FormatOk = false;
+            public bool VersionPresent = false;
+            public long VersionValue = 0;
+            public bool PhotosIncludedPresent = false;
+            public bool PhotosIncludedIsBool = false;
+            public bool PhotosIncludedValue = false;
+            public bool KvPresent = false;
+            public bool KvIsArray = false;
+            public int KvEntries = 0;
+            public string KvError = null;
+            public bool PhotosPresent = false;
+            public bool PhotosIsArray = false;
+            public int PhotoRecords = 0;
+            public int PhotoCount = 0;
+            public string PhotosError = null;
+
+            sealed class NumberValue
+            {
+                public bool IsLong;
+                public long LongValue;
+                public double DoubleValue;
+                public long EffectiveLong { get { return IsLong ? LongValue : (long)DoubleValue; } }
+            }
+
+            public SnapshotStreamValidator(string filePath, Action cancelCheck)
+            {
+                path = filePath;
+                checkCancel = cancelCheck;
+            }
+
+            void CheckCancel()
+            {
+                if (checkCancel != null) checkCancel();
+            }
+
+            void Fill()
+            {
+                if (eof) { len = 0; pos = 0; return; }
+                CheckCancel();
+                pos = 0;
+                len = reader.Read(buffer, 0, buffer.Length);
+                if (len <= 0) { len = 0; eof = true; }
+            }
+
+            int PeekChar()
+            {
+                if (pos >= len)
+                {
+                    Fill();
+                    if (len <= 0) return -1;
+                }
+                return buffer[pos];
+            }
+
+            char ReadChar(string eofMessage)
+            {
+                if (pos >= len)
+                {
+                    Fill();
+                    if (len <= 0) throw new FormatException(eofMessage);
+                }
+                return buffer[pos++];
+            }
+
+            char ReadChar()
+            {
+                return ReadChar("Neocekivani kraj JSON-a.");
+            }
+
+            static bool IsDigit(int c)
+            {
+                return c >= '0' && c <= '9';
+            }
+
+            void SkipWs()
+            {
+                while (true)
+                {
+                    int p = PeekChar();
+                    if (p == ' ' || p == '\t' || p == '\r' || p == '\n') { pos++; continue; }
+                    return;
+                }
+            }
+
+            static int HexValue(char c)
+            {
+                if (c >= '0' && c <= '9') return c - '0';
+                if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                return -1;
+            }
+
+            string ReadStringCaptured(int captureLimit, out bool truncated, out bool nonEmpty)
+            {
+                if (ReadChar() != '"') throw new FormatException("Ocekivan string.");
+                StringBuilder sb = captureLimit > 0 ? new StringBuilder(Math.Min(captureLimit, 32)) : null;
+                bool trunc = false;
+                int count = 0;
+                while (true)
+                {
+                    char c = ReadChar("Nezavrsen JSON string.");
+                    if (c == '"') break;
+                    char decoded;
+                    if (c == '\\')
+                    {
+                        char e = ReadChar("Nezavrsen JSON string.");
+                        switch (e)
+                        {
+                            case '"': decoded = '"'; break;
+                            case '\\': decoded = '\\'; break;
+                            case '/': decoded = '/'; break;
+                            case 'b': decoded = '\b'; break;
+                            case 'f': decoded = '\f'; break;
+                            case 'n': decoded = '\n'; break;
+                            case 'r': decoded = '\r'; break;
+                            case 't': decoded = '\t'; break;
+                            case 'u':
+                                int code = 0;
+                                for (int i = 0; i < 4; i++)
+                                {
+                                    char h = ReadChar("Nezavrsen JSON string.");
+                                    int hv = HexValue(h);
+                                    if (hv < 0) throw new FormatException("Neispravan \\u escape.");
+                                    code = (code << 4) | hv;
+                                }
+                                decoded = (char)code;
+                                break;
+                            default: throw new FormatException("Nepoznat escape u stringu.");
+                        }
+                    }
+                    else if (c < 0x20)
+                    {
+                        throw new FormatException("Kontrolni karakter u JSON stringu.");
+                    }
+                    else decoded = c;
+                    count++;
+                    if (sb != null)
+                    {
+                        if (count <= captureLimit) sb.Append(decoded);
+                        else trunc = true;
+                    }
+                }
+                truncated = trunc;
+                nonEmpty = count > 0;
+                return sb == null ? null : sb.ToString();
+            }
+
+            void AppendNumberChar(StringBuilder sb, char c)
+            {
+                if (sb.Length >= 255) throw new FormatException("Neispravan broj u JSON-u.");
+                sb.Append(c);
+            }
+
+            NumberValue ReadNumber()
+            {
+                StringBuilder sb = new StringBuilder(24);
+                char first = ReadChar();
+                if (first != '-' && !(first >= '0' && first <= '9')) throw new FormatException("Neocekivani JSON karakter.");
+                AppendNumberChar(sb, first);
+                while (IsDigit(PeekChar())) AppendNumberChar(sb, ReadChar());
+                bool isFloat = false;
+                if (PeekChar() == '.')
+                {
+                    isFloat = true;
+                    AppendNumberChar(sb, ReadChar());
+                    while (IsDigit(PeekChar())) AppendNumberChar(sb, ReadChar());
+                }
+                int ep = PeekChar();
+                if (ep == 'e' || ep == 'E')
+                {
+                    isFloat = true;
+                    AppendNumberChar(sb, ReadChar());
+                    int sp = PeekChar();
+                    if (sp == '+' || sp == '-') AppendNumberChar(sb, ReadChar());
+                    while (IsDigit(PeekChar())) AppendNumberChar(sb, ReadChar());
+                }
+                string token = sb.ToString();
+                NumberValue n = new NumberValue();
+                if (!isFloat)
+                {
+                    long l;
+                    if (long.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out l))
+                    {
+                        n.IsLong = true;
+                        n.LongValue = l;
+                        return n;
+                    }
+                }
+                double d;
+                if (!double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                    throw new FormatException("Neispravan broj u JSON-u.");
+                n.IsLong = false;
+                n.DoubleValue = d;
+                return n;
+            }
+
+            void ExpectLiteral(string literal)
+            {
+                for (int i = 0; i < literal.Length; i++)
+                {
+                    char c = ReadChar();
+                    if (c != literal[i]) throw new FormatException("Neocekivani JSON karakter.");
+                }
+            }
+
+            void SkipValue(int depth)
+            {
+                if (depth > 256) throw new FormatException("Previse ugnjezdenih JSON struktura.");
+                SkipWs();
+                int p = PeekChar();
+                if (p < 0) throw new FormatException("Neocekivani kraj JSON-a.");
+                char c = (char)p;
+                if (c == '{')
+                {
+                    ReadChar();
+                    SkipWs();
+                    if (PeekChar() == '}') { ReadChar(); return; }
+                    while (true)
+                    {
+                        SkipWs();
+                        if (PeekChar() != '"') throw new FormatException("Ocekivan naziv polja u JSON objektu.");
+                        bool tr, ne;
+                        ReadStringCaptured(0, out tr, out ne);
+                        SkipWs();
+                        if (PeekChar() != ':') throw new FormatException("Ocekivano ':' u JSON objektu.");
+                        ReadChar();
+                        SkipValue(depth + 1);
+                        SkipWs();
+                        int d = PeekChar();
+                        if (d < 0) throw new FormatException("Nezatvoren JSON objekat.");
+                        if (d == ',') { ReadChar(); continue; }
+                        if (d == '}') { ReadChar(); return; }
+                        throw new FormatException("Ocekivano ',' ili '}' u JSON objektu.");
+                    }
+                }
+                if (c == '[')
+                {
+                    ReadChar();
+                    SkipWs();
+                    if (PeekChar() == ']') { ReadChar(); return; }
+                    while (true)
+                    {
+                        SkipValue(depth + 1);
+                        SkipWs();
+                        int d = PeekChar();
+                        if (d < 0) throw new FormatException("Nezatvoren JSON niz.");
+                        if (d == ',') { ReadChar(); continue; }
+                        if (d == ']') { ReadChar(); return; }
+                        throw new FormatException("Ocekivano ',' ili ']' u JSON nizu.");
+                    }
+                }
+                if (c == '"')
+                {
+                    bool tr, ne;
+                    ReadStringCaptured(0, out tr, out ne);
+                    return;
+                }
+                if (c == 't') { ExpectLiteral("true"); return; }
+                if (c == 'f') { ExpectLiteral("false"); return; }
+                if (c == 'n') { ExpectLiteral("null"); return; }
+                if (c == '-' || (c >= '0' && c <= '9')) { ReadNumber(); return; }
+                throw new FormatException("Neocekivani JSON karakter.");
+            }
+
+            public void ParseDocument()
+            {
+                CheckCancel();
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 32768, FileOptions.SequentialScan))
+                using (reader = new StreamReader(fs, Encoding.UTF8, true, 32768))
+                {
+                    SkipWs();
+                    int p = PeekChar();
+                    if (p < 0) throw new FormatException("Neocekivani kraj JSON-a.");
+                    if (p == '{')
+                    {
+                        IsObject = true;
+                        ParseTopObject();
+                    }
+                    else
+                    {
+                        IsObject = false;
+                        SkipValue(0);
+                    }
+                    SkipWs();
+                    if (PeekChar() >= 0) throw new FormatException("Neocekivani sadrzaj posle JSON vrednosti.");
+                }
+            }
+
+            void ParseTopObject()
+            {
+                ReadChar();
+                SkipWs();
+                if (PeekChar() == '}') { ReadChar(); return; }
+                while (true)
+                {
+                    SkipWs();
+                    if (PeekChar() != '"') throw new FormatException("Ocekivan naziv polja u JSON objektu.");
+                    bool ktr, kne;
+                    string key = ReadStringCaptured(64, out ktr, out kne);
+                    bool known = !ktr && key != null;
+                    SkipWs();
+                    if (PeekChar() != ':') throw new FormatException("Ocekivano ':' u JSON objektu.");
+                    ReadChar();
+                    if (known && key == "format") ParseFormatField();
+                    else if (known && key == "version") ParseVersionField();
+                    else if (known && key == "photosIncluded") ParsePhotosIncludedField();
+                    else if (known && key == "kv") ParseKvField();
+                    else if (known && key == "photos") ParsePhotosField();
+                    else SkipValue(1);
+                    SkipWs();
+                    int d = PeekChar();
+                    if (d < 0) throw new FormatException("Nezatvoren JSON objekat.");
+                    if (d == ',') { ReadChar(); continue; }
+                    if (d == '}') { ReadChar(); return; }
+                    throw new FormatException("Ocekivano ',' ili '}' u JSON objektu.");
+                }
+            }
+
+            void ParseFormatField()
+            {
+                FormatOk = false;
+                SkipWs();
+                if (PeekChar() == '"')
+                {
+                    bool tr, ne;
+                    string s = ReadStringCaptured(32, out tr, out ne);
+                    FormatOk = !tr && string.Equals(s, "ekspertiza-backup", StringComparison.Ordinal);
+                }
+                else SkipValue(1);
+            }
+
+            void ParseVersionField()
+            {
+                VersionPresent = true;
+                VersionValue = 0;
+                SkipWs();
+                int p = PeekChar();
+                if (p == '-' || (p >= '0' && p <= '9'))
+                {
+                    NumberValue n = ReadNumber();
+                    VersionValue = n.EffectiveLong;
+                }
+                else SkipValue(1);
+            }
+
+            void ParsePhotosIncludedField()
+            {
+                PhotosIncludedPresent = true;
+                PhotosIncludedIsBool = false;
+                PhotosIncludedValue = false;
+                SkipWs();
+                int p = PeekChar();
+                if (p == 't')
+                {
+                    ExpectLiteral("true");
+                    PhotosIncludedIsBool = true;
+                    PhotosIncludedValue = true;
+                }
+                else if (p == 'f')
+                {
+                    ExpectLiteral("false");
+                    PhotosIncludedIsBool = true;
+                    PhotosIncludedValue = false;
+                }
+                else SkipValue(1);
+            }
+
+            void ParseKvField()
+            {
+                KvPresent = true;
+                KvIsArray = false;
+                KvEntries = 0;
+                KvError = null;
+                SkipWs();
+                if (PeekChar() == '[')
+                {
+                    KvIsArray = true;
+                    ParseKvArray();
+                }
+                else SkipValue(1);
+            }
+
+            void ParseKvArray()
+            {
+                ReadChar();
+                SkipWs();
+                if (PeekChar() == ']') { ReadChar(); return; }
+                while (true)
+                {
+                    SkipWs();
+                    if (PeekChar() == '{') ParseKvItem();
+                    else
+                    {
+                        SkipValue(1);
+                        if (KvError == null) KvError = "Neispravan kv zapis u backup-u.";
+                    }
+                    SkipWs();
+                    int d = PeekChar();
+                    if (d < 0) throw new FormatException("Nezatvoren JSON niz.");
+                    if (d == ',') { ReadChar(); continue; }
+                    if (d == ']') { ReadChar(); return; }
+                    throw new FormatException("Ocekivano ',' ili ']' u JSON nizu.");
+                }
+            }
+
+            void ParseKvItem()
+            {
+                ReadChar();
+                bool keyPresent = false, keyIsString = false, keyNonEmpty = false, valuePresent = false;
+                SkipWs();
+                if (PeekChar() == '}') ReadChar();
+                else
+                {
+                    while (true)
+                    {
+                        SkipWs();
+                        if (PeekChar() != '"') throw new FormatException("Ocekivan naziv polja u JSON objektu.");
+                        bool ftr, fne;
+                        string field = ReadStringCaptured(32, out ftr, out fne);
+                        bool known = !ftr && field != null;
+                        SkipWs();
+                        if (PeekChar() != ':') throw new FormatException("Ocekivano ':' u JSON objektu.");
+                        ReadChar();
+                        if (known && field == "key")
+                        {
+                            keyPresent = true;
+                            keyIsString = false;
+                            keyNonEmpty = false;
+                            SkipWs();
+                            if (PeekChar() == '"')
+                            {
+                                bool tr2, ne2;
+                                ReadStringCaptured(0, out tr2, out ne2);
+                                keyIsString = true;
+                                keyNonEmpty = ne2;
+                            }
+                            else SkipValue(2);
+                        }
+                        else if (known && field == "value")
+                        {
+                            valuePresent = true;
+                            SkipValue(2);
+                        }
+                        else SkipValue(2);
+                        SkipWs();
+                        int d = PeekChar();
+                        if (d < 0) throw new FormatException("Nezatvoren JSON objekat.");
+                        if (d == ',') { ReadChar(); continue; }
+                        if (d == '}') { ReadChar(); break; }
+                        throw new FormatException("Ocekivano ',' ili '}' u JSON objektu.");
+                    }
+                }
+                string itemError = null;
+                if (!keyPresent || !keyIsString || !keyNonEmpty) itemError = "Kv zapis nema ispravan ključ.";
+                else if (!valuePresent) itemError = "Kv zapis nema vrednost.";
+                if (itemError != null)
+                {
+                    if (KvError == null) KvError = itemError;
+                }
+                else KvEntries++;
+            }
+
+            void ParsePhotosField()
+            {
+                PhotosPresent = true;
+                PhotosIsArray = false;
+                PhotoRecords = 0;
+                PhotoCount = 0;
+                PhotosError = null;
+                SkipWs();
+                if (PeekChar() == '[')
+                {
+                    PhotosIsArray = true;
+                    ParsePhotosArray();
+                }
+                else SkipValue(1);
+            }
+
+            void ParsePhotosArray()
+            {
+                ReadChar();
+                SkipWs();
+                if (PeekChar() == ']') { ReadChar(); return; }
+                while (true)
+                {
+                    SkipWs();
+                    if (PeekChar() == '{') ParsePhotoRecord();
+                    else
+                    {
+                        SkipValue(1);
+                        if (PhotosError == null) PhotosError = "Neispravan zapis fotografija u backup-u.";
+                    }
+                    SkipWs();
+                    int d = PeekChar();
+                    if (d < 0) throw new FormatException("Nezatvoren JSON niz.");
+                    if (d == ',') { ReadChar(); continue; }
+                    if (d == ']') { ReadChar(); return; }
+                    throw new FormatException("Ocekivano ',' ili ']' u JSON nizu.");
+                }
+            }
+
+            void ParsePhotoRecord()
+            {
+                ReadChar();
+                bool keyPresent = false, keyIsString = false, keyNonEmpty = false;
+                bool photosPresent = false, photosIsArray = false;
+                int recordPhotoCount = 0;
+                string recordPhotosError = null;
+                SkipWs();
+                if (PeekChar() == '}') ReadChar();
+                else
+                {
+                    while (true)
+                    {
+                        SkipWs();
+                        if (PeekChar() != '"') throw new FormatException("Ocekivan naziv polja u JSON objektu.");
+                        bool ftr, fne;
+                        string field = ReadStringCaptured(32, out ftr, out fne);
+                        bool known = !ftr && field != null;
+                        SkipWs();
+                        if (PeekChar() != ':') throw new FormatException("Ocekivano ':' u JSON objektu.");
+                        ReadChar();
+                        if (known && field == "key")
+                        {
+                            keyPresent = true;
+                            keyIsString = false;
+                            keyNonEmpty = false;
+                            SkipWs();
+                            if (PeekChar() == '"')
+                            {
+                                bool tr2, ne2;
+                                ReadStringCaptured(0, out tr2, out ne2);
+                                keyIsString = true;
+                                keyNonEmpty = ne2;
+                            }
+                            else SkipValue(2);
+                        }
+                        else if (known && field == "photos")
+                        {
+                            photosPresent = true;
+                            photosIsArray = false;
+                            recordPhotoCount = 0;
+                            recordPhotosError = null;
+                            SkipWs();
+                            if (PeekChar() == '[')
+                            {
+                                photosIsArray = true;
+                                recordPhotoCount = ParsePhotoList(ref recordPhotosError);
+                            }
+                            else SkipValue(2);
+                        }
+                        else SkipValue(2);
+                        SkipWs();
+                        int d = PeekChar();
+                        if (d < 0) throw new FormatException("Nezatvoren JSON objekat.");
+                        if (d == ',') { ReadChar(); continue; }
+                        if (d == '}') { ReadChar(); break; }
+                        throw new FormatException("Ocekivano ',' ili '}' u JSON objektu.");
+                    }
+                }
+                string recError = null;
+                if (!keyPresent || !keyIsString || !keyNonEmpty) recError = "Zapis fotografija nema ispravan ključ.";
+                else if (!photosPresent || !photosIsArray) recError = "Zapis fotografija nema niz photos.";
+                else if (recordPhotosError != null) recError = recordPhotosError;
+                if (recError != null)
+                {
+                    if (PhotosError == null) PhotosError = recError;
+                }
+                else
+                {
+                    PhotoRecords++;
+                    PhotoCount += recordPhotoCount;
+                }
+            }
+
+            int ParsePhotoList(ref string listError)
+            {
+                ReadChar();
+                int count = 0;
+                SkipWs();
+                if (PeekChar() == ']') { ReadChar(); return count; }
+                while (true)
+                {
+                    SkipWs();
+                    if (PeekChar() == '{')
+                    {
+                        bool ok;
+                        int one = ParsePhotoItem(out ok);
+                        if (ok) count += one;
+                        else if (listError == null) listError = "Fotografija nema podatke slike.";
+                    }
+                    else
+                    {
+                        SkipValue(2);
+                        if (listError == null) listError = "Neispravna stavka fotografije.";
+                    }
+                    SkipWs();
+                    int d = PeekChar();
+                    if (d < 0) throw new FormatException("Nezatvoren JSON niz.");
+                    if (d == ',') { ReadChar(); continue; }
+                    if (d == ']') { ReadChar(); return count; }
+                    throw new FormatException("Ocekivano ',' ili ']' u JSON nizu.");
+                }
+            }
+
+            int ParsePhotoItem(out bool ok)
+            {
+                ReadChar();
+                bool dPresent = false, dIsString = false, dNonEmpty = false;
+                SkipWs();
+                if (PeekChar() == '}') ReadChar();
+                else
+                {
+                    while (true)
+                    {
+                        SkipWs();
+                        if (PeekChar() != '"') throw new FormatException("Ocekivan naziv polja u JSON objektu.");
+                        bool ftr, fne;
+                        string field = ReadStringCaptured(32, out ftr, out fne);
+                        bool known = !ftr && field != null;
+                        SkipWs();
+                        if (PeekChar() != ':') throw new FormatException("Ocekivano ':' u JSON objektu.");
+                        ReadChar();
+                        if (known && field == "d")
+                        {
+                            dPresent = true;
+                            dIsString = false;
+                            dNonEmpty = false;
+                            SkipWs();
+                            if (PeekChar() == '"')
+                            {
+                                bool tr2, ne2;
+                                ReadStringCaptured(0, out tr2, out ne2);
+                                dIsString = true;
+                                dNonEmpty = ne2;
+                            }
+                            else SkipValue(3);
+                        }
+                        else SkipValue(3);
+                        SkipWs();
+                        int d = PeekChar();
+                        if (d < 0) throw new FormatException("Nezatvoren JSON objekat.");
+                        if (d == ',') { ReadChar(); continue; }
+                        if (d == '}') { ReadChar(); break; }
+                        throw new FormatException("Ocekivano ',' ili '}' u JSON objektu.");
+                    }
+                }
+                ok = dPresent && dIsString && dNonEmpty;
+                return ok ? 1 : 0;
+            }
         }
 
         byte[] ReadSmallBody(MigrationRequest req, long max)
@@ -1965,7 +3478,7 @@ namespace EkspertizaLauncher
         static void WriteJson(MigrationRequest req, int status, Dictionary<string, object> obj)
         {
             byte[] body = Encoding.UTF8.GetBytes(MiniJson.Stringify(obj));
-            string reason = status == 200 ? "OK" : status == 400 ? "Bad Request" : status == 403 ? "Forbidden" : status == 404 ? "Not Found" : status == 409 ? "Conflict" : status == 413 ? "Payload Too Large" : status == 415 ? "Unsupported Media Type" : status == 507 ? "Insufficient Storage" : "Error";
+            string reason = status == 200 ? "OK" : status == 400 ? "Bad Request" : status == 403 ? "Forbidden" : status == 404 ? "Not Found" : status == 408 ? "Request Timeout" : status == 409 ? "Conflict" : status == 413 ? "Payload Too Large" : status == 415 ? "Unsupported Media Type" : status == 500 ? "Internal Server Error" : status == 507 ? "Insufficient Storage" : "Error";
             string headers = "HTTP/1.1 " + status.ToString(CultureInfo.InvariantCulture) + " " + reason
                 + "\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: " + body.Length.ToString(CultureInfo.InvariantCulture)
                 + "\r\nCache-Control: no-store\r\nPragma: no-cache\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";

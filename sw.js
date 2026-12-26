@@ -1,4 +1,4 @@
-const CACHE='ekspertiza-v65-20261225-v5.3.0-backup';
+const CACHE='ekspertiza-v66-20261226-v5.3.1-milestone-abc';
 const ASSETS=['./','index.html','style.css','look-linear.css','ux.css','js/pdf_vector.js','js/jspdf.umd.min.js','js/pdf_fonts.js','manifest.json','version.json','js/app.js','js/storage.js','js/logo_data.js','js/generator_docx.js','js/generator_pdf.js','js/opravdana.js','js/revers.js','js/logo.png','img/varta.png','img/rombat.png','img/long.png','img/powermax.png','img/exide.png','img/rocket.png','img/redtek.png','img/optima.png','img/nba.png','img/landport.png',
  'data/dokument_tekstovi.js','data/baza_tekstova.js','data/baza_akumulatora.js','data/baza_mesta.js','data/baza_prodavaca.js',
  'core/utils.js','core/dates.js','documents/texts.js','batteries/battery-model.js','testing/calculations.js','testing/analyzer.js',

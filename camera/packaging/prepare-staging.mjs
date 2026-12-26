@@ -161,7 +161,7 @@ user accounts or organizations are used.
 await fsp.writeFile(path.join(assetsOut, 'THIRD-PARTY-LICENSES.txt'), notices, 'utf8');
 
 // Copy packaging scripts/assets that installer compilation needs (compiled from the staging root).
-for (const n of ['Ekspertiza-5.3.0.iss', 'EkspertizaCameraBridge-1.1.0.iss']) {
+for (const n of ['Ekspertiza-' + version.version + '.iss', 'EkspertizaCameraBridge-1.1.0.iss']) {
   await fsp.copyFile(path.join(packDir, n), path.join(staging, n));
 }
 

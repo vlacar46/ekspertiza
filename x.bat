@@ -8,6 +8,9 @@ rem Phase 0: `x.bat bench` opens the test-only benchmark on the localhost origin
 if /I "%~1"=="bench" set "URL=http://localhost:%PORT%/tests/bench/benchmark.html"
 
 echo.
+echo  Napomena: u x.bat rezimu automatski backup i backup API launcher-a nisu dostupni.
+echo  Za automatski backup i potpunu zastitu podataka pokrenite EkspertizaLauncher.exe.
+echo.
 echo  Anime4K Vector Clean Studio - lokalni server
 echo  Folder: %CD%
 echo  Adresa: %URL%

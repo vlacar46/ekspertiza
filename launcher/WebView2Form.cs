@@ -50,10 +50,16 @@ namespace EkspertizaLauncher
         readonly Logger log;
         readonly Action<string> onStartupFailure;
         readonly int testCloseMs;
+        readonly int testMinimizeMs, testRestoreMs, testProcessFailedMs;
+        readonly string testProcessFailedKind;
         WebView2 webView;
         Icon windowIcon;
         System.Windows.Forms.Timer testCloseTimer;
-        bool initialized, scriptExecuted, closingByFailure;
+        System.Windows.Forms.Timer testMinimizeTimer;
+        System.Windows.Forms.Timer testRestoreTimer;
+        System.Windows.Forms.Timer testProcessFailedTimer;
+        bool initialized, scriptExecuted, closingByFailure, testHooksScheduled;
+        public event Action<string> ProcessFailed;
 
         public WebView2Form(string appRootPath, string exeDirPath, string stateDirPath, string webViewDataFolder,
             string startUrlValue, int portNumber, string runtimeVersionValue, Dictionary<string, string> options,
@@ -75,6 +81,11 @@ namespace EkspertizaLauncher
                 if (int.TryParse(opt["webview2-test-close-ms"], NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed) && parsed > 0)
                     testCloseMs = Math.Max(50, Math.Min(120000, parsed));
             }
+            testMinimizeMs = ParseTestMs("webview2-test-minimize-ms");
+            testRestoreMs = ParseTestMs("webview2-test-restore-ms");
+            testProcessFailedMs = ParseTestMs("webview2-test-process-failed-ms");
+            testProcessFailedKind = opt != null && opt.ContainsKey("webview2-test-process-failed-kind")
+                ? (opt["webview2-test-process-failed-kind"] ?? "").Trim() : "BrowserProcessExited";
 
             Text = "Ekspertiza";
             Name = "Ekspertiza";
@@ -106,6 +117,144 @@ namespace EkspertizaLauncher
 
             Shown += async delegate { FitToWorkingArea(); await InitializeAsync(); };
             FormClosing += OnFormClosing;
+        }
+
+        int ParseTestMs(string key)
+        {
+            if (opt == null || !opt.ContainsKey(key)) return 0;
+            int parsed;
+            if (int.TryParse(opt[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed) && parsed > 0)
+                return Math.Max(50, Math.Min(120000, parsed));
+            return 0;
+        }
+
+        void ScheduleTestTimers()
+        {
+            if (testHooksScheduled) return;
+            testHooksScheduled = true;
+            if (testMinimizeMs > 0)
+            {
+                testMinimizeTimer = new System.Windows.Forms.Timer();
+                testMinimizeTimer.Interval = testMinimizeMs;
+                testMinimizeTimer.Tick += delegate
+                {
+                    try { if (testMinimizeTimer != null) { testMinimizeTimer.Stop(); testMinimizeTimer.Dispose(); testMinimizeTimer = null; } } catch { }
+                    try
+                    {
+                        log.Info("WebView2 test minimize hook: minimizing window.");
+                        WindowState = FormWindowState.Minimized;
+                    }
+                    catch { }
+                };
+                testMinimizeTimer.Start();
+            }
+            if (testRestoreMs > 0)
+            {
+                testRestoreTimer = new System.Windows.Forms.Timer();
+                testRestoreTimer.Interval = Math.Max(testRestoreMs, testMinimizeMs + 50);
+                testRestoreTimer.Tick += delegate
+                {
+                    try { if (testRestoreTimer != null) { testRestoreTimer.Stop(); testRestoreTimer.Dispose(); testRestoreTimer = null; } } catch { }
+                    try
+                    {
+                        log.Info("WebView2 test minimize hook: restoring window.");
+                        WindowState = FormWindowState.Normal;
+                        Show();
+                        Activate();
+                        BringToFront();
+                    }
+                    catch { }
+                };
+                testRestoreTimer.Start();
+            }
+            if (testProcessFailedMs > 0)
+            {
+                testProcessFailedTimer = new System.Windows.Forms.Timer();
+                testProcessFailedTimer.Interval = testProcessFailedMs;
+                testProcessFailedTimer.Tick += delegate
+                {
+                    try { if (testProcessFailedTimer != null) { testProcessFailedTimer.Stop(); testProcessFailedTimer.Dispose(); testProcessFailedTimer = null; } } catch { }
+                    CoreWebView2ProcessFailedKind kind = CoreWebView2ProcessFailedKind.BrowserProcessExited;
+                    try { kind = (CoreWebView2ProcessFailedKind)Enum.Parse(typeof(CoreWebView2ProcessFailedKind), testProcessFailedKind, true); } catch { }
+                    HandleProcessFailed(kind, "test-hook", true);
+                };
+                testProcessFailedTimer.Start();
+            }
+        }
+
+        void OnProcessFailed(object sender, CoreWebView2ProcessFailedEventArgs e)
+        {
+            HandleProcessFailed(e.ProcessFailedKind, "", false);
+        }
+
+        void HandleProcessFailed(CoreWebView2ProcessFailedKind kind, string reason, bool synthetic)
+        {
+            string msg = "WebView2 proces je prekinut (" + kind.ToString() + (string.IsNullOrEmpty(reason) ? "" : ", " + reason) + ").";
+            if (synthetic) log.Warn("Test hook: " + msg);
+            else log.Error(msg);
+            var handler = ProcessFailed;
+            if (handler != null)
+            {
+                try { handler(msg); } catch (Exception ex) { log.Warn("WebView2 ProcessFailed handler failed: " + ex.Message); }
+            }
+            if (kind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+            {
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        try { if (!IsDisposed && !closingByFailure) Close(); } catch { }
+                    }));
+                }
+                catch { }
+            }
+            else
+            {
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        try
+                        {
+                            if (!IsDisposed && webView != null && webView.CoreWebView2 != null)
+                            {
+                                log.Info("Reloading WebView2 page after process failure.");
+                                webView.CoreWebView2.Reload();
+                            }
+                        }
+                        catch (Exception ex) { log.Warn("WebView2 reload after process failure failed: " + ex.Message); }
+                    }));
+                }
+                catch { }
+            }
+        }
+
+        public async void OpenRestoreSection(string fallbackUrl)
+        {
+            try
+            {
+                if (IsDisposed) return;
+                if (InvokeRequired)
+                {
+                    try { BeginInvoke(new Action<string>(OpenRestoreSection), fallbackUrl); } catch { }
+                    return;
+                }
+                if (webView != null && webView.CoreWebView2 != null)
+                {
+                    const string script = "(function(){try{var a=window.EkspertizaBackupAgent;if(a&&typeof a.openRestore==='function'){a.openRestore();return 'opened';}return 'missing';}catch(e){return 'error:'+String(e&&e.message||e);}})()";
+                    string res = null;
+                    try { res = await webView.CoreWebView2.ExecuteScriptAsync(script); }
+                    catch (Exception ex) { log.Warn("WebView2 restore section script failed: " + ex.Message); }
+                    if (!string.IsNullOrEmpty(res) && res.IndexOf("opened", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        log.Info("WebView2 restore section opened without navigation.");
+                        return;
+                    }
+                    log.Warn("WebView2 restore section agent unavailable; navigating to restore entry.");
+                }
+                if (!string.IsNullOrEmpty(fallbackUrl)) NavigateTo(fallbackUrl);
+            }
+            catch (Exception e) { log.Warn("WebView2 restore section request failed: " + e.Message); }
         }
 
         public void NavigateTo(string url)
@@ -157,6 +306,7 @@ namespace EkspertizaLauncher
                 ConfigureSettings(core);
                 core.NavigationStarting += OnNavigationStarting;
                 core.NavigationCompleted += OnNavigationCompleted;
+                core.ProcessFailed += OnProcessFailed;
                 core.NewWindowRequested += OnNewWindowRequested;
                 core.PermissionRequested += OnPermissionRequested;
                 core.DownloadStarting += OnDownloadStarting;
@@ -281,6 +431,7 @@ namespace EkspertizaLauncher
                 string current = webView.CoreWebView2.Source;
                 string safeCurrent = LogSanitizer.SafeUrl(current);
                 log.Info("WebView2 navigation completed: " + safeCurrent);
+                ScheduleTestTimers();
                 if (testCloseMs > 0 && testCloseTimer == null)
                 {
                     testCloseTimer = new System.Windows.Forms.Timer();
@@ -346,6 +497,9 @@ namespace EkspertizaLauncher
         void OnFormClosing(object sender, FormClosingEventArgs e)
         {
             if (testCloseTimer != null) { try { testCloseTimer.Stop(); testCloseTimer.Dispose(); } catch { } testCloseTimer = null; }
+            if (testMinimizeTimer != null) { try { testMinimizeTimer.Stop(); testMinimizeTimer.Dispose(); } catch { } testMinimizeTimer = null; }
+            if (testRestoreTimer != null) { try { testRestoreTimer.Stop(); testRestoreTimer.Dispose(); } catch { } testRestoreTimer = null; }
+            if (testProcessFailedTimer != null) { try { testProcessFailedTimer.Stop(); testProcessFailedTimer.Dispose(); } catch { } testProcessFailedTimer = null; }
             try
             {
                 if (webView != null)
