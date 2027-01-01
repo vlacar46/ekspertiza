@@ -4,7 +4,7 @@
    ========================================================================== */
 
 /* ---------- teme: 3 svetle + 3 tamne (Windows 11 paleta sa različitim akcentima) ---------- */
-[data-theme="light"]{--bg:#f3f4f7;--ly:#fafbfc;--c:#fff;--c2:#fff;--c2h:#f5f6f9;--t:#15171c;--m:#5b6170;--m2:#8a909e;--b:#e4e6ec;--cb:rgba(0,0,0,.08);--bb:rgba(0,0,0,.18);--bs:rgba(0,0,0,.52);--a:#2563eb;--ah:#3b74f0;--oa:#fff;--g:#0f7b0f;--r:#c42b1c;--hover:rgba(10,20,50,.045);--sel:rgba(10,20,50,.065);--shadow:rgba(0,0,0,.14)}
+[data-theme="light"]{--bg:#f3f4f7;--ly:#fafbfc;--c:#fff;--c2:#fff;--c2h:#f5f6f9;--t:#15171c;--m:#5b6170;--m2:#8a909e;--b:#e4e6ec;--cb:rgba(0,0,0,.08);--bb:rgba(0,0,0,.18);--bs:rgba(0,0,0,.52);--a:#2563eb;--ah:#2f5fd0;--oa:#fff;--g:#0f7b0f;--r:#c42b1c;--hover:rgba(10,20,50,.045);--sel:rgba(10,20,50,.065);--shadow:rgba(0,0,0,.14)}
 [data-theme="dark"]{--bg:#0e1013;--ly:#13161b;--c:#1a1e25;--c2:rgba(255,255,255,.05);--c2h:rgba(255,255,255,.085);--t:#f2f4f8;--m:#b4bac6;--m2:#7d8594;--b:#272c36;--cb:rgba(255,255,255,.07);--bb:rgba(255,255,255,.03);--bs:rgba(255,255,255,.55);--a:#6ea0ff;--ah:#5b8ff0;--oa:#000;--g:#6ccb5f;--r:#ff8a98;--hover:rgba(255,255,255,.06);--sel:rgba(255,255,255,.09);--shadow:rgba(0,0,0,.5)}
 [data-theme="light"]{color-scheme:light}
 [data-theme="dark"]{color-scheme:dark}
@@ -429,7 +429,7 @@ dialog{max-height:92vh;max-height:92dvh}
 .ord .o-st{display:flex;align-items:center;overflow:visible}.ord .o-b{font-weight:600}.ord .o-v{font-weight:500}
 .ord .o-m,.ord .o-s{color:var(--m);font-size:12px}
 .ord .o-n i{margin-left:6px}
-.ord .bdg.b-act{padding:0 6px;min-width:26px;text-align:center}
+.ord .bdg.b-act{padding:0 4px;min-width:26px;text-align:center}
 .ord .star{color:var(--amber);font-size:14px;line-height:1}
 
 .dash{padding:6px 12px 10px}.dhead{margin-bottom:4px}.dtools{margin-bottom:2px}
@@ -553,7 +553,7 @@ body{background-color:var(--bg);background-image:radial-gradient(900px 520px at 
 .card{background-image:linear-gradient(180deg,color-mix(in srgb,var(--t) 2.5%,transparent),transparent 70%);background-color:var(--c)}
 dialog{background-image:linear-gradient(180deg,color-mix(in srgb,var(--a) 8%,transparent),transparent 150px)}
 .pri,.pri.alt,.cmdbar .pri,#reco button,.nserv .ns-av,.thtile.on::after,.lktile.on::after,#dAdvBtn[data-n]:not([data-n=""])::after{background:var(--grad)}
-.pri:hover,.cmdbar .pri:hover,#reco button:hover{background:var(--grad);filter:brightness(1.1)}
+.pri:hover,.cmdbar .pri:hover,#reco button:hover{background:var(--grad);filter:brightness(1.04)}
 .pri:active,.cmdbar .pri:active{background:var(--grad);filter:brightness(.92)}
 .ni.on::before,.seg button.on::after,.tabs button.on::after{background:var(--grad)}
 .lk-body u{background:var(--grad)}

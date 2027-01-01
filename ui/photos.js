@@ -2,6 +2,8 @@
 /* Documents/UI: document photos (memory + IndexedDB via EkspertizaDB), keyboard gallery and safe removal. */
 /* ---------- fotografije (čuvaju se u IndexedDB; u PDF idu na kraju dokumenta) ---------- */
 let PHOTOS=[],PHOTO_KEY='';
+const MANUAL_PHOTO_MAX_BYTES=25*1024*1024;
+const fmtPhotoMb=n=>((n/1048576).toFixed(1).replace('.',',')+' MB');
 let photoViewIndex=-1,photoZoom=1;
 const photoKey=()=>{const n=$('f_id_br')?.value.trim();return n?'nalog:'+n:'nacrt'};
 const fmtBytes=n=>{if(!(n>=0))return'';if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(n<10240?1:0).replace('.',',')+' KB';return (n/1048576).toFixed(1).replace('.',',')+' MB'};
@@ -32,18 +34,23 @@ async function persistPhotos(){
 async function loadPhotosForCurrent(){
   const k=photoKey();
   try{const photos=await EkspertizaDB.getPhotos(k);if(photoKey()!==k)return;PHOTOS=Array.isArray(photos)?photos:[];PHOTO_KEY=k;renderPhotos()}
-  catch(e){if(photoKey()===k){PHOTOS=[];PHOTO_KEY=k;renderPhotos()}console.warn('Fotografije nisu učitane iz IndexedDB:',e)}
+  catch(e){if(photoKey()===k){PHOTOS=[];PHOTO_KEY=k;renderPhotos();toast('Fotografije naloga nisu učitane iz lokalne baze.',4500);}console.warn('Fotografije nisu učitane iz IndexedDB:',e)}
 }
 /* Manual upload keeps the original file bytes and resolution (no canvas downscale/recompression). */
 function loadPhoto(f){return new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(new Error('Nije slika'));const r=new FileReader();r.onerror=rej;r.onload=()=>{const d=String(r.result||'');const im=new Image();im.onerror=()=>rej(new Error('Slika nije dekodirana'));im.onload=()=>res({d,w:im.naturalWidth||im.width||0,h:im.naturalHeight||im.height||0,source:'manual',addedAt:new Date().toISOString(),original:true});im.src=d};r.readAsDataURL(f)})}
 async function addPhotos(files){
-  const key=photoKey(),added=[];
-  for(const f of files){if(!/^image\//.test(f.type))continue;try{added.push(await loadPhoto(f))}catch(e){toast('Fotografija nije učitana.')}}
+  const key=photoKey(),added=[],rejected=[];
+  for(const f of files){
+    if(!/^image\//.test(f.type)){rejected.push((f.name||'fajl')+' (nije slika)');continue;}
+    if(f.size>MANUAL_PHOTO_MAX_BYTES){rejected.push((f.name||'slika')+' ('+fmtPhotoMb(f.size)+'; maks. '+fmtPhotoMb(MANUAL_PHOTO_MAX_BYTES)+')');continue;}
+    try{added.push(await loadPhoto(f))}catch(e){rejected.push((f.name||'slika')+' (ne može da se učita)')}
+  }
+  if(rejected.length)toast('Nisu dodate fotografije: '+rejected.slice(0,3).join('; ')+(rejected.length>3?' i još '+(rejected.length-3):''),5500);
   if(!added.length){renderPhotos();return}
   try{
     const res=await EkspertizaDB.updatePhotos(key,list=>list.concat(added));
     if(photoKey()===key){PHOTOS=res.photos.slice();PHOTO_KEY=key;renderPhotos()}
-  }catch(e){console.warn('Fotografije nisu sačuvane u IndexedDB:',e);toast('Fotografije nisu trajno sačuvane. Proverite prostor pregledača.')}
+  }catch(e){console.warn('Fotografije nisu sačuvane u IndexedDB:',e);toast('Fotografije nisu trajno sačuvane: '+(typeof describeStorageError==='function'?describeStorageError(e):((e&&e.message)||e)),5500)}
 }
 /** Low-level immediate removal (kept synchronous/API-compatible for callers and tests). Returns the removed photo, or null. */
 function removePhotoAt(index){
@@ -162,6 +169,6 @@ function initPhotos(){
   });}
 }
 EK.documents = EK.documents || {};
-EK.documents.photos = { PHOTOS: () => PHOTOS, persistPhotos, loadPhotosForCurrent, addPhotos, renderPhotos, applyPhotosRecord, removePhotoAt, restorePhotoAt,
+EK.documents.photos = { PHOTOS: () => PHOTOS, MAX_MANUAL_BYTES: MANUAL_PHOTO_MAX_BYTES, persistPhotos, loadPhotosForCurrent, addPhotos, renderPhotos, applyPhotosRecord, removePhotoAt, restorePhotoAt,
   openPhotoView, closePhotoView, stepPhoto, setPhotoZoom, requestRemovePhoto, photoSourceLabel, photoInfoText, getViewIndex: () => photoViewIndex, getZoom: () => photoZoom };
 window.openPhotoView = openPhotoView;window.closePhotoView = closePhotoView;

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "app": "ekspertiza",
-  "version": "5.4.0",
-  "releaseId": "2026.12.26-retention-archives",
-  "releaseDate": "2026-12-26",
-  "notes": "Version 5.4.0 (P1-P5 implementation): long-term retention and annual archiving. Compressed .ekpz (ZIP schema 1 + manifest, streaming Deflate/Store) full backups for daily metadata-only, weekly/monthly/annual/manual/safety categories; launcher scheduler with local slots, one backup per due slot, no backfill, per-category rotation only after validation, safety backup before restore/merge, 5-year expiry with permanentRetention and explicit delete/export + audit. Annual rollover archives closed older-year orders into immutable Archives/YYYY .ekpz parts with planHash preview/confirm (first rollover) and automatic later rollovers, restoredKeys, ARHIVA UI and dashboard year filters. Streaming restore/merge engine for legacy v5 JSON and .ekpz with conflict list (default skip, explicit overwrite), no import-* records, D-04 photos preservation, restore journals and recovery. History cap removed (no silent trim; 45k/50k warnings). Legacy v5.3.1 launcher flow remains available when ArchiveV54 is not enabled."
+  "version": "5.4.1",
+  "releaseId": "2027.01.01-ui-ux-fixes",
+  "releaseDate": "2027-01-01",
+  "notes": "Version 5.4.1 (audit fixes on top of 5.4.0): H-01 reliable IndexedDB writes (no false success, Quota/Abort handling, rollback, retry, save-before-export), H-02 responsive DPI-safe backup settings dialog, dashboard truncation/badges/status counts/semantic labels, hover contrast/camera target/consistent custom confirmations/unified Alt+N, 50k history pagination without data loss, broader legacy profile migration detection with re-check, 25 MB manual photo policy with originals preserved, refreshed offline cache. No IndexedDB schema or backup format change."
 }

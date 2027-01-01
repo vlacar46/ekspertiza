@@ -146,6 +146,16 @@
       else showModalSafe(dlg, cancel);
     });
   }
+  /** Resolves true/false; uses custom dialog in the real app, native confirm only when a test/user supplied a confirm override. */
+  function confirmAsync(opts, opener) {
+    opts = opts || {};
+    if (windowConfirmOverridden()) {
+      let ok = false;
+      try { ok = !!window.confirm(opts.message || opts.title || 'Potvrdi?'); } catch (_) {}
+      return Promise.resolve(ok);
+    }
+    return confirmDialog(opts, opener);
+  }
   /** Custom dialog in the real app; synchronous native confirm when a test/user supplied a confirm override. */
   function confirmThen(opts, onYes, opener) {
     if (windowConfirmOverridden()) {
@@ -338,6 +348,7 @@
     });
     if (typeof DOC !== 'undefined' && DOC === 'OPRAVDANA' && grp) {
       grp.setAttribute('role', 'radiogroup');
+      grp.setAttribute('aria-labelledby', 'odlukaLabel');
       grp.setAttribute('aria-required', 'true');
       const lf = grp.closest('.f'); if (lf) lf.classList.add('req');
     }
@@ -478,7 +489,12 @@
     const sb = $id('sbDraft');
     if (!sb) return;
     const cnt = $id('sbCount');
-    if (cnt && typeof Hist !== 'undefined') cnt.textContent = 'Arhiva: ' + Hist.peek().length + ' naloga';
+    if (cnt && typeof Hist !== 'undefined') {
+      const c = (typeof archiveEntityCounts === 'function')
+        ? archiveEntityCounts()
+        : { orders: Hist.peek().length, documents: Hist.peek().length };
+      cnt.textContent = 'Arhiva: ' + c.orders + ' naloga · ' + c.documents + ' dok.';
+    }
     if (typeof VIEW !== 'undefined' && VIEW === 'form' && typeof DOC !== 'undefined' && DOC === 'NALOG') {
       const nb = ($id('f_id_br') && $id('f_id_br').value.trim()) || '—';
       const saved = typeof NAL_EDIT !== 'undefined' && !!NAL_EDIT;
@@ -520,7 +536,12 @@
   }
   function discardForm() {
     try { if (typeof newDoc === 'function') newDoc(false); } catch (e) {}
-    try { if (typeof LS !== 'undefined') LS.set('draft_v3', null); } catch (e) {}
+    try {
+      if (typeof LS !== 'undefined') {
+        const p = LS.set('draft_v3', null);
+        if (p && typeof p.catch === 'function') p.catch(e => { if (typeof reportStorageError === 'function') reportStorageError(e, 'Nacrt nije obrisan:'); });
+      }
+    } catch (e) { console.error(e); }
     nalogBaseline = '';
     clearFormErrors();
     try { if (typeof BASE !== 'undefined') BASE = ''; } catch (e) {}
@@ -562,18 +583,30 @@
     if (!validateForF2()) return false;
     saveBusy = true;
     try {
-      if (typeof confirmConflict === 'function' && !confirmConflict()) return false;
       const s = typeof Hist !== 'undefined' ? Hist.snap() : null;
       if (!s || !Hist.hasContent(s)) { toast('Forma je prazna.'); return false; }
+      if (typeof conflicting === 'function' && typeof Hist.peek === 'function') {
+        const cc = conflicting(s, Hist.peek());
+        if (cc.length) {
+          if (typeof confirmConflictAsync === 'function') { if (!(await confirmConflictAsync())) return false; }
+          else if (typeof conflictWarningMessage === 'function' && !confirm(conflictWarningMessage(s, cc))) return false;
+        }
+      }
       const ok = Hist.save(true);
       if (!ok) { toast('Forma je prazna.'); return false; }
+      const p = Hist.lastSavePromise;
+      if (p && typeof p.then === 'function') {
+        try { await p; }
+        catch (e) {
+          try { if (typeof EkspertizaDB !== 'undefined') EkspertizaDB.flush().catch(() => {}); } catch (_) {}
+          if (typeof reportStorageError === 'function') reportStorageError(e, 'Čuvanje nije uspelo:');
+          else toast('Čuvanje nije uspelo: ' + ((e && e.message) || e));
+          updateDraftStatus(); return false;
+        }
+      }
       try { BASE = sigOf(Hist.snap()); } catch (e) {}
       toast('Sačuvano u istoriji.');
       updateDraftStatus();
-      const p = Hist.lastSavePromise;
-      if (p && typeof p.then === 'function') {
-        try { await p; } catch (e) { toast('Čuvanje nije uspelo: ' + e.message); updateDraftStatus(); return false; }
-      }
       return true;
     } finally { saveBusy = false; }
   }
@@ -646,7 +679,7 @@
       { key: 'Ctrl+P', title: 'Izvezi PDF', desc: 'Izvoz aktivnog dokumenta kao PDF (nije dostupno za nalog i dok je dijalog otvoren).', run: () => { const b = $id('bPdf'); if (b && isVisible(b) && !(typeof DOC !== 'undefined' && DOC === 'NALOG')) b.click(); else toast('PDF izvoz je dostupan u dokumentu.'); } },
       { key: 'Ctrl+Shift+P', title: 'Izvezi PDF (postojeće)', desc: 'Isti PDF izvoz kao Ctrl+P.', run: () => { const b = $id('bPdf'); if (b && isVisible(b) && !(typeof DOC !== 'undefined' && DOC === 'NALOG')) b.click(); else toast('PDF izvoz je dostupan u dokumentu.'); } },
       { key: 'Ctrl+E', title: 'Izvezi Word', desc: 'Izvoz aktivnog dokumenta kao .docx.', run: () => { const b = $id('bDocx'); if (b && isVisible(b) && !(typeof DOC !== 'undefined' && DOC === 'NALOG')) b.click(); else toast('Word izvoz je dostupan u dokumentu.'); } },
-      { key: 'Ctrl+Alt+N', title: 'Novi nalog (nasleđeno)', desc: 'Stara prečica za novi nalog (traži potvrdu preko browser dijaloga).', run: () => requestNewNalog() },
+      { key: 'Ctrl+Alt+N', title: 'Novi nalog (ista akcija kao Alt+N)', desc: 'Isti bezbedni tok kao Alt+N: ako je tekući nalog izmenjen, pita Sačuvaj / Odbaci / Otkaži.', run: () => requestNewNalog() },
       { key: 'Ctrl+Alt+H', title: 'Dokumenti / arhiva', desc: 'Otvara arhivu sa pretragom i filterom tipa dokumenta.', run: () => { const b = $id('bHist'); if (b) b.click(); } },
       { key: 'Ctrl+Alt+O', title: 'Podešavanja', desc: 'Otvara podešavanja servisa (Ctrl+Alt+O).', run: () => { const b = $id('bSet'); if (b) b.click(); } },
       { key: 'Ctrl+Alt+D', title: 'Početni ekran', desc: 'Vraća na listu radnih naloga (uz zaštitu nesačuvanog naloga).', run: () => { if (typeof goDash === 'function') goDash(); } },
@@ -1312,7 +1345,7 @@
   window.Ekspertiza = window.Ekspertiza || {};
   window.Ekspertiza.ui = window.Ekspertiza.ui || {};
   window.Ekspertiza.ui.ux = {
-    showModalSafe, dialogFocusables, confirmDialog, confirmThen, askLeaveDialog,
+    showModalSafe, dialogFocusables, confirmDialog, confirmAsync, confirmThen, askLeaveDialog,
     windowConfirmOverridden, toastAction, clearFieldError, showFieldErrors, clearFormErrors,
     markRequiredFields, validateForF2, setNalogBaseline, clearNalogBaseline, isFormDirty,
     updateDraftStatus, discardForm, leaveThen, saveCurrent, requestNewNalog, goSearch,

@@ -85,8 +85,27 @@ window.EkspertizaDB = (() => {
     opening.catch(()=>{opening=null});
     return opening;
   }
-  const txDone=tx=>new Promise((resolve,reject)=>{let done=false;const ok=()=>{if(!done){done=true;resolve(true)}};const bad=e=>{if(!done){done=true;reject(e)}};
-    tx.oncomplete=()=>ok();tx.onerror=()=>bad(tx.error||new Error('Greška pri upisu.'));tx.onabort=()=>bad(tx.error||new Error('Upis prekinut.'));});
+  const txDone=(tx, getFallback)=>new Promise((resolve,reject)=>{
+    let done=false;
+    const fail=(txErr, fallbackName)=>{
+      if(done)return; done=true;
+      const reqErr=typeof getFallback==='function'?getFallback():null;
+      const chosen=(txErr && txErr.name && txErr.name!=='AbortError') ? txErr : (reqErr || txErr);
+      let err=chosen;
+      if(!err || (typeof err!=='object')) err=new Error(String(err||'Greska pri upisu.'));
+      if(err instanceof Error || (typeof DOMException!=='undefined' && err instanceof DOMException)){
+        if((!err.name || err.name==='Error') && fallbackName){ try{err.name=fallbackName}catch(_){} }
+        if(/quota/i.test(String(err.message||''))){ try{err.name='QuotaExceededError'}catch(_){} }
+      }else{
+        const e=new Error(String(err&&err.message||err)); try{e.name=/quota/i.test(e.message)?'QuotaExceededError':(fallbackName||'Error')}catch(_){}; err=e;
+      }
+      reject(err);
+    };
+    tx.oncomplete=()=>{if(!done){done=true;resolve(true)}};
+    tx.onerror=()=>fail(tx.error||(typeof getFallback==='function'?getFallback():null),'Error');
+    tx.onabort=()=>fail((typeof getFallback==='function'&&getFallback())||tx.error,'AbortError');
+  });
+  const trackReq=(req, store)=>{ if(req&&req.addEventListener) req.addEventListener('error',()=>{ store.err=req.error||store.err; }); return req; };
   async function all(name){
     const d=await open(),tx=d.transaction(name,'readonly');
     return new Promise((resolve,reject)=>{
@@ -195,8 +214,9 @@ window.EkspertizaDB = (() => {
       try {
         tx = d.transaction(STORES.kv, 'readwrite');
         const store = tx.objectStore(STORES.kv);
-        for (const e of applied) store.put({ key: e.key, value: e.value });
-        await txDone(tx);
+        const reqState = { err: null };
+        for (const e of applied) trackReq(store.put({ key: e.key, value: e.value }), reqState);
+        await txDone(tx, () => reqState.err);
         return true;
       } catch (e) { try { tx?.abort(); } catch (_) {} throw e; }
     }).catch(e => { rollbackOptimistic(prev, applied); console.error('IndexedDB upis nije uspeo:', label, e); throw e; });
@@ -207,18 +227,14 @@ window.EkspertizaDB = (() => {
   // samo za čitanje (bez kopiranja) — bitno za veliku istoriju; vraćeni objekat se ne sme menjati
   function peekLocal(k,fallback){return cache.has(k)?cache.get(k):fallback}
   function setLocal(k,v){
-    try {
-      let prepared;
-      try { prepared = [{ key: String(k), value: clone(v) }]; }
-      catch (e) { console.error('Neispravna vrednost za upis:', k, e); return false; }
-      setLocals(prepared, { owned: true, label: 'setLocal ' + k });
-      return true;
-    } catch (e) { console.error(e); return false; }
+    let prepared;
+    try { prepared = [{ key: String(k), value: clone(v) }]; }
+    catch (e) { console.error('Neispravna vrednost za upis:', k, e); return Promise.reject(e); }
+    return setLocals(prepared, { owned: true, label: 'setLocal ' + k });
   }
   /** Internal: value is already a private copy owned by the writer (no extra JSON clone). */
   function setLocalOwned(k,v){
-    try { setLocals([{ key: String(k), value: v }], { owned: true, label: 'setLocalOwned ' + k }); return true; }
-    catch (e) { console.error(e); return false; }
+    return setLocals([{ key: String(k), value: v }], { owned: true, label: 'setLocalOwned ' + k });
   }
 
   /* ---------- photos ---------- */
@@ -235,18 +251,24 @@ window.EkspertizaDB = (() => {
   }
   function savePhotos(key,photos){
     const snap=clone(Array.isArray(photos)?photos:[]), k=String(key);
-    dirty=true;changeSeq++;
     return enqueue('savePhotos '+k, async()=>{
       const d=await open(),tx=d.transaction(STORES.photos,'readwrite');
-      tx.objectStore(STORES.photos).put({key:k,photos:snap,updated:Date.now()});
-      await txDone(tx);return true;
+      const reqState={err:null};
+      trackReq(tx.objectStore(STORES.photos).put({key:k,photos:snap,updated:Date.now()}),reqState);
+      await txDone(tx,()=>reqState.err);
+      dirty=true;changeSeq++;
+      return true;
     });
   }
   function deletePhotos(key){
-    const k=String(key);dirty=true;changeSeq++;
+    const k=String(key);
     return enqueue('deletePhotos '+k, async()=>{
       const d=await open(),tx=d.transaction(STORES.photos,'readwrite');
-      tx.objectStore(STORES.photos).delete(k);await txDone(tx);return true;
+      const reqState={err:null};
+      trackReq(tx.objectStore(STORES.photos).delete(k),reqState);
+      await txDone(tx,()=>reqState.err);
+      dirty=true;changeSeq++;
+      return true;
     });
   }
 
@@ -326,10 +348,11 @@ window.EkspertizaDB = (() => {
     const keptMeta=nextMeta.filter(x=>x.kind!=='auto'||keep.has(x.id));
     await enqueue('autoBackup '+id, async()=>{
       const d=await open(),tx=d.transaction([STORES.backups,STORES.kv],'readwrite');
-      tx.objectStore(STORES.backups).put({id,createdAt,kind:'auto',snapshot:snap});
-      for(const delId of deleteIds)tx.objectStore(STORES.backups).delete(delId);
-      tx.objectStore(STORES.kv).put({key:'v5_last_auto_backup',value:now});
-      await txDone(tx);
+      const reqState={err:null};
+      trackReq(tx.objectStore(STORES.backups).put({id,createdAt,kind:'auto',snapshot:snap}),reqState);
+      for(const delId of deleteIds)trackReq(tx.objectStore(STORES.backups).delete(delId),reqState);
+      trackReq(tx.objectStore(STORES.kv).put({key:'v5_last_auto_backup',value:now}),reqState);
+      await txDone(tx,()=>reqState.err);
       return true;
     });
     backupMetaCache=keptMeta;writeMetaStorage(keptMeta);
@@ -371,11 +394,12 @@ window.EkspertizaDB = (() => {
     try{
       tx=d.transaction(names,'readwrite');
       const kv=tx.objectStore(STORES.kv),ph=tx.objectStore(STORES.photos);
-      kv.clear();if(s.photosIncluded!==false)ph.clear();
-      s.kv.forEach(x=>{if(x&&typeof x.key==='string')kv.put({key:x.key,value:x.value})});
-      s.photos.forEach(x=>{if(x&&typeof x.key==='string')ph.put(x)});
-      if(backupRec)tx.objectStore(STORES.backups).put(backupRec);
-      await txDone(tx);
+      const reqState={err:null};
+      trackReq(kv.clear(),reqState);if(s.photosIncluded!==false)trackReq(ph.clear(),reqState);
+      s.kv.forEach(x=>{if(x&&typeof x.key==='string')trackReq(kv.put({key:x.key,value:x.value}),reqState)});
+      s.photos.forEach(x=>{if(x&&typeof x.key==='string')trackReq(ph.put(x),reqState)});
+      if(backupRec)trackReq(tx.objectStore(STORES.backups).put(backupRec),reqState);
+      await txDone(tx,()=>reqState.err);
     }catch(e){try{tx?.abort()}catch(_){}throw e}
     // Rebuild cache from the committed snapshot, then re-apply optimistic kv writes that arrived after restore was queued.
     const later=recentOptimistic.filter(o=>o.seq>seqAtStart);
@@ -448,11 +472,12 @@ window.EkspertizaDB = (() => {
       const d=await open(),tx=d.transaction([STORES.kv,STORES.photos,STORES.backups],'readwrite');
       try{
         const kv=tx.objectStore(STORES.kv),ph=tx.objectStore(STORES.photos),bk=tx.objectStore(STORES.backups);
-        kv.clear();ph.clear();bk.clear();
-        stores.kv.forEach(x=>kv.put({key:x.key,value:x.value}));
-        stores.photos.forEach(x=>ph.put(x));
-        backups.forEach(x=>bk.put(x));
-        await txDone(tx);
+        const reqState={err:null};
+        trackReq(kv.clear(),reqState);trackReq(ph.clear(),reqState);trackReq(bk.clear(),reqState);
+        stores.kv.forEach(x=>trackReq(kv.put({key:x.key,value:x.value}),reqState));
+        stores.photos.forEach(x=>trackReq(ph.put(x),reqState));
+        backups.forEach(x=>trackReq(bk.put(x),reqState));
+        await txDone(tx,()=>reqState.err);
       }catch(e){try{tx.abort()}catch(_){}throw e}
       cache.clear();stores.kv.forEach(x=>cache.set(x.key,clone(x.value)));
       backupMetaCache=backups.map(x=>({id:x.id,createdAt:x.createdAt,kind:x.kind})).sort(byId);
@@ -583,8 +608,9 @@ window.EkspertizaDB = (() => {
     if(!list.length)return true;
     return enqueue('deleteLocals '+list.join(','), async()=>{
       const d=await open(),tx=d.transaction(STORES.kv,'readwrite'),st=tx.objectStore(STORES.kv);
-      for(const k of list)st.delete(k);
-      await txDone(tx);
+      const reqState={err:null};
+      for(const k of list)trackReq(st.delete(k),reqState);
+      await txDone(tx,()=>reqState.err);
       for(const k of list){cache.delete(k);}
       dirty=true;changeSeq++;
       return true;

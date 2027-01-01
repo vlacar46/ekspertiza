@@ -1,0 +1,20 @@
+{
+  "seeded": {
+    "orders": 12,
+    "history": 50000,
+    "writeMs": 204
+  },
+  "navigationWaitMs": 585,
+  "afterReload": {
+    "startupPerformanceNowMs": 819,
+    "historyCount": 50000,
+    "dashboardOrders": 12,
+    "historyOpenMs": 166.2,
+    "initialRows": 240,
+    "groups": 12,
+    "moreBtns": 12,
+    "afterMoreRows": 290,
+    "usedHeapMB": 25.8,
+    "domNodes": 7127
+  }
+}

@@ -343,7 +343,7 @@
     const createdAt = new Date().toISOString();
     const begin = await postJson('/api/archive/begin', {
       scope: 'annual-archive', kind: 'annual-archive', category: 'annual-archive', year: plan.year,
-      planHash: plan.planHash, photosIncluded: true, createdAt, appVersion: '5.4.0'
+      planHash: plan.planHash, photosIncluded: true, createdAt, appVersion: '5.4.1'
     });
     const opId = begin.operationId; activeOperationId = opId;
     emit({ type: 'begin', operationId: opId, year: plan.year });
@@ -503,10 +503,10 @@
 
   async function finalizeCommitted(plan, receipt, alreadyApplied) {
     const res = await deleteArchivedInIdb(plan, receipt, alreadyApplied);
-    try { await EkspertizaDB.reloadKvCache(); } catch (e) {}
-    try { await EkspertizaDB.deleteLocal(K_JOURNAL); } catch (e) {}
-    try { await EkspertizaDB.flush(); } catch (e) {}
-    try { await postJson('/api/archive/rollover-complete', { year: plan.year, archiveId: res.record.archiveId }); } catch (e) {}
+    try { await EkspertizaDB.reloadKvCache(); } catch (e) { console.error('Prikaz baze nije osvezen posle arhiviranja:', e); throw new Error('Arhiva je napravljena, ali prikaz nije osvezen. Ponovo otvorite aplikaciju. (' + ((e && e.message) || e) + ')'); }
+    try { await EkspertizaDB.deleteLocal(K_JOURNAL); } catch (e) { console.warn('Arhivski journal nije obrisan:', e); }
+    try { await EkspertizaDB.flush(); } catch (e) { console.warn('Arhivski flush upozorenje:', e); }
+    try { await postJson('/api/archive/rollover-complete', { year: plan.year, archiveId: res.record.archiveId }); } catch (e) { console.warn('Launcher rollover-complete nije potvrdjen:', e); }
     try { if (typeof renderDash === 'function') renderDash(); } catch (e) {}
     try { if (EK.ui && EK.ui.archives && EK.ui.archives.refresh) EK.ui.archives.refresh(); } catch (e) {}
     emit({ type: 'completed', year: plan.year, archive: res.record, already: res.already });

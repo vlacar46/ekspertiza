@@ -1,0 +1,20 @@
+{
+  "seeded": {
+    "orders": 12500,
+    "history": 50000,
+    "writeMs": 344
+  },
+  "navigationWaitMs": 1478,
+  "afterReload": {
+    "startupPerformanceNowMs": 2372,
+    "appReady": true,
+    "historyCount": 50000,
+    "dashboardOrders": 12500,
+    "renderMs": 183.6,
+    "historyOpenMs": 272.7,
+    "historySearchInputMs": 65.5,
+    "historySearchCount": "Prikazano 60 od 121 naloga (ukupno dokumenata u arhivi: 50000) — suzite pretragu.",
+    "domAfterSearch": 10024,
+    "usedHeapMB": 57.8
+  }
+}

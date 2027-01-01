@@ -1,0 +1,1544 @@
+{
+  "capturedAt": "2027-01-01T02:56:41.656Z",
+  "viewports": {
+    "1280x720@100": {
+      "viewport": {
+        "w": 1280,
+        "h": 720,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1280,
+        "cw": 1280,
+        "sh": 720,
+        "ch": 720,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 0,
+      "openDialogs": [],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "ANA PRIMERIĆ\nNOVI SAD · 0600000002",
+          "sw": 300,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "NIKOLA DEMOJEVIĆ\nVALJEVO · 0600000007",
+          "sw": 303,
+          "cw": 268
+        },
+        {
+          "el": "span.o-m",
+          "text": "TEST AKUMULATOR P0-01",
+          "sw": 161,
+          "cw": 153
+        },
+        {
+          "el": "span.o-n",
+          "text": "ANA PRIMERIĆ\nNOVI SAD · 0600000002",
+          "sw": 280,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "MARKO TESTIĆ\nZEMUN · 0600000001",
+          "sw": 286,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "SOFIJA TESTIĆ\nŠABAC · 0600000008",
+          "sw": 277,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "MILICA FIKTIVNA\nČAČAK · 0600000006",
+          "sw": 275,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "PETAR PROBNI\nSUBOTICA · 0600000005",
+          "sw": 279,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "FIRMA DEMO DOO\nNIŠ · 0600000003",
+          "sw": 289,
+          "cw": 268
+        }
+      ],
+      "clippedCount": 10,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 786,
+            "y": 697,
+            "w": 132,
+            "h": 22,
+            "right": 918,
+            "bottom": 719
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "1366x768@100": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 0,
+      "openDialogs": [],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "1600x900@100": {
+      "viewport": {
+        "w": 1600,
+        "h": 900,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1600,
+        "cw": 1600,
+        "sh": 900,
+        "ch": 900,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 0,
+      "openDialogs": [],
+      "offscreen": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 1106,
+            "y": 877,
+            "w": 132,
+            "h": 22,
+            "right": 1238,
+            "bottom": 899
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "1920x1080@100": {
+      "viewport": {
+        "w": 1920,
+        "h": 1080,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1920,
+        "cw": 1920,
+        "sh": 1080,
+        "ch": 1080,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 0,
+      "openDialogs": [],
+      "offscreen": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 1426,
+            "y": 1057,
+            "w": 132,
+            "h": 22,
+            "right": 1558,
+            "bottom": 1079
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "2560x1440@100": {
+      "viewport": {
+        "w": 2560,
+        "h": 1440,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 2560,
+        "cw": 2560,
+        "sh": 1440,
+        "ch": 1440,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 0,
+      "openDialogs": [],
+      "offscreen": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 2066,
+            "y": 1417,
+            "w": 132,
+            "h": 22,
+            "right": 2198,
+            "bottom": 1439
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    }
+  },
+  "screens": [
+    {
+      "name": "dashboard-1280x720",
+      "file": "screenshots/dashboard-1280x720.png",
+      "bytes": 142239,
+      "viewport": {
+        "w": 1280,
+        "h": 720,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dashboard-1366x768",
+      "file": "screenshots/dashboard-1366x768.png",
+      "bytes": 147529,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dashboard-1920x1080",
+      "file": "screenshots/dashboard-1920x1080.png",
+      "bytes": 153910,
+      "viewport": {
+        "w": 1920,
+        "h": 1080,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dashboard-2560x1440",
+      "file": "screenshots/dashboard-2560x1440.png",
+      "bytes": 160597,
+      "viewport": {
+        "w": 2560,
+        "h": 1440,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dashboard-1366x768-dpr150",
+      "file": "screenshots/dashboard-1366x768-dpr150.png",
+      "bytes": 269703,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1.5
+      }
+    },
+    {
+      "name": "dashboard-dark-1366x768",
+      "file": "screenshots/dashboard-dark-1366x768.png",
+      "bytes": 148587,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dashboard-linear-1366x768",
+      "file": "screenshots/dashboard-linear-1366x768.png",
+      "bytes": 181896,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-nalog-1366x768",
+      "file": "screenshots/dialog-nalog-1366x768.png",
+      "bytes": 131591,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "form-revers-1366x768",
+      "file": "screenshots/form-revers-1366x768.png",
+      "bytes": 119664,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "form-ekspertiza-1366x768",
+      "file": "screenshots/form-ekspertiza-1366x768.png",
+      "bytes": 140077,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-mail-1366x768",
+      "file": "screenshots/dialog-mail-1366x768.png",
+      "bytes": 130414,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "form-servisni-1366x768",
+      "file": "screenshots/form-servisni-1366x768.png",
+      "bytes": 141512,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "form-opravdana-1366x768",
+      "file": "screenshots/form-opravdana-1366x768.png",
+      "bytes": 121997,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "form-nalog-1366x768",
+      "file": "screenshots/form-nalog-1366x768.png",
+      "bytes": 78169,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "form-nalog-validation-1366x768",
+      "file": "screenshots/form-nalog-validation-1366x768.png",
+      "bytes": 90587,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-dokumenti-1366x768",
+      "file": "screenshots/dialog-dokumenti-1366x768.png",
+      "bytes": 130889,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-podesavanja-servis-1366x768",
+      "file": "screenshots/dialog-podesavanja-servis-1366x768.png",
+      "bytes": 124639,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-podesavanja-dokumenti-1366x768",
+      "file": "screenshots/dialog-podesavanja-dokumenti-1366x768.png",
+      "bytes": 116504,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-podesavanja-prodavci-1366x768",
+      "file": "screenshots/dialog-podesavanja-prodavci-1366x768.png",
+      "bytes": 128792,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-podesavanja-granice-1366x768",
+      "file": "screenshots/dialog-podesavanja-granice-1366x768.png",
+      "bytes": 131685,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-podesavanja-izgled-1366x768",
+      "file": "screenshots/dialog-podesavanja-izgled-1366x768.png",
+      "bytes": 136771,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-podesavanja-podaci-1366x768",
+      "file": "screenshots/dialog-podesavanja-podaci-1366x768.png",
+      "bytes": 160245,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-statistika-1366x768",
+      "file": "screenshots/dialog-statistika-1366x768.png",
+      "bytes": 110041,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-arhiva-1366x768",
+      "file": "screenshots/dialog-arhiva-1366x768.png",
+      "bytes": 129472,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-pomoc-1366x768",
+      "file": "screenshots/dialog-pomoc-1366x768.png",
+      "bytes": 135942,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-kamera-1366x768",
+      "file": "screenshots/dialog-kamera-1366x768.png",
+      "bytes": 134390,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-fotografija-1366x768",
+      "file": "screenshots/dialog-fotografija-1366x768.png",
+      "bytes": 93716,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "dialog-podesavanja-podaci-1280x720",
+      "file": "screenshots/dialog-podesavanja-podaci-1280x720.png",
+      "bytes": 108808,
+      "viewport": {
+        "w": 1280,
+        "h": 720,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "first-start-setup-1366x768",
+      "file": "screenshots/first-start-setup-1366x768.png",
+      "bytes": 70037,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "name": "migration-page-1366x768",
+      "file": "screenshots/migration-page-1366x768.png",
+      "bytes": 15841,
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      }
+    }
+  ],
+  "accessibility": {
+    "dashboard": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 0,
+      "openDialogs": [],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "formEkspertiza": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 0,
+      "openDialogs": [],
+      "offscreen": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "input#show-age",
+          "r": {
+            "x": 1075,
+            "y": 392,
+            "w": 16,
+            "h": 16,
+            "right": 1091,
+            "bottom": 408
+          },
+          "text": ""
+        },
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 2,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "settings": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dSet",
+          "r": {
+            "x": 293,
+            "y": 33,
+            "w": 780,
+            "h": 702,
+            "right": 1073,
+            "bottom": 735
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 700,
+          "clientH": 700
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        },
+        {
+          "el": "input#s_logo_on",
+          "r": {
+            "x": 388,
+            "y": 583,
+            "w": 16,
+            "h": 16,
+            "right": 404,
+            "bottom": 599
+          },
+          "text": ""
+        }
+      ],
+      "smallTargetCount": 2,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    }
+  },
+  "dialogs": {
+    "order": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dOrder",
+          "r": {
+            "x": 363,
+            "y": 199,
+            "w": 640,
+            "h": 370,
+            "right": 1003,
+            "bottom": 569
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 368,
+          "clientH": 368
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [
+        {
+          "el": "small",
+          "text": "odluka poništena",
+          "ratio": 3.46,
+          "size": 10.5,
+          "color": "rgb(199, 119, 0)",
+          "bg": "rgb(255, 255, 255)"
+        }
+      ],
+      "lowContrastCount": 1
+    },
+    "history": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dHist",
+          "r": {
+            "x": 143,
+            "y": 53,
+            "w": 1080,
+            "h": 662,
+            "right": 1223,
+            "bottom": 715
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 660,
+          "clientH": 660
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "settingsServis": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dSet",
+          "r": {
+            "x": 293,
+            "y": 33,
+            "w": 780,
+            "h": 702,
+            "right": 1073,
+            "bottom": 735
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 700,
+          "clientH": 700
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        },
+        {
+          "el": "input#s_logo_on",
+          "r": {
+            "x": 388,
+            "y": 583,
+            "w": 16,
+            "h": 16,
+            "right": 404,
+            "bottom": 599
+          },
+          "text": ""
+        }
+      ],
+      "smallTargetCount": 2,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "settings_dokumenti": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dSet",
+          "r": {
+            "x": 293,
+            "y": 31,
+            "w": 780,
+            "h": 707,
+            "right": 1073,
+            "bottom": 737
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 912,
+          "clientH": 705
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "settings_podaci": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dSet",
+          "r": {
+            "x": 293,
+            "y": 31,
+            "w": 780,
+            "h": 707,
+            "right": 1073,
+            "bottom": 737
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 760,
+          "clientH": 705
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        },
+        {
+          "el": "input#pa_pon",
+          "r": {
+            "x": 318,
+            "y": 317,
+            "w": 16,
+            "h": 16,
+            "right": 334,
+            "bottom": 333
+          },
+          "text": ""
+        },
+        {
+          "el": "input#bk_hist",
+          "r": {
+            "x": 624,
+            "y": 675,
+            "w": 16,
+            "h": 16,
+            "right": 640,
+            "bottom": 691
+          },
+          "text": ""
+        }
+      ],
+      "smallTargetCount": 3,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "stat": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dStat",
+          "r": {
+            "x": 333,
+            "y": 65,
+            "w": 700,
+            "h": 637,
+            "right": 1033,
+            "bottom": 703
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 635,
+          "clientH": 635
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "archive": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dArchive",
+          "r": {
+            "x": 363,
+            "y": 204,
+            "w": 640,
+            "h": 361,
+            "right": 1003,
+            "bottom": 565
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 359,
+          "clientH": 359
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        },
+        {
+          "el": "input#archPermanent",
+          "r": {
+            "x": 388,
+            "y": 413,
+            "w": 16,
+            "h": 16,
+            "right": 404,
+            "bottom": 429
+          },
+          "text": ""
+        }
+      ],
+      "smallTargetCount": 2,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "help": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dHelp",
+          "r": {
+            "x": 323,
+            "y": 67,
+            "w": 720,
+            "h": 633,
+            "right": 1043,
+            "bottom": 701
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 631,
+          "clientH": 631
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "camera": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dCamera",
+          "r": {
+            "x": 363,
+            "y": 259,
+            "w": 640,
+            "h": 250,
+            "right": 1003,
+            "bottom": 509
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 248,
+          "clientH": 248
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 310
+        }
+      ],
+      "clippedCount": 1,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 872,
+            "y": 745,
+            "w": 132,
+            "h": 22,
+            "right": 1004,
+            "bottom": 767
+          },
+          "text": "Kamera: nije aktivna"
+        }
+      ],
+      "smallTargetCount": 1,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    },
+    "settingsAt1280x720": {
+      "viewport": {
+        "w": 1280,
+        "h": 720,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1280,
+        "cw": 1280,
+        "sh": 720,
+        "ch": 720,
+        "overflowX": "hidden"
+      },
+      "dialogCount": 1,
+      "openDialogs": [
+        {
+          "id": "dSet",
+          "r": {
+            "x": 250,
+            "y": 29,
+            "w": 780,
+            "h": 662,
+            "right": 1030,
+            "bottom": 691
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 700,
+          "clientH": 660
+        }
+      ],
+      "offscreen": [],
+      "clipped": [
+        {
+          "el": "span.o-n",
+          "text": "ANA PRIMERIĆ\nNOVI SAD · 0600000002",
+          "sw": 300,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "NIKOLA DEMOJEVIĆ\nVALJEVO · 0600000007",
+          "sw": 303,
+          "cw": 268
+        },
+        {
+          "el": "span.o-m",
+          "text": "TEST AKUMULATOR P0-01",
+          "sw": 161,
+          "cw": 153
+        },
+        {
+          "el": "span.o-n",
+          "text": "ANA PRIMERIĆ\nNOVI SAD · 0600000002",
+          "sw": 280,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "MARKO TESTIĆ\nZEMUN · 0600000001",
+          "sw": 286,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "SOFIJA TESTIĆ\nŠABAC · 0600000008",
+          "sw": 277,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "MILICA FIKTIVNA\nČAČAK · 0600000006",
+          "sw": 275,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "PETAR PROBNI\nSUBOTICA · 0600000005",
+          "sw": 279,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "JELENA UZORAK\nKRAGUJEVAC · 0600000004",
+          "sw": 325,
+          "cw": 268
+        },
+        {
+          "el": "span.o-n",
+          "text": "FIRMA DEMO DOO\nNIŠ · 0600000003",
+          "sw": 289,
+          "cw": 268
+        }
+      ],
+      "clippedCount": 10,
+      "missingNames": [],
+      "missingNameCount": 0,
+      "smallTargets": [
+        {
+          "el": "button#bCameraStatus.cam-pill",
+          "r": {
+            "x": 786,
+            "y": 697,
+            "w": 132,
+            "h": 22,
+            "right": 918,
+            "bottom": 719
+          },
+          "text": "Kamera: nije aktivna"
+        },
+        {
+          "el": "input#s_logo_on",
+          "r": {
+            "x": 345,
+            "y": 579,
+            "w": 16,
+            "h": 16,
+            "right": 361,
+            "bottom": 595
+          },
+          "text": ""
+        }
+      ],
+      "smallTargetCount": 2,
+      "lowContrast": [],
+      "lowContrastCount": 0
+    }
+  },
+  "functional": {
+    "photoViewTested": true,
+    "setupOpen": true
+  },
+  "dpr": {
+    "1": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "offscreen": 0,
+      "clipped": 1,
+      "lowContrast": 0
+    },
+    "2": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 2
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "offscreen": 0,
+      "clipped": 1,
+      "lowContrast": 0
+    },
+    "1.25": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1.25
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "offscreen": 0,
+      "clipped": 1,
+      "lowContrast": 0
+    },
+    "1.5": {
+      "viewport": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1.5
+      },
+      "document": {
+        "sw": 1366,
+        "cw": 1366,
+        "sh": 768,
+        "ch": 768,
+        "overflowX": "hidden"
+      },
+      "offscreen": 0,
+      "clipped": 1,
+      "lowContrast": 0
+    }
+  }
+}

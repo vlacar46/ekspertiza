@@ -74,7 +74,8 @@ async function updateBackupInfo() {
     const last = list[0] && list[0].createdAt;
     let sz = '';
     try { const e = await navigator.storage.estimate(); sz = ` · zauzeto ${(e.usage / 1048576).toFixed(0)} MB`; } catch (e) {}
-    el.textContent = `Arhiva: ${Hist.peek().length} naloga · ${st.photoCount} fotografija · ${st.backups} automatskih kopija (bez fotografija)${sz}${last ? ' · poslednji backup: ' + new Date(last).toLocaleString('sr-RS') : ''}`;
+    const ec = (typeof archiveEntityCounts === 'function') ? archiveEntityCounts() : { orders: 0, documents: 0 };
+    el.textContent = `Arhiva: ${ec.orders} naloga · ${ec.documents} dokumenata · ${st.photoCount} fotografija · ${st.backups} automatskih kopija (bez fotografija)${sz}${last ? ' · poslednji backup: ' + new Date(last).toLocaleString('sr-RS') : ''}`;
   } catch (e) { el.textContent = 'Status baze nije dostupan: ' + e.message; }
 }
 
@@ -88,11 +89,18 @@ async function exportFullBackup(withPhotos = true) {
 
 async function restoreFullBackup(file) {
   const R = window.Ekspertiza && EK.storage && EK.storage.restore;
+  const ux = () => (window.Ekspertiza && EK.ui && EK.ui.ux) || null;
+  const ask = async (opts, fallbackMsg) => {
+    const u = ux();
+    if (u && typeof u.confirmAsync === 'function') return await u.confirmAsync(opts, document.getElementById('bkRestore'));
+    return confirm(fallbackMsg || opts.message || opts.title);
+  };
   const isEkpz = /\.ekpz$/i.test(file && file.name || '');
   if (isEkpz) {
     try {
       if (!R || !(await R.hasV54Launcher())) return toast('Vracanje .ekpz arhive zahteva launcher v5.4.');
-      if (!confirm('Vracanje .ekpz backup-a zamenjuje sve trenutne podatke. Pre primene bice napravljena sigurnosna kopija. Nastaviti?')) return;
+      const okEkpz = await ask({ title: 'Vratiti .ekpz backup?', message: 'Vracanje .ekpz backup-a zamenjuje sve trenutne podatke. Pre primene bice napravljena sigurnosna kopija. Nastaviti?', confirmLabel: 'Vrati backup', cancelLabel: 'Otkazi' });
+      if (!okEkpz) return;
       const token = _launcherBackupToken();
       if (!token) return toast('Launcher sesija nije dostupna.');
       const up = await fetch('/api/archive/import-file', { method: 'POST', cache: 'no-store', headers: { 'X-Backup-Token': token, 'Content-Type': 'application/octet-stream' }, body: file });
@@ -112,7 +120,7 @@ async function restoreFullBackup(file) {
   try { v54 = !!(R && await R.hasV54Launcher()); } catch (e) {}
   if (v54) {
     const msg = 'Vracanje backup-a zamenjuje sve trenutne podatke' + (snap.photosIncluded === false ? ' (fotografije ostaju netaknute jer backup nema fotografije)' : ' i fotografije') + '. Pre primene bice napravljena sigurnosna kopija. Nastaviti?';
-    if (!confirm(msg)) return;
+    if (!(await ask({ title: 'Vratiti backup?', message: msg, confirmLabel: 'Vrati backup', cancelLabel: 'Otkazi' }, msg))) return;
     try {
       await R.restoreFullFromLegacy(snap);
       toast('Backup je vracen.');
@@ -121,11 +129,12 @@ async function restoreFullBackup(file) {
     return;
   }
   // legacy/offline flow (old launcher or x.bat browser-only)
-  if (!confirm('Vraćanje backup-a zamenjuje sve trenutne podatke i fotografije. Nastaviti?')) return;
+  const msgLegacy = 'Vraćanje backup-a zamenjuje sve trenutne podatke i fotografije. Nastaviti?';
+  if (!(await ask({ title: 'Vratiti backup?', message: msgLegacy, confirmLabel: 'Vrati backup', cancelLabel: 'Otkaži' }, msgLegacy))) return;
   if (window.EkspertizaCamera) window.EkspertizaCamera.suspend('restore');
   try {
     await EkspertizaDB.saveImportedBackup(snap);
-    try { if (window.EkspertizaBackupAgent && typeof window.EkspertizaBackupAgent.notifyRestored === 'function') await window.EkspertizaBackupAgent.notifyRestored(); } catch (ignore) {}
+    try { if (window.EkspertizaBackupAgent && typeof window.EkspertizaBackupAgent.notifyRestored === 'function') await window.EkspertizaBackupAgent.notifyRestored(); } catch (ignore) { console.warn('Obavestenje backup agentu nije uspelo:', ignore); }
     toast('Backup je vraćen. Aplikacija će se ponovo učitati.');
     setTimeout(() => location.reload(), 700);
   } catch (e) {

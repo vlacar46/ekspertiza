@@ -19,7 +19,7 @@ function updateContextLabels(){
   if(nav){nav.title=DOC==='OPRAVDANA'?'Odluka o reklamaciji (Ctrl+Alt+5)':'Nalaz (Ctrl+Alt+5)';nav.setAttribute('aria-label',DOC==='OPRAVDANA'?'Odluka o reklamaciji':'Nalaz');}
   const h=$('nalazTitle');if(h)h.textContent=DOC==='OPRAVDANA'?'Odluka o reklamaciji':'Nalaz';
 }
-function setDoc(d,quiet){if(d!=='NALOG'&&!DOCS[d])d='EKSPERTIZA';DOC=d;window.CURRENT_DOC=d;document.body.dataset.doc=d==='NALOG'?'N':d==='OPRAVDANA'?'O':d==='REVERS'?'R':'E';mark($('docs'),d);updDocBtn();if(d!=='NALOG')LS.set('doc',d);$('f_id_br').readOnly=d!=='NALOG';
+function setDoc(d,quiet){if(d!=='NALOG'&&!DOCS[d])d='EKSPERTIZA';DOC=d;window.CURRENT_DOC=d;document.body.dataset.doc=d==='NALOG'?'N':d==='OPRAVDANA'?'O':d==='REVERS'?'R':'E';mark($('docs'),d);updDocBtn();if(d!=='NALOG'){const p=LS.set('doc',d);if(p&&typeof p.catch==='function')p.catch(e=>{if(typeof reportStorageError==='function')reportStorageError(e,'Izbor dokumenta nije sačuvan:');});}$('f_id_br').readOnly=d!=='NALOG';
   // Elektrolit ostaje sklopljen po defaultu (i za REVERS/OPRAVDANA); otvara se klikom ili navigacijom.
   $('sec-el').open=false;
   updateContextLabels();
@@ -108,7 +108,7 @@ function renderTpls(){const B=typeof bazaTekstova!=='undefined'?bazaTekstova:{},
 function applyTpl(k){const t=TPL[k];if(!t)return false;const a=$('m_misljenje'),z=$('m_zakljucak');
   const old={m:a.value,z:z.value,pos:a.dataset.pos};
   const doApply=()=>{
-    const u=LS.get('tpl_use',{});u[t.n]=(u[t.n]||0)+1;LS.set('tpl_use',u);
+    const u=LS.get('tpl_use',{});u[t.n]=(u[t.n]||0)+1;const tp=LS.set('tpl_use',u);if(tp&&typeof tp.catch==='function')tp.catch(e=>{if(typeof reportStorageError==='function')reportStorageError(e,'Brojač šablona nije sačuvan:');});
     a.value=t.m;delete a.dataset.pos;z.value=t.z.toUpperCase();autosize(a);z.classList.remove('err');a.classList.remove('err');
     if(window.Ekspertiza&&EK.ui&&EK.ui.ux&&EK.ui.ux.clearFieldError){EK.ui.ux.clearFieldError(a);EK.ui.ux.clearFieldError(z)}
     a.focus();refresh();
@@ -128,7 +128,7 @@ $('bTplAll').onclick=()=>{const m=$('tplmenu');m.hidden=!m.hidden;$('bTplAll').s
 $('tplmenu').onclick=e=>{
   const del=e.target.closest('[data-del]');
   if(del){e.preventDefault();e.stopPropagation();const idx=+del.dataset.del;const l=LS.get('custom_templates',[]),name=(l[idx]&&l[idx].naziv)||'šablon';
-    const doDel=()=>{const list=LS.get('custom_templates',[]);list.splice(idx,1);LS.set('custom_templates',list);renderTpls();$('tplmenu').hidden=true;$('bTplAll').setAttribute('aria-expanded','false');$('bTplAll').focus();toast('Šablon je obrisan.')};
+    const doDel=async()=>{const list=LS.get('custom_templates',[]);list.splice(idx,1);try{await LS.set('custom_templates',list);}catch(e){if(typeof reportStorageError==='function')reportStorageError(e,'Šablon nije obrisan:');return;}renderTpls();$('tplmenu').hidden=true;$('bTplAll').setAttribute('aria-expanded','false');$('bTplAll').focus();toast('Šablon je obrisan.')};
     const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;
     if(ux&&ux.confirmThen)ux.confirmThen({title:'Obrisati šablon?',message:'Obrisati šablon „'+name+'“?',confirmLabel:'Obriši šablon',cancelLabel:'Otkaži'},doDel,$('bTplAll'));
     else if(confirm('Obrisati šablon?'))doDel();
@@ -192,14 +192,22 @@ function autoText(){const a=analyze();if(!a.U||isNaN(a.u))return{err:'Unesite ba
       :a.brown.length||a.tfail||a.cfail?'Na osnovu navedenog, akumulator nema proizvođačku grešku, ali je trajno smanjenog kapaciteta i startne sposobnosti usled uslova eksploatacije.'
       :'Na osnovu navedenog, akumulator nema proizvođačku grešku, ali je trajno smanjenog kapaciteta i startne sposobnosti usled dubokog pražnjenja i neadekvatnog održavanja.')}
   return{text:out.join(' '),fail:hasDamage||!a.clean,key:a.key,kratak:!!a.kratak,damage}}
-$('bAuto').onclick=()=>{const r=autoText();if(r.err)return toast(r.err);const a=$('m_misljenje');
-  if(a.value.trim()&&!confirm('Zameniti postojeći tekst mišljenja automatskim?'))return;
+$('bAuto').onclick=async()=>{const r=autoText();if(r.err)return toast(r.err);const a=$('m_misljenje');
+  if(a.value.trim()){
+    const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;
+    const ok=ux&&typeof ux.confirmAsync==='function'
+      ? await ux.confirmAsync({title:'Zameniti tekst mišljenja?',message:'Polje „Mišljenje servisa“ već sadrži tekst. Zameniti ga automatskim tekstom?',confirmLabel:'Zameni tekst',cancelLabel:'Otkaži',danger:false},$('bAuto'))
+      : confirm('Zameniti postojeći tekst mišljenja automatskim?');
+    if(!ok)return;
+  }
   a.value=r.text;delete a.dataset.pos;autosize(a);const t=TPL[r.key];
   if(r.damage?.case||r.damage?.terminal){const parts=[r.damage.case?'kućište akumulatora':'',r.damage.terminal?'klema/polni izvod':''].filter(Boolean);$('m_zakljucak').value=('AKUMULATOR POSEDUJE FIZIČKO OŠTEĆENJE ('+parts.join(' i ')+'). NEOSNOVANA REKLAMACIJA.').toUpperCase();$('m_zakljucak').classList.remove('err');}
   else if(t){$('m_zakljucak').value=t.z.toUpperCase();$('m_zakljucak').classList.remove('err')}
   a.focus();refresh();toast(r.damage?.case||r.damage?.terminal?'Fizičko oštećenje je dodato u mišljenje i zaključak.':r.kratak?'Utvrđen kratak spoj ćelije — razmotrite opravdanu reklamaciju. Zaključak nije upisan.':r.fail?'Nalaz odstupa od ispravnog stanja — proverite tekst i zaključak.':t?'Automatski tekst i zaključak su napravljeni.':'Automatski tekst je napravljen.')};
-$('bSave').onclick=()=>{const m=$('m_misljenje').value.trim(),z=$('m_zakljucak').value.trim();if(!m||!z)return toast('Popunite mišljenje i zaključak.');
-  const n=prompt('Naziv šablona:');if(!n)return;const l=LS.get('custom_templates',[]);l.push({naziv:n.toUpperCase(),misljenje:m,zakljucak:z.toUpperCase()});LS.set('custom_templates',l);renderTpls();toast('Šablon sačuvan.')};
+$('bSave').onclick=async()=>{const m=$('m_misljenje').value.trim(),z=$('m_zakljucak').value.trim();if(!m||!z)return toast('Popunite mišljenje i zaključak.');
+  const n=prompt('Naziv šablona:');if(!n)return;const l=LS.get('custom_templates',[]);l.push({naziv:n.toUpperCase(),misljenje:m,zakljucak:z.toUpperCase()});
+  try{await LS.set('custom_templates',l);}catch(e){if(typeof reportStorageError==='function')reportStorageError(e,'Šablon nije sačuvan:');return;}
+  renderTpls();toast('Šablon sačuvan.')};
 function legacyFix(f){const clr=ids=>ids.forEach(i=>{$(i).value=''});
   if(f['dopuna-toggle']===false){clr(['t_u_posle_dopune']);Q('#grid_dopuna input').forEach(i=>i.value='')}
   if(f['masa-toggle']===false)clr(['f_m_kat','f_m_izm']);
@@ -208,12 +216,12 @@ function updateElSum(A){const el=$('elSum');if(!el)return;const g=id=>Q('#grid_'
     c=a=>a.every(x=>x===a[0])?a[0]+(a.length>1?' (sve)':''):a.join(' / '),p=g('prijem'),d=g('dopuna'),b=g('boja'),
     t=[p.length&&'prijem '+c(p),d.length&&'dopuna '+c(d),b.length&&c(b)].filter(Boolean).join(' · ');
   el.textContent=(A&&A.kratak?'⚠ razlika gustina'+(t?' · ':''):'')+t;el.classList.toggle('warn',!!(A&&A.kratak))}
-function updStatus(){const sb=$('sbDraft');if(!sb)return;const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux&&ux.updateDraftStatus){ux.updateDraftStatus();return}const cnt=$('sbCount');if(cnt)cnt.textContent='Arhiva: '+Hist.peek().length+' naloga';sb.textContent='Nacrt sačuvan u '+new Date().toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
-const saveDraft=deb(()=>{if(DOC==='NALOG')return;LS.set('draft_v3',{...Hist.snap(),base:BASE});updStatus()},500);
+function updStatus(){const sb=$('sbDraft');if(!sb)return;const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux&&ux.updateDraftStatus){ux.updateDraftStatus();return}const cnt=$('sbCount');if(cnt){const c=typeof archiveEntityCounts==='function'?archiveEntityCounts():{orders:Hist.peek().length,documents:Hist.peek().length};cnt.textContent='Arhiva: '+c.orders+' naloga · '+c.documents+' dok.';}sb.textContent='Nacrt sacuvan u '+new Date().toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+const saveDraft=deb(()=>{if(DOC==='NALOG')return;const snap={...Hist.snap(),base:BASE};const p=LS.set('draft_v3',snap);if(!p||typeof p.then!=='function')return;return p.then(()=>{updStatus()}).catch(e=>{if(typeof reportStorageError==='function')reportStorageError(e,'Nacrt nije sačuvan:');updStatus();})},500);
 function updateMasa(){const t=$('sec-test'),has=!!(fv('f_m_kat')||fv('f_m_izm'));if(has)t.dataset.masa='1';const on=t.dataset.masa==='1';$('bMasa').textContent=on?'− Težina':'＋ Težina'}
 function updateRevers(){[['r_zam','r_zam_box'],['r_auto','r_auto_box']].forEach(([c,b])=>{$(b).style.display=$(c).checked?'':'none'})}
 function refresh(){document.body.dataset.agm=isAGM()?'1':'';updateRevers();updateMasa();updateProd();calcMass();autoLosa();updatePick();const A=analyze();status(A);reco(A);updateElSum(A);saveDraft()}
-function newDoc(copyBasics=false,source=null){const prior=source||Hist.snap();Hist.save();LS.set('draft_v3',null);Q('#form input,#form textarea').forEach(e=>{if(e.type==='checkbox')e.checked=false;else if(e.type!=='radio'&&e.type!=='hidden')e.value='';else if(e.type==='radio')e.checked=false;delete e.dataset.edited;delete e.dataset.manual});
+function newDoc(copyBasics=false,source=null){const prior=source||Hist.snap();Hist.save();const dp=LS.set('draft_v3',null);if(dp&&typeof dp.catch==='function')dp.catch(e=>{if(typeof reportStorageError==='function')reportStorageError(e,'Nacrt nije obrisan:');});Q('#form input,#form textarea').forEach(e=>{if(e.type==='checkbox')e.checked=false;else if(e.type!=='radio'&&e.type!=='hidden')e.value='';else if(e.type==='radio')e.checked=false;delete e.dataset.edited;delete e.dataset.manual});
   delete $('f_garancija').dataset.manual;setWarrantyFromModel(null);delete $('show-age').dataset.manual;delete $('sec-test').dataset.masa;
   delete $('m_misljenje').dataset.pos;PHOTOS=[];PHOTO_KEY='';renderPhotos();$('o_losa').value='';$('show-age').checked=true;$('sec-el').open=false;$('m_misljenje').style.height='';$('f_id_br').value=nextBr();$('f_d_prijem').value=today();$('t_struja_testa').dataset.edited='';
   setMode('OPTERECENJE',1);syncCells(true);

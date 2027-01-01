@@ -22,7 +22,7 @@ function rememberBrUpdates(broj) {
 }
 function rememberBr(broj) {
   const updates = rememberBrUpdates(broj);
-  if (updates.length) { const p = LS.setManyOwned(updates); p.catch(() => {}); }
+  if (updates.length) { const p = LS.setManyOwned(updates); p.catch(e => { console.error('Broj naloga nije zapamćen:', e); }); }
 }
 
 EK.orders = EK.orders || {};

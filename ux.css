@@ -60,7 +60,7 @@ body:not([data-view=dash]) .skip-link{display:none}
 #dConfirm .dangerbtn:hover{filter:brightness(1.08)}
 
 /* Camera status pill in statusbar and status dialog. */
-.cam-pill{display:inline-flex;align-items:center;gap:6px;height:22px;min-height:0;padding:0 8px;border:1px solid var(--b);border-radius:11px;background:var(--c);color:var(--t);font-size:11px;font-weight:600;white-space:nowrap;flex:none}
+.cam-pill{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 10px;border:1px solid var(--b);border-radius:16px;background:var(--c);color:var(--t);font-size:11px;font-weight:600;white-space:nowrap;flex:none}
 .cam-pill:hover{background:var(--c2h)}
 .cam-dot{width:7px;height:7px;border-radius:50%;background:var(--m2);display:inline-block;flex:none}
 .cam-pill.ok .cam-dot{background:var(--g)}
@@ -110,7 +110,7 @@ body:not([data-view=dash]) .skip-link{display:none}
 
 /* Responsive: compact dashboard rows earlier, readable at 800px. */
 @media(max-width:1100px){
-  .ord{grid-template-columns:34px 44px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z";gap:0 8px;padding:5px 8px}
+  .ord{grid-template-columns:48px 48px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z";gap:0 8px;padding:5px 8px}
   .ord .o-st{grid-area:st}.ord .o-b{grid-area:b}.ord .o-n{grid-area:n}.ord .o-v{grid-area:v}.ord .o-m{grid-area:m}.ord .o-s{grid-area:s}.ord .o-p{grid-area:p}.ord .o-d{grid-area:d}.ord .o-z{grid-area:z}
   .ord .o-v,.ord .o-m,.ord .o-s,.ord .o-p,.ord .o-d,.ord .o-z{font-size:12px;color:var(--m)}
   .ord .o-z:empty{display:none}.ord .o-p::before,.ord .o-d::before,.ord .o-z::before{content:attr(data-l) " ";font-size:10px;color:var(--m2)}
@@ -126,6 +126,9 @@ body:not([data-view=dash]) .skip-link{display:none}
   .cmdbar button:not(#bDocType) .lbl-x{display:none}
   #bDocType .lbl-x{display:inline!important;font-size:0}
   #bDocType .lbl-x b{font-size:12px}
+}
+@media(max-width:950px){
+  .statusbar>span:last-child{display:none!important}
 }
 @media(max-width:900px){
   .statusbar{gap:10px;padding:0 10px}
@@ -233,10 +236,11 @@ body:not([data-view=dash]) .skip-link{display:none}
 @media(prefers-reduced-motion:reduce){.photo-stage img{transition:none}}
 
 /* Balanced wide dashboard columns: give the customer cell room for the document dots. */
-.ord,body[data-look=linear] .ord{grid-template-columns:40px 50px minmax(0,1.75fr) 84px minmax(0,.9fr) minmax(0,1fr) 64px 64px 108px;gap:8px}
+.ord,body[data-look=linear] .ord{grid-template-columns:40px 48px minmax(0,2fr) 82px minmax(0,.7fr) minmax(0,1.05fr) 60px 60px 94px;gap:4px}
+.hmore{padding:4px 10px 6px;text-align:center}.hmore button{height:28px;min-height:28px;font-size:12px}
 /* Responsive dashboard rows also for Linear/Classic look (higher specificity overrides look-linear grid). */
 @media(max-width:1100px){
-  body .ord,body[data-look] .ord{grid-template-columns:34px 50px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z";gap:0 8px;padding:5px 8px}
+  body .ord,body[data-look] .ord{grid-template-columns:48px 50px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z";gap:0 8px;padding:5px 8px}
   body .ord .o-st,body[data-look] .ord .o-st{grid-area:st}
   body .ord .o-b,body[data-look] .ord .o-b{grid-area:b}
   body .ord .o-n,body[data-look] .ord .o-n{grid-area:n;display:flex}
@@ -246,7 +250,7 @@ body:not([data-view=dash]) .skip-link{display:none}
   body .ord .o-p,body[data-look] .ord .o-p{grid-area:p}
   body .ord .o-d,body[data-look] .ord .o-d{grid-area:d}
   body .ord .o-z,body[data-look] .ord .o-z{grid-area:z}
-  body[data-look=linear] .ord{grid-template-columns:34px 50px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z"}
+  body[data-look=linear] .ord{grid-template-columns:48px 50px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"st b n n" "v v m m" "s s p d" "z z z z"}
   .dhead{flex-wrap:wrap}
   .drecent{margin-top:-2px}
 }

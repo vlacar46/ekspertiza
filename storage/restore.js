@@ -212,10 +212,10 @@
         await txDone(tx);
       } catch (e) { try { tx && tx.abort(); } catch (ignore) {} throw e; }
       finally { try { d.close(); } catch (e) {} }
-      try { await EkspertizaDB.reloadKvCache(); } catch (e) {}
-      try { await EkspertizaDB.deleteLocal(K_JOURNAL); } catch (e) {}
-      try { await EkspertizaDB.flush(); } catch (e) {}
-      try { if (window.EkspertizaBackupAgent && typeof EkspertizaBackupAgent.notifyRestored === 'function') await EkspertizaBackupAgent.notifyRestored(); } catch (e) {}
+      try { await EkspertizaDB.reloadKvCache(); } catch (e) { console.error('Prikaz baze nije osvezen posle vracanja:', e); throw new Error('Podaci su vraceni, ali prikaz nije osvezen. Ponovo otvorite aplikaciju. (' + ((e && e.message) || e) + ')'); }
+      try { await EkspertizaDB.deleteLocal(K_JOURNAL); } catch (e) { console.warn('Restore journal nije obrisan:', e); }
+      try { await EkspertizaDB.flush(); } catch (e) { console.warn('Restore flush upozorenje:', e); }
+      try { if (window.EkspertizaBackupAgent && typeof EkspertizaBackupAgent.notifyRestored === 'function') await EkspertizaBackupAgent.notifyRestored(); } catch (e) { console.warn('Backup agent nije obavesten o vracanju:', e); }
       await logEvent({ event: 'restore-completed', mode: options.mode || 'full', fileId: options.fileId || '', safe: safety && safety.fileName || '', kvEntries: snapshot.kv.length, applied: snapshot.kv.length, ok: true });
       try { if (typeof renderDash === 'function') renderDash(); } catch (e) {}
       emit({ type: 'completed', mode: options.mode || 'full' });
@@ -501,10 +501,10 @@
         await txDone(tx);
       } catch (e) { try { tx && tx.abort(); } catch (ignore) {} throw e; }
       finally { try { d.close(); } catch (e) {} }
-      try { await EkspertizaDB.reloadKvCache(); } catch (e) {}
-      try { await EkspertizaDB.deleteLocal(K_JOURNAL); } catch (e) {}
-      try { await EkspertizaDB.flush(); } catch (e) {}
-      try { if (window.EkspertizaBackupAgent && typeof EkspertizaBackupAgent.notifyRestored === 'function') await EkspertizaBackupAgent.notifyRestored(); } catch (e) {}
+      try { await EkspertizaDB.reloadKvCache(); } catch (e) { console.error('Prikaz baze nije osvezen posle merge-a:', e); throw new Error('Podaci su uvezeni, ali prikaz nije osvezen. Ponovo otvorite aplikaciju. (' + ((e && e.message) || e) + ')'); }
+      try { await EkspertizaDB.deleteLocal(K_JOURNAL); } catch (e) { console.warn('Restore journal nije obrisan:', e); }
+      try { await EkspertizaDB.flush(); } catch (e) { console.warn('Restore flush upozorenje:', e); }
+      try { if (window.EkspertizaBackupAgent && typeof EkspertizaBackupAgent.notifyRestored === 'function') await EkspertizaBackupAgent.notifyRestored(); } catch (e) { console.warn('Backup agent nije obavesten o merge-u:', e); }
       await logEvent({ event: 'restore-merge-completed', mode, year: plan.year || 0, fileId: (plan.fileIds || [])[0] || '', applied: result.appliedKeys.length, skipped: result.skippedConflicts.length, safe: safety && safety.fileName || '', ok: true });
       try { if (typeof renderDash === 'function') renderDash(); } catch (e) {}
       emit({ type: 'merge-completed', mode, appliedKeys: result.appliedKeys, skippedConflicts: result.skippedConflicts });

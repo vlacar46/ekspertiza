@@ -221,7 +221,7 @@
       });
       return { summary: afterSummary, before };
     } catch (e) {
-      try { await EkspertizaDB.importMigrationStores(before); } catch (e2) {}
+      try { await EkspertizaDB.importMigrationStores(before); } catch (e2) { console.warn('Rollback migracije nije uspeo:', e2); }
       throw e;
     }
   }
@@ -252,7 +252,7 @@
     try {
       await apiComplete({ skipped: false, sourceSha256: rawHash, summary: imported.summary });
     } catch (e) {
-      try { await EkspertizaDB.importMigrationStores(imported.before); } catch (e2) {}
+      try { await EkspertizaDB.importMigrationStores(imported.before); } catch (e2) { console.warn('Rollback migracije nije uspeo:', e2); }
       throw e;
     }
     renderSummary($('targetSummary'), imported.summary);
@@ -296,7 +296,7 @@
       if (!check.ok) throw new Error('Neispravan backup: ' + check.errors.join(' '));
       const imported = await importStores(stores);
       try { await apiComplete({ skipped: false, manual: true, summary: imported.summary }); }
-      catch (e) { try { await EkspertizaDB.importMigrationStores(imported.before); } catch (e2) {} throw e; }
+      catch (e) { try { await EkspertizaDB.importMigrationStores(imported.before); } catch (e2) { console.warn('Rollback migracije nije uspeo:', e2); } throw e; }
       renderSummary($('targetSummary'), imported.summary);
       setMsg('Ručni uvoz je verifikovan. Aplikacija se pokreće.');
       location.replace(appUrl());
@@ -311,7 +311,7 @@
       const summary = await summarize(await readRawStores());
       renderSummary($('targetSummary'), summary);
       try { await apiComplete({ skipped: false, manual: true, summary }); }
-      catch (e) { try { await EkspertizaDB.importMigrationStores(before); } catch (e2) {} throw e; }
+      catch (e) { try { await EkspertizaDB.importMigrationStores(before); } catch (e2) { console.warn('Rollback migracije nije uspeo:', e2); } throw e; }
       setMsg('Stari backup je uvezen. Aplikacija se pokreće.');
       location.replace(appUrl());
       return;
@@ -370,9 +370,16 @@
     $('title').textContent = 'Ekspertiza — uvoz podataka u WebView2';
     $('btnOpenSource').onclick = () => openSourcePage().catch(setError);
     $('btnImport').onclick = () => { state.busy = true; recoverPending().catch((e) => { state.busy = false; setError(e); }); };
+    let skipArmed = false;
     $('btnSkip').onclick = () => {
-      if (!confirm('Preskočiti prenos i pokrenuti praznu WebView2 aplikaciju? Podaci u starom pregledaču ostaju sačuvani.')) return;
-      state.busy = true; skipMigration().catch((e) => { state.busy = false; setError(e); });
+      if (!skipArmed) {
+        skipArmed = true;
+        $('btnSkip').textContent = 'Potvrdi preskakanje (podaci u starom pregledaču ostaju sačuvani)';
+        setMsg('Kliknite ponovo da potvrdite preskakanje prenosa. Podaci u starom pregledaču ostaju sačuvani i mogu se kasnije preneti preko backup-a ili novog pokretanja.');
+        return;
+      }
+      state.busy = true;
+      skipMigration().catch((e) => { state.busy = false; skipArmed = false; $('btnSkip').textContent = 'Preskoči i pokreni praznu aplikaciju'; setError(e); });
     };
     $('btnContinueExisting').onclick = () => { state.busy = true; skipMigration({ existing: true }).catch((e) => { state.busy = false; setError(e); }); };
     $('fileImport').onchange = (e) => {

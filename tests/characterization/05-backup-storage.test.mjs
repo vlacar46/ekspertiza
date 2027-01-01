@@ -72,7 +72,7 @@ test('IndexedDB v5 schema and full snapshot export (with and without photos) ref
   assert.deepEqual(r.stats, { keys: 17, photoRecords: 1, photoCount: 2, backups: 1 });
   assert.deepEqual(r.backups, [{ id: 'auto-' + FIXTURE_MS, createdAt: '2026-12-23T09:00:00.000Z', kind: 'auto' }]);
   assert.equal(r.lastAuto, FIXTURE_MS);
-  assert.match(r.bkInfo, /^Arhiva: 16 naloga · 2 fotografija · 1 automatskih kopija \(bez fotografija\)/);
+  assert.match(r.bkInfo, /^Arhiva: 12 naloga · 16 dokumenata · 2 fotografija · 1 automatskih kopija \(bez fotografija\)/);
 });
 
 test('restoreSnapshot validates shape, replaces kv, conditionally clears photos, and saveImportedBackup records an import copy', async () => {
@@ -436,7 +436,7 @@ test('one-time localStorage and legacy photo migration preserves IDB precedence 
   assert.equal(post.setupOpen, false);
   assert.equal(post.sNaziv, 'STARI SERVIS');
   assert.match(post.dashText, /^1-20 STARI KUPAC/);
-  assert.match(post.bkInfo, /^Arhiva: 1 naloga · 2 fotografija · 0 automatskih kopija/);
+  assert.match(post.bkInfo, /^Arhiva: 1 naloga · 1 dokumenata · 2 fotografija · 0 automatskih kopija/);
   // Existing new photo key is not overwritten by legacy DB; missing old key is copied.
   assert.deepEqual(post.photosExisting, [{ d: 'NEW', w: 1, h: 1 }]);
   assert.deepEqual(post.photosMigrated, [{ d: 'OLD1', w: 1, h: 1 }]);

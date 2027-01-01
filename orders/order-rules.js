@@ -22,6 +22,16 @@ function confirmConflict() {
   if (!c.length) return true;
   return confirm(conflictWarningMessage(s, c));
 }
+async function confirmConflictAsync() {
+  const s = Hist.snap(), c = conflicting(s, Hist.peek());
+  if (!c.length) return true;
+  const msg = conflictWarningMessage(s, c);
+  const ux = window.Ekspertiza && EK.ui && EK.ui.ux;
+  if (ux && typeof ux.confirmAsync === 'function') {
+    return await ux.confirmAsync({ title: 'Suprotna odluka već postoji', message: msg, confirmLabel: 'Sačuvaj i poništi raniju odluku', cancelLabel: 'Otkaži' }, document.getElementById('bSnap') || document.activeElement);
+  }
+  return confirm(msg);
+}
 function stripVerdict(f) {
   const o = { ...(f || {}) };
   ['m_misljenje', 'm_zakljucak', 'od', 'o_man'].forEach(k => { if (k in o) o[k] = ''; });
@@ -34,4 +44,4 @@ function requiredDocumentFields(doc) {
 }
 
 EK.orders = EK.orders || {};
-EK.orders.rules = { DOCS, FINISH_DOCS, DOC_CHIPS, DOC_ICN, NAL_IDS, brojKey, verdict, blockedBy, docDone, conflicting, conflictWarningMessage, confirmConflict, stripVerdict, requiredDocumentFields };
+EK.orders.rules = { DOCS, FINISH_DOCS, DOC_CHIPS, DOC_ICN, NAL_IDS, brojKey, verdict, blockedBy, docDone, conflicting, conflictWarningMessage, confirmConflict, confirmConflictAsync, stripVerdict, requiredDocumentFields };

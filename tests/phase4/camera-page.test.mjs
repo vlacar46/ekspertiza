@@ -328,6 +328,8 @@ test('camera page: unsaved new NALOG never publishes a target; deleting the open
   const target = await waitPublished(page, ORDER_1_24);
   await page.evaluate(`Nal.remove(${JSON.stringify(ORDER_1_24.orderNo)})`);
   await page.waitFor('window.EkspertizaCamera.getState().published === null', { timeout: 12000 });
+  // State clears before the asynchronous release request reaches the Bridge; wait for the backend release.
+  await waitUntil(() => backend.target === null, 5000, 'backend target released after order removal');
   assert.equal(backend.target, null, 'target released after active order removal');
   backend.addDelivery({
     kind: 'auto', orderNo: ORDER_1_24.orderNo, orderInstanceId: ORDER_1_24.instance, targetId: target.targetId,

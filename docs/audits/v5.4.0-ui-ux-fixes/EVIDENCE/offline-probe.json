@@ -1,0 +1,19 @@
+{
+  "origin": "http://127.0.0.1:54362",
+  "external": [],
+  "resourceCount": 74,
+  "swScope": "http://127.0.0.1:54362/",
+  "cacheNames": [
+    "ekspertiza-v69-20270101-v5.4.0-fixes"
+  ],
+  "cacheHas": {
+    "ekspertiza-v69-20270101-v5.4.0-fixes": [
+      "/js/vendor_docx.js",
+      "/js/vendor_FileSaver.min.js",
+      "/js/vendor_xlsx.full.min.js"
+    ]
+  },
+  "docx": "object",
+  "xlsx": "object",
+  "saveAs": "function"
+}

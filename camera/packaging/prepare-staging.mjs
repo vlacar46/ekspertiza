@@ -43,6 +43,7 @@ for (const f of files) {
 const launcherOut = path.join(staging, 'Ekspertiza');
 const launcherFiles = [
   [path.join(work, 'launcher', 'bin', 'EkspertizaLauncher.exe'), 'EkspertizaLauncher.exe'],
+  [path.join(work, 'launcher', 'bin', 'EkspertizaLauncher.exe.config'), 'EkspertizaLauncher.exe.config'],
   [path.join(work, 'launcher', 'lib', 'webview2', 'Microsoft.Web.WebView2.Core.dll'), 'Microsoft.Web.WebView2.Core.dll'],
   [path.join(work, 'launcher', 'lib', 'webview2', 'Microsoft.Web.WebView2.WinForms.dll'), 'Microsoft.Web.WebView2.WinForms.dll'],
   [path.join(work, 'launcher', 'lib', 'webview2', 'WebView2Loader.dll'), 'WebView2Loader.dll'],

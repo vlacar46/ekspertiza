@@ -1,0 +1,81 @@
+{
+  "settingsFailure": {
+    "toast": "Podešavanja nisu sačuvana: nema dovoljno lokalnog prostora (kvota).",
+    "dialogOpen": true,
+    "cachedName": "SERVIS PRIMER DOO",
+    "rawName": "SERVIS PRIMER DOO",
+    "lastFailure": null
+  },
+  "settingsRetry": {
+    "toast": "Podešavanja sačuvana.",
+    "dialogOpen": false,
+    "cachedName": "PROBE PROMENA",
+    "rawName": "PROBE PROMENA"
+  },
+  "pickupFailure": {
+    "toast": "Preuzimanje nije sačuvano: nema dovoljno lokalnog prostora (kvota).",
+    "checkbox": false,
+    "ordS": "ROCKET TEST P0 70 · P0E0000011 · Kasni 180 dana",
+    "cached": null,
+    "raw": null
+  },
+  "pickupRetry": {
+    "toast": "Preuzimanje akumulatora je evidentirano.",
+    "checkbox": true,
+    "cached": {
+      "dat": "23.12.2026.",
+      "nap": ""
+    },
+    "raw": {
+      "dat": "23.12.2026.",
+      "nap": ""
+    }
+  },
+  "closeFailure": {
+    "toast": "Nalog nije zatvoren: nema dovoljno lokalnog prostora (kvota).",
+    "dialogOpen": true,
+    "cached": null,
+    "raw": null
+  },
+  "closeRetry": {
+    "toast": "Nalog je zatvoren bez dokumenta. Može se ponovo otvoriti iz dijaloga naloga.",
+    "dialogOpen": false,
+    "cached": "2026-12-23T09:00:00.000Z",
+    "raw": "2026-12-23T09:00:00.000Z"
+  },
+  "historyDeleteFailure": {
+    "toast": "Dokument nije obrisan iz arhive: nema dovoljno lokalnog prostora (kvota).",
+    "histCount": 16,
+    "domStill": true,
+    "rawCount": 16
+  },
+  "historyDeleteRetry": {
+    "toast": "Dokument je obrisan iz arhive.",
+    "histCount": 15,
+    "domStill": false,
+    "rawCount": 15
+  },
+  "exportFailure": {
+    "result": false,
+    "toast": "Dokument nije sačuvan u istoriji: nema dovoljno lokalnog prostora (kvota).",
+    "printCount": 0,
+    "histCount": 15,
+    "beforeHist": 15,
+    "rawHasUpdated": false
+  },
+  "exportRetry": {
+    "result": true,
+    "toast": "Dokument je izvezen i sačuvan u istoriji.",
+    "printCount": 1,
+    "histCount": 15,
+    "rawHasUpdated": true
+  },
+  "settingsAbort": {
+    "toast": "Podešavanja nisu sačuvana: upis je prekinut.",
+    "dialogOpen": true,
+    "cachedName": "PROBE PROMENA",
+    "rawName": "PROBE PROMENA",
+    "lastFailure": null
+  },
+  "pageExceptions": []
+}

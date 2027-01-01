@@ -46,22 +46,28 @@ async function listItems(env, kind) {
 }
 
 test('P5 expiry/permanent/export/delete: statuses, never auto-delete, copy SHA export, explicit delete + permanent double confirm + audit', { timeout: 180000 }, async (t) => {
+  // Relative years keep "expired" and "active" statuses stable regardless of the machine date.
+  const nowYear = new Date().getFullYear();
+  const EXPIRED_YEAR = nowYear - 7;
+  const ACTIVE_YEAR = nowYear;
+  const EXTENDED_YEAR = nowYear + 1;
+  const PERMANENT_YEAR = nowYear + 2;
   const env = await disabledEnv(t);
   const serve = await startArchiveServer(t, env);
-  // annual backups: 2020 expired (expires 2026-01-01), 2021 active (2027-01-01), manual permanent
-  await createMinimalFullBackup(APORT, env.token, { category: 'annual', slot: '2020', year: 2020, photosIncluded: true, createdAt: '2020-01-01T00:00:00.000Z' });
-  await createMinimalFullBackup(APORT, env.token, { category: 'annual', slot: '2021', year: 2021, photosIncluded: true, createdAt: '2021-01-01T00:00:00.000Z' });
+  // annual backups: expired, active, manual permanent
+  await createMinimalFullBackup(APORT, env.token, { category: 'annual', slot: String(EXPIRED_YEAR), year: EXPIRED_YEAR, photosIncluded: true, createdAt: EXPIRED_YEAR + '-01-01T00:00:00.000Z' });
+  await createMinimalFullBackup(APORT, env.token, { category: 'annual', slot: String(ACTIVE_YEAR), year: ACTIVE_YEAR, photosIncluded: true, createdAt: ACTIVE_YEAR + '-01-01T00:00:00.000Z' });
   await createMinimalFullBackup(APORT, env.token, { category: 'manual', slot: '2026-12-26_10-00-00', photosIncluded: true, createdAt: '2026-12-26T10:00:00.000Z' });
-  await createMinimalAnnualArchive(env, 2020);
+  await createMinimalAnnualArchive(env, EXPIRED_YEAR);
   const list = await listItems(env, 'backups');
-  const b2020 = list.find(x => x.category === 'annual' && x.slot === '2020');
-  const b2021 = list.find(x => x.category === 'annual' && x.slot === '2021');
+  const b2020 = list.find(x => x.category === 'annual' && Number(x.year) === EXPIRED_YEAR);
+  const b2021 = list.find(x => x.category === 'annual' && Number(x.year) === ACTIVE_YEAR);
   const manual = list.find(x => x.category === 'manual');
   assert.ok(b2020 && b2021 && manual);
   // retention default: years 5, expires local Jan 1 (Y+6)
   assert.equal(b2020.retention.years, 5);
-  assert.equal(b2020.retention.expiresAt, new Date(2026, 0, 1).toISOString());
-  assert.equal(b2021.retention.expiresAt, new Date(2027, 0, 1).toISOString());
+  assert.equal(b2020.retention.expiresAt, new Date(EXPIRED_YEAR + 6, 0, 1).toISOString());
+  assert.equal(b2021.retention.expiresAt, new Date(ACTIVE_YEAR + 6, 0, 1).toISOString());
   assert.equal(manual.retention.permanent, true);
   assert.equal(manual.retention.expiresAt, null);
   // expiry report with verify
@@ -72,7 +78,7 @@ test('P5 expiry/permanent/export/delete: statuses, never auto-delete, copy SHA e
   assert.equal(stOf(b2020.fileId), 'expired');
   assert.equal(stOf(b2021.fileId), 'active');
   assert.equal(stOf(manual.fileId), 'permanent');
-  const arch2020 = (await listItems(env, 'archives')).find(x => Number(x.year) === 2020);
+  const arch2020 = (await listItems(env, 'archives')).find(x => Number(x.year) === EXPIRED_YEAR);
   assert.equal(stOf(arch2020.fileId), 'expired');
   assert.ok(rp.json.expiredCount >= 2);
   // EXPIRED files are not auto-deleted: still on disk after report (and wait)
@@ -133,14 +139,14 @@ test('P5 expiry/permanent/export/delete: statuses, never auto-delete, copy SHA e
   const set1 = await api(APORT, 'POST', '/api/archive/settings', { token: env.token, body: { retention: { years: 7, permanent: false } } });
   assert.equal(set1.status, 200, set1.text);
   assert.equal(set1.json.retention.years, 7);
-  await createMinimalFullBackup(APORT, env.token, { category: 'annual', slot: '2022', year: 2022, photosIncluded: true, createdAt: '2022-01-01T00:00:00.000Z' });
-  let b2022 = (await listItems(env, 'backups')).find(x => x.category === 'annual' && x.slot === '2022');
+  await createMinimalFullBackup(APORT, env.token, { category: 'annual', slot: String(EXTENDED_YEAR), year: EXTENDED_YEAR, photosIncluded: true, createdAt: EXTENDED_YEAR + '-01-01T00:00:00.000Z' });
+  let b2022 = (await listItems(env, 'backups')).find(x => x.category === 'annual' && Number(x.year) === EXTENDED_YEAR);
   assert.equal(b2022.retention.years, 7);
-  assert.equal(b2022.retention.expiresAt, new Date(2030, 0, 1).toISOString());
+  assert.equal(b2022.retention.expiresAt, new Date(EXTENDED_YEAR + 8, 0, 1).toISOString());
   const set2 = await api(APORT, 'POST', '/api/archive/settings', { token: env.token, body: { retention: { years: 7, permanent: true } } });
   assert.equal(set2.status, 200, set2.text);
-  await createMinimalFullBackup(APORT, env.token, { category: 'annual', slot: '2023', year: 2023, photosIncluded: true, createdAt: '2023-01-01T00:00:00.000Z' });
-  const b2023 = (await listItems(env, 'backups')).find(x => x.category === 'annual' && x.slot === '2023');
+  await createMinimalFullBackup(APORT, env.token, { category: 'annual', slot: String(PERMANENT_YEAR), year: PERMANENT_YEAR, photosIncluded: true, createdAt: PERMANENT_YEAR + '-01-01T00:00:00.000Z' });
+  const b2023 = (await listItems(env, 'backups')).find(x => x.category === 'annual' && Number(x.year) === PERMANENT_YEAR);
   assert.equal(b2023.retention.years, 7);
   assert.equal(b2023.retention.permanent, true);
   assert.equal(b2023.retention.expiresAt, null);

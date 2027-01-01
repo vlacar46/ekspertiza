@@ -42,7 +42,7 @@ body[data-look=linear] button.pri,body[data-look=linear] .cmdbar button.pri{
   background:var(--grad);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 1px 2px rgba(0,0,0,.18),0 4px 14px -4px color-mix(in srgb,var(--a) 55%,transparent)}
 body[data-look=linear] button.pri:hover,body[data-look=linear] .cmdbar button.pri:hover{
-  background:var(--grad);filter:brightness(1.1);border-color:color-mix(in srgb,var(--a) 70%,#000)}
+  background:var(--grad);filter:brightness(1.04);border-color:color-mix(in srgb,var(--a) 70%,#000)}
 body[data-look=linear] button.pri:active{filter:brightness(.94);color:var(--oa)}
 body[data-look=linear] :is(.cmdbar,.nav,.tabs,.seg,#dFilters) button:not(.pri):not(.on),
 body[data-look=linear] .lnk,body[data-look=linear] .nserv{background:transparent;border-color:transparent}

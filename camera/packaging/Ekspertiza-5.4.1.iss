@@ -1,8 +1,8 @@
-; Ekspertiza 5.4.0 + Ekspertiza Camera Bridge 1.1.0 — combined per-user Windows installer.
+; Ekspertiza 5.4.1 + Ekspertiza Camera Bridge 1.1.0 — combined per-user Windows installer.
 ; Compiled by packaging/build-release.ps1 with pinned Inno Setup 7.1.1 x64 from a clean staging copy.
 #define MyAppName "Ekspertiza"
-#define MyAppVersion "5.4.0"
-#define MyReleaseId "2026.12.26-retention-archives"
+#define MyAppVersion "5.4.1"
+#define MyReleaseId "2027.01.01-ui-ux-fixes"
 #define MyBridgeVersion "1.1.0"
 
 [Setup]
@@ -15,10 +15,10 @@ AppPublisherURL=https://github.com/vlacar46/ekspertiza
 AppSupportURL=https://github.com/vlacar46/ekspertiza
 AppUpdatesURL=https://github.com/vlacar46/ekspertiza/releases
 VersionInfoCompany=Ekspertiza
-VersionInfoDescription=Ekspertiza 5.4.0 + Ekspertiza Camera Bridge 1.1.0 Setup
+VersionInfoDescription=Ekspertiza 5.4.1 + Ekspertiza Camera Bridge 1.1.0 Setup
 VersionInfoProductName=Ekspertiza
-VersionInfoProductVersion=5.4.0
-VersionInfoVersion=5.4.0.0
+VersionInfoProductVersion=5.4.1
+VersionInfoVersion=5.4.1.0
 DefaultDirName={localappdata}\Programs\Ekspertiza
 DefaultGroupName=Ekspertiza {#MyAppVersion}
 DisableProgramGroupPage=yes
@@ -52,6 +52,7 @@ Name: "autostart"; Description: "Automatski pokreni Ekspertiza Camera Bridge pri
 
 [Files]
 Source: "Ekspertiza\EkspertizaLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Ekspertiza\EkspertizaLauncher.exe.config"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Ekspertiza\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Ekspertiza\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Ekspertiza\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
@@ -283,7 +284,7 @@ begin
   Log('Preflight: Windows ' + IntToStr(WinVer.Major) + '.' + IntToStr(WinVer.Minor) + ' build ' + IntToStr(WinVer.Build));
   if OldWindows then
   begin
-    SuppressibleMsgBox('Ekspertiza 5.4.0 zahteva Windows 10 22H2 x64 (build 19045) ili noviji, odnosno Windows 11 x64. Instalacija se prekida.', mbCriticalError, MB_OK, IDOK);
+    SuppressibleMsgBox('Ekspertiza 5.4.1 zahteva Windows 10 22H2 x64 (build 19045) ili noviji, odnosno Windows 11 x64. Instalacija se prekida.', mbCriticalError, MB_OK, IDOK);
     Result := False;
     Exit;
   end;
@@ -293,7 +294,7 @@ begin
   Log('Preflight: .NET Framework 4.8 ok=' + IntToStr(Ord(DotNetOk)) + ' release=' + IntToStr(Release));
   if not DotNetOk then
   begin
-    SuppressibleMsgBox('Ekspertiza 5.4.0 zahteva Microsoft .NET Framework 4.8, koji nije pronaden na ovom racunaru.' #13#10#13#10 + 'Instalirajte .NET Framework 4.8 sa https://dotnet.microsoft.com/download/dotnet-framework/net48, pa pokrenite instalaciju ponovo. Ekspertiza Camera Bridge je self-contained i ne zavisi od .NET Framework-a.', mbCriticalError, MB_OK, IDOK);
+    SuppressibleMsgBox('Ekspertiza 5.4.1 zahteva Microsoft .NET Framework 4.8, koji nije pronaden na ovom racunaru.' #13#10#13#10 + 'Instalirajte .NET Framework 4.8 sa https://dotnet.microsoft.com/download/dotnet-framework/net48, pa pokrenite instalaciju ponovo. Ekspertiza Camera Bridge je self-contained i ne zavisi od .NET Framework-a.', mbCriticalError, MB_OK, IDOK);
     Result := False;
     Exit;
   end;

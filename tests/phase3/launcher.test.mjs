@@ -879,5 +879,19 @@ test('Phase 3.2 shortcut icon priority: app icon wins, dev root icon fallback, b
   }
 });
 
+test('Phase 3 launcher UX: embedded PerMonitorV2 DPI manifest and offline vendor assets', () => {
+  const exeText = fs.readFileSync(EXE).toString('latin1');
+  assert.match(exeText, /PerMonitorV2/);
+  assert.match(exeText, /dpiAwareness/);
+  const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
+  assert.doesNotMatch(html, /https?:\/\/(?:unpkg\.com|cdnjs\.cloudflare\.com)/);
+  for (const f of ['js/vendor_docx.js', 'js/vendor_FileSaver.min.js', 'js/vendor_xlsx.full.min.js']) {
+    assert.ok(html.includes(f), 'index.html must load ' + f);
+    assert.ok(sw.includes(f), 'sw.js must cache ' + f);
+    assert.ok(fs.existsSync(path.join(PROJECT_ROOT, f)), 'missing local asset ' + f);
+  }
+});
+
 import { registerWebView2Tests } from './webview2-cases.mjs';
 registerWebView2Tests(test);

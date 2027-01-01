@@ -209,6 +209,8 @@ test('H2 multi-tab session: per-page leases, /next claim handoff, last-page unav
       const s = await api(PORT, 'GET', '/api/backup/status', { token: env.token });
       return s.json.activePages >= 1 && s.json.appReady === true;
     }, 10000, 'browser page session active');
+    // Let the startup heartbeat finish; heartbeat() coalesces events while one request is in flight.
+    await sleep(400);
 
     const beat = await page.evaluate(`(async () => {
       const orig = window.fetch;
@@ -321,6 +323,7 @@ test('H2 WebView2 ProcessFailed: BrowserProcessExited marks session unavailable 
     const s = await api(PORT, 'GET', '/api/backup/status', { token: token2 });
     return s.status === 200 && s.json.appReady === true && s.json.activePages >= 1;
   }, 15000, 'session ready again after reload');
+  await waitFor(() => countOccurrences(readLog(state2), 'WebView2 navigation completed:') >= 2, 10000, 'reloaded page navigation completed log');
   const log2 = readLog(state2);
   assert.match(log2, /WebView2 proces je prekinut \(RenderProcessExited/);
   assert.ok(countOccurrences(log2, 'WebView2 navigation completed:') >= 2, 'page reloaded after renderer failure');

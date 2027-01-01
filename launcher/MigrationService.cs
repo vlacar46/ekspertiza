@@ -39,14 +39,31 @@ namespace EkspertizaLauncher
         readonly int port;
         readonly Logger log;
         readonly string completedPath, pendingPath, pendingMetaPath;
+        readonly List<string> extraRoots = new List<string>();
 
         public readonly string Token;
+        public int LastLegacyMatchCount { get; private set; }
+        public int LastRootsChecked { get; private set; }
 
-        public MigrationService(string stateDirPath, int portNumber, Logger logger, string tokenOverride = null)
+        public MigrationService(string stateDirPath, int portNumber, Logger logger, string tokenOverride = null, List<string> extraMigrationRoots = null)
         {
             stateDir = Path.GetFullPath(stateDirPath);
             port = portNumber;
             log = logger;
+            if (extraMigrationRoots != null)
+            {
+                foreach (string raw in extraMigrationRoots)
+                {
+                    try
+                    {
+                        string p = (raw ?? "").Trim();
+                        if (p.Length == 0) continue;
+                        p = Path.GetFullPath(p);
+                        if (Directory.Exists(p) && !extraRoots.Contains(p)) extraRoots.Add(p);
+                    }
+                    catch (Exception e) { log.Warn("Custom migration root ignored: " + e.Message); }
+                }
+            }
             migrationDir = Path.Combine(stateDir, "migration");
             completedPath = Path.Combine(migrationDir, "completed.json");
             pendingPath = Path.Combine(migrationDir, "pending.json");
@@ -82,6 +99,111 @@ namespace EkspertizaLauncher
             {
                 try { return File.Exists(completedPath); } catch { return false; }
             }
+        }
+
+        /// <summary>First runs without legacy data write an automatic skip marker; re-check those on later starts so a later-created legacy profile or changed migration roots can still trigger migration.</summary>
+        public bool ReopenAutoSkipped()
+        {
+            try
+            {
+                if (!File.Exists(completedPath)) return false;
+                var o = MiniJson.AsObject(MiniJson.Parse(File.ReadAllText(completedPath, Encoding.UTF8)));
+                if (o == null) return false;
+                if (!MiniJson.GetBool(o, "automatic", false)) return false;
+                if (!string.Equals(MiniJson.GetString(o, "reason", ""), "no-legacy-browser-data", StringComparison.OrdinalIgnoreCase)) return false;
+                File.Delete(completedPath);
+                log.Info("Migration auto-skip re-opened to re-check legacy browser data.");
+                return true;
+            }
+            catch (Exception e) { log.Warn("Migration auto-skip re-check failed: " + e.Message); return false; }
+        }
+
+        public static List<string> FindLegacyOriginsInRoots(IEnumerable<string> roots, int port, out int rootsChecked)
+        {
+            var hits = new List<string>();
+            rootsChecked = 0;
+            string portText = port.ToString(CultureInfo.InvariantCulture);
+            string[] needles = new string[] { "127.0.0.1_" + portText, "localhost_" + portText };
+            foreach (string root in roots)
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+                    rootsChecked++;
+                    var profiles = new List<string>();
+                    if (Directory.Exists(Path.Combine(root, "IndexedDB"))) profiles.Add(root);
+                    foreach (string sub in Directory.GetDirectories(root))
+                    {
+                        try { if (Directory.Exists(Path.Combine(sub, "IndexedDB"))) profiles.Add(sub); }
+                        catch { }
+                    }
+                    foreach (string profile in profiles)
+                    {
+                        try
+                        {
+                            string idb = Path.Combine(profile, "IndexedDB");
+                            foreach (string origin in Directory.GetDirectories(idb))
+                            {
+                                string n = Path.GetFileName(origin).ToLowerInvariant();
+                                foreach (string needle in needles)
+                                {
+                                    if (n.IndexOf(needle.ToLowerInvariant(), StringComparison.Ordinal) >= 0)
+                                    {
+                                        if (!hits.Contains(origin)) hits.Add(origin);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+            }
+            return hits;
+        }
+
+        /// <summary>Checks standard and explicitly configured Chromium user-data roots for an existing local app IndexedDB origin.</summary>
+        public bool HasLegacyBrowserData()
+        {
+            LastLegacyMatchCount = 0;
+            LastRootsChecked = 0;
+            try
+            {
+                var roots = new List<string>();
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrEmpty(local))
+                {
+                    roots.Add(Path.Combine(local, "Microsoft", "Edge", "User Data"));
+                    roots.Add(Path.Combine(local, "Google", "Chrome", "User Data"));
+                    roots.Add(Path.Combine(local, "Chromium", "User Data"));
+                    roots.Add(Path.Combine(local, "BraveSoftware", "Brave-Browser", "User Data"));
+                }
+                foreach (string extra in extraRoots) if (!roots.Contains(extra)) roots.Add(extra);
+                int checkedRoots;
+                var hits = FindLegacyOriginsInRoots(roots, port, out checkedRoots);
+                LastRootsChecked = checkedRoots;
+                LastLegacyMatchCount = hits.Count;
+                return hits.Count > 0;
+            }
+            catch { }
+            return false;
+        }
+
+        public void MarkCompletedAutomatically(string reason = "no-legacy-browser-data")
+        {
+            try
+            {
+                Directory.CreateDirectory(migrationDir);
+                var o = new Dictionary<string, object>();
+                o["completedAtUtc"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+                o["skipped"] = true;
+                o["automatic"] = true;
+                o["reason"] = reason;
+                FileUtil.WriteAllTextAtomic(completedPath, MiniJson.Stringify(o) + Environment.NewLine);
+                log.Info("Migration auto-skipped: " + reason + ".");
+            }
+            catch (Exception e) { log.Warn("Migration auto-skip failed: " + e.Message); }
         }
 
         public static string GenerateToken()

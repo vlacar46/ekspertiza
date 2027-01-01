@@ -1,0 +1,471 @@
+{
+  "viewports": {
+    "1280x720@100": {
+      "vp": {
+        "w": 1280,
+        "h": 720,
+        "dpr": 1
+      },
+      "doc": {
+        "sw": 1280,
+        "cw": 1280,
+        "overflowX": "hidden"
+      },
+      "offscreen": [],
+      "clippedCells": [],
+      "clippedCount": 0,
+      "badges": [
+        {
+          "text": "-180d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-217d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-344d",
+          "sw": 38,
+          "cw": 38,
+          "clipped": false
+        },
+        {
+          "text": "-773d",
+          "sw": 37,
+          "cw": 37,
+          "clipped": false
+        }
+      ],
+      "badgeClippedCount": 0,
+      "camPill": {
+        "x": 782,
+        "y": 688,
+        "w": 136,
+        "h": 32,
+        "right": 918,
+        "bottom": 720
+      },
+      "statusText": "Podaci se čuvaju lokalno (IndexedDB) Arhiva: 12 naloga · 16 dok. Kamera: nije aktivna F1 Pomoć · F2 Sačuvaj · Ctrl+S · Ctrl+Shift+P PDF · Ctrl+E Word",
+      "statusOverflow": false,
+      "sbCount": "Arhiva: 12 naloga · 16 dok.",
+      "rowTitles": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "dashRows": 12
+    },
+    "1366x768@100": {
+      "vp": {
+        "w": 1366,
+        "h": 768,
+        "dpr": 1
+      },
+      "doc": {
+        "sw": 1366,
+        "cw": 1366,
+        "overflowX": "hidden"
+      },
+      "offscreen": [],
+      "clippedCells": [],
+      "clippedCount": 0,
+      "badges": [
+        {
+          "text": "-180d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-217d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-344d",
+          "sw": 38,
+          "cw": 38,
+          "clipped": false
+        },
+        {
+          "text": "-773d",
+          "sw": 37,
+          "cw": 37,
+          "clipped": false
+        }
+      ],
+      "badgeClippedCount": 0,
+      "camPill": {
+        "x": 868,
+        "y": 736,
+        "w": 136,
+        "h": 32,
+        "right": 1004,
+        "bottom": 768
+      },
+      "statusText": "Podaci se čuvaju lokalno (IndexedDB) Arhiva: 12 naloga · 16 dok. Kamera: nije aktivna F1 Pomoć · F2 Sačuvaj · Ctrl+S · Ctrl+Shift+P PDF · Ctrl+E Word",
+      "statusOverflow": false,
+      "sbCount": "Arhiva: 12 naloga · 16 dok.",
+      "rowTitles": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "dashRows": 12
+    },
+    "1366x768@150_effective": {
+      "vp": {
+        "w": 911,
+        "h": 512,
+        "dpr": 1.5
+      },
+      "doc": {
+        "sw": 911,
+        "cw": 911,
+        "overflowX": "hidden"
+      },
+      "offscreen": [],
+      "clippedCells": [],
+      "clippedCount": 0,
+      "badges": [
+        {
+          "text": "-180d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-217d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-344d",
+          "sw": 38,
+          "cw": 38,
+          "clipped": false
+        },
+        {
+          "text": "-773d",
+          "sw": 37,
+          "cw": 37,
+          "clipped": false
+        }
+      ],
+      "badgeClippedCount": 0,
+      "camPill": {
+        "x": 761,
+        "y": 480,
+        "w": 136,
+        "h": 32,
+        "right": 897,
+        "bottom": 512
+      },
+      "statusText": "Podaci se čuvaju lokalno (IndexedDB) Arhiva: 12 naloga · 16 dok. Kamera: nije aktivna",
+      "statusOverflow": false,
+      "sbCount": "Arhiva: 12 naloga · 16 dok.",
+      "rowTitles": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "dashRows": 12
+    },
+    "1920x1080@200_effective": {
+      "vp": {
+        "w": 960,
+        "h": 540,
+        "dpr": 2
+      },
+      "doc": {
+        "sw": 960,
+        "cw": 960,
+        "overflowX": "hidden"
+      },
+      "offscreen": [],
+      "clippedCells": [],
+      "clippedCount": 0,
+      "badges": [
+        {
+          "text": "-180d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-217d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-344d",
+          "sw": 38,
+          "cw": 38,
+          "clipped": false
+        },
+        {
+          "text": "-773d",
+          "sw": 37,
+          "cw": 37,
+          "clipped": false
+        }
+      ],
+      "badgeClippedCount": 0,
+      "camPill": {
+        "x": 464,
+        "y": 508,
+        "w": 136,
+        "h": 32,
+        "right": 599,
+        "bottom": 540
+      },
+      "statusText": "Podaci se čuvaju lokalno (IndexedDB) Arhiva: 12 naloga · 16 dok. Kamera: nije aktivna F1 Pomoć · F2 Sačuvaj · Ctrl+S · Ctrl+Shift+P PDF · Ctrl+E Word",
+      "statusOverflow": false,
+      "sbCount": "Arhiva: 12 naloga · 16 dok.",
+      "rowTitles": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "dashRows": 12
+    },
+    "1280x720@125_effective": {
+      "vp": {
+        "w": 1024,
+        "h": 576,
+        "dpr": 1.25
+      },
+      "doc": {
+        "sw": 1024,
+        "cw": 1024,
+        "overflowX": "hidden"
+      },
+      "offscreen": [],
+      "clippedCells": [],
+      "clippedCount": 0,
+      "badges": [
+        {
+          "text": "-180d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-217d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-344d",
+          "sw": 38,
+          "cw": 38,
+          "clipped": false
+        },
+        {
+          "text": "-773d",
+          "sw": 37,
+          "cw": 37,
+          "clipped": false
+        }
+      ],
+      "badgeClippedCount": 0,
+      "camPill": {
+        "x": 526,
+        "y": 544,
+        "w": 136,
+        "h": 32,
+        "right": 662,
+        "bottom": 576
+      },
+      "statusText": "Podaci se čuvaju lokalno (IndexedDB) Arhiva: 12 naloga · 16 dok. Kamera: nije aktivna F1 Pomoć · F2 Sačuvaj · Ctrl+S · Ctrl+Shift+P PDF · Ctrl+E Word",
+      "statusOverflow": false,
+      "sbCount": "Arhiva: 12 naloga · 16 dok.",
+      "rowTitles": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "dashRows": 12
+    },
+    "1920x1080@100": {
+      "vp": {
+        "w": 1920,
+        "h": 1080,
+        "dpr": 1
+      },
+      "doc": {
+        "sw": 1920,
+        "cw": 1920,
+        "overflowX": "hidden"
+      },
+      "offscreen": [],
+      "clippedCells": [],
+      "clippedCount": 0,
+      "badges": [
+        {
+          "text": "-180d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-217d",
+          "sw": 36,
+          "cw": 36,
+          "clipped": false
+        },
+        {
+          "text": "-344d",
+          "sw": 38,
+          "cw": 38,
+          "clipped": false
+        },
+        {
+          "text": "-773d",
+          "sw": 37,
+          "cw": 37,
+          "clipped": false
+        }
+      ],
+      "badgeClippedCount": 0,
+      "camPill": {
+        "x": 1422,
+        "y": 1048,
+        "w": 136,
+        "h": 32,
+        "right": 1558,
+        "bottom": 1080
+      },
+      "statusText": "Podaci se čuvaju lokalno (IndexedDB) Arhiva: 12 naloga · 16 dok. Kamera: nije aktivna F1 Pomoć · F2 Sačuvaj · Ctrl+S · Ctrl+Shift+P PDF · Ctrl+E Word",
+      "statusOverflow": false,
+      "sbCount": "Arhiva: 12 naloga · 16 dok.",
+      "rowTitles": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "dashRows": 12
+    }
+  },
+  "accessibility": {},
+  "contrast": {
+    "accents": {
+      "plava": {
+        "lightHover": 7.49,
+        "lightNormal": 5.81,
+        "lightHoverColor": "#124ac4",
+        "lightText": "#fff",
+        "darkHover": 4.51,
+        "darkNormal": 3.72,
+        "darkHoverColor": "#366fed",
+        "darkText": "#fff"
+      },
+      "indigo": {
+        "lightHover": 10.83,
+        "lightNormal": 8.9,
+        "lightHoverColor": "#1215c5",
+        "lightText": "#fff",
+        "darkHover": 5.09,
+        "darkNormal": 3.42,
+        "darkHoverColor": "#575af0",
+        "darkText": "#fff"
+      },
+      "ljubicasta": {
+        "lightHover": 8.22,
+        "lightNormal": 6.4,
+        "lightHoverColor": "#6f14c2",
+        "lightText": "#fff",
+        "darkHover": 4.85,
+        "darkNormal": 3.98,
+        "darkHoverColor": "#9a41eb",
+        "darkText": "#fff"
+      },
+      "roze": {
+        "lightHover": 5.83,
+        "lightNormal": 4.35,
+        "lightHoverColor": "#c2146a",
+        "lightText": "#fff",
+        "darkHover": 4.59,
+        "darkNormal": 2.8,
+        "darkHoverColor": "#e0177a",
+        "darkText": "#fff"
+      },
+      "crvena": {
+        "lightHover": 6.07,
+        "lightNormal": 4.52,
+        "lightHoverColor": "#c51111",
+        "lightText": "#fff",
+        "darkHover": 5.59,
+        "darkNormal": 6.53,
+        "darkHoverColor": "#f05252",
+        "darkText": "#0b0d10"
+      },
+      "narandzasta": {
+        "lightHover": 7.4,
+        "lightNormal": 6.44,
+        "lightHoverColor": "#f67f2c",
+        "lightText": "#0b0d10",
+        "darkHover": 7.4,
+        "darkNormal": 8.26,
+        "darkHoverColor": "#f67f2c",
+        "darkText": "#0b0d10"
+      },
+      "zelena": {
+        "lightHover": 8.25,
+        "lightNormal": 5.9,
+        "lightHoverColor": "#1ac258",
+        "lightText": "#0b0d10",
+        "darkHover": 11.77,
+        "darkNormal": 12.32,
+        "darkHoverColor": "#3ee57b",
+        "darkText": "#0b0d10"
+      },
+      "tirkizna": {
+        "lightHover": 5.61,
+        "lightNormal": 3.68,
+        "lightHoverColor": "#06718b",
+        "lightText": "#fff",
+        "darkHover": 10.53,
+        "darkNormal": 11.14,
+        "darkHoverColor": "#2dcff6",
+        "darkText": "#0b0d10"
+      }
+    },
+    "css": {
+      "lightAh": "#124ac4",
+      "lightOa": "#fff",
+      "oaOnAh": 7.49
+    }
+  },
+  "labels": {
+    "pvNew": "Novi prodavci (jedan po liniji)",
+    "pvQ": "Pretraži listu prodavaca",
+    "dq": "Pretraga radnih naloga",
+    "tH": "Sati",
+    "tM": "Minuti",
+    "tS": "Sekunde",
+    "timeGroup": "group/Vreme trajanja (sati, minuti, sekunde)",
+    "radioRole": "radiogroup",
+    "radioLabelledby": "odlukaLabel",
+    "radioLabelText": "Odluka",
+    "sname": {
+      "ariaLabel": "Ime i prezime servisera",
+      "placeholder": "Ime i prezime servisera"
+    }
+  },
+  "pageExceptions": []
+}

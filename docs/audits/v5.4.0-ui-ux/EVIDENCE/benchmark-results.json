@@ -1,0 +1,3115 @@
+{
+  "schema": "ekspertiza-phase0-bench@1",
+  "startedAt": "2027-01-01T03:03:45.421Z",
+  "finishedAt": "2027-01-01T03:04:29.644Z",
+  "environment": {
+    "machine": {
+      "platform": "win32",
+      "arch": "x64",
+      "machine": "x86_64",
+      "release": "10.0.26300",
+      "version": "Windows 11 Pro",
+      "type": "Windows_NT",
+      "cpuModel": "Intel(R) Core(TM) i5-8500T CPU @ 2.10GHz",
+      "cpuSpeedMHz": 2112,
+      "cpuCoresLogical": 6,
+      "totalMemBytes": 16966090752,
+      "freeMemBytesAtStart": 2992480256,
+      "node": "v26.15.0",
+      "v8": "14.6.202.34-node.58",
+      "hostTimezone": "Europe/Budapest",
+      "hostLocale": "en-US",
+      "freeMemBytesAtEnd": 3124707328
+    },
+    "browser": {
+      "product": "Edg/159.0.4402.78",
+      "revision": "@61046c966d521af1a09faa023fb22cbcbb7fe70e",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+      "jsVersion": "15.9.17.7",
+      "protocolVersion": "1.3",
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "launchArgs": [
+        "--headless=new",
+        "--remote-debugging-port=55384",
+        "--remote-allow-origins=*",
+        "--user-data-dir=C:\\Users\\Mihic\\AppData\\Local\\Temp\\ekspertiza-p0-browser-S8i4Pn",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-sync",
+        "--disable-extensions",
+        "--disable-features=Translate,MediaRouter,OptimizationHints,msEdgeTranslate,msEdgeSidebarV2",
+        "--metrics-recording-only",
+        "--mute-audio",
+        "--window-size=1366,900",
+        "--force-device-scale-factor=1",
+        "--enable-precise-memory-info",
+        "--js-flags=--expose-gc",
+        "--disable-popup-blocking",
+        "about:blank"
+      ],
+      "page": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+        "platform": "Win32",
+        "language": "en-US",
+        "timezone": "Europe/Budapest",
+        "hardwareConcurrency": 6,
+        "deviceMemoryGB": 16,
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600
+        },
+        "devicePixelRatio": 1,
+        "locationOrigin": "http://127.0.0.1:55383"
+      }
+    },
+    "server": {
+      "type": "tests/support/server.mjs local static HTTP (Node built-in)",
+      "url": "http://127.0.0.1:55383/"
+    }
+  },
+  "config": {
+    "datasets": [
+      "small",
+      "1000",
+      "10000"
+    ],
+    "repeats": 1,
+    "coldRepeats": 1,
+    "warmups": 0,
+    "warmStartupWarmups": 0,
+    "startupTimeoutMs": 60000,
+    "scenarioTimeoutMs": 180000,
+    "onlyScenarios": [
+      "dashboard-render",
+      "dashboard-search",
+      "dashboard-filter",
+      "history-all",
+      "history-customer-search",
+      "save-order",
+      "statistics",
+      "doc-docx",
+      "doc-pdf",
+      "batch-vector-pdf"
+    ],
+    "quick": false,
+    "p95Method": "nearest-rank on sorted samples: index ceil(0.95*n)-1",
+    "measurementClock": "performance.now() inside app iframe (ms); startup probe timestamps in iframe timeline",
+    "fixtureSeeding": "excluded (TestHost.seed before mount); fixture seeding also runs before each cold sample",
+    "warmDefinition": "same browser profile after service worker ready and excluded warm-up reload(s)"
+  },
+  "fixtures": {
+    "generatedBy": "tests/fixtures/generate-fixtures.mjs",
+    "deterministic": true,
+    "seed": 20261223,
+    "referenceIso": "2026-12-23T09:00:00.000Z",
+    "productionDataUsed": false,
+    "datasets": [
+      {
+        "kind": "small",
+        "file": "dataset-small.json",
+        "orders": 12,
+        "bytes": 25527,
+        "sha256": "6e8d671177314be6933dc006fbb4ce0505cb928f2a573ccc70db5d588b779d66",
+        "documents": 16,
+        "customers": 8,
+        "models": 20,
+        "photos": 2
+      },
+      {
+        "kind": "1000",
+        "file": "dataset-1000.json",
+        "orders": 1000,
+        "bytes": 1747370,
+        "sha256": "2115e081e267e479c5c450a14b5ea2f26bf30e636e1a7523d8b6b2338d77d9d5",
+        "documents": 1147,
+        "customers": 348,
+        "models": 20,
+        "photos": 12
+      },
+      {
+        "kind": "10000",
+        "file": "dataset-10000.json",
+        "orders": 10000,
+        "bytes": 17869837,
+        "sha256": "57013ffbd490fa92bf33d747d9ac1852659fafa9d753bdcb5b98e2e78cdccf54",
+        "documents": 11856,
+        "customers": 3408,
+        "models": 20,
+        "photos": 12
+      },
+      {
+        "kind": "6000",
+        "file": "dataset-6000.json",
+        "orders": 6000,
+        "bytes": 10652835,
+        "sha256": "97b424d69c1f863e1fa30401f4c7e7dd72f57b24fe5e7d888e3cf52f41828a07",
+        "documents": 7048,
+        "customers": 2048,
+        "models": 20,
+        "photos": 12
+      }
+    ]
+  },
+  "measurements": [
+    {
+      "scenario": "startup",
+      "dataset": "small",
+      "mode": "cold",
+      "description": "Hladan start: novi browser proces + prazan privremeni profil + prazan HTTP keš + bez service worker-a; prvo učitavanje aplikacije u iframe-u benchmark stranice. Vreme od navigation start iframe-a do spremnosti (performance.now() unutar iframe-a, CDP probe).",
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "firstDashboardAt": 218.20000000298023,
+            "readyAt": 377.20000000298023,
+            "loadEventAt": 366.20000000298023
+          },
+          "extra": {
+            "source": "cdp-probe",
+            "readyStateAtFirstDashboard": "interactive",
+            "readyStateAtReady": "complete",
+            "loadEventAt": 366.20000000298023,
+            "swController": null,
+            "helperLongTaskSupported": true,
+            "helperGcAvailable": true,
+            "helperMemoryAvailable": true,
+            "freshProfile": true
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 3,
+            "totalMs": 214,
+            "maxMs": 76
+          }
+        }
+      ],
+      "metrics": {
+        "firstDashboardAt": {
+          "count": 1,
+          "samples": [
+            218.20000000298023
+          ],
+          "median": 218.20000000298023,
+          "p95": 218.20000000298023,
+          "min": 218.20000000298023,
+          "max": 218.20000000298023,
+          "mean": 218.20000000298023
+        },
+        "readyAt": {
+          "count": 1,
+          "samples": [
+            377.20000000298023
+          ],
+          "median": 377.20000000298023,
+          "p95": 377.20000000298023,
+          "min": 377.20000000298023,
+          "max": 377.20000000298023,
+          "mean": 377.20000000298023
+        },
+        "loadEventAt": {
+          "count": 1,
+          "samples": [
+            366.20000000298023
+          ],
+          "median": 366.20000000298023,
+          "p95": 366.20000000298023,
+          "min": 366.20000000298023,
+          "max": 366.20000000298023,
+          "mean": 366.20000000298023
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          3
+        ],
+        "totalsMs": [
+          214
+        ],
+        "maxMs": [
+          76
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 76
+      },
+      "context": {
+        "source": "cdp-probe",
+        "readyStateAtFirstDashboard": "interactive",
+        "readyStateAtReady": "complete",
+        "loadEventAt": 366.20000000298023,
+        "swController": null,
+        "helperLongTaskSupported": true,
+        "helperGcAvailable": true,
+        "helperMemoryAvailable": true,
+        "freshProfile": true
+      }
+    },
+    {
+      "scenario": "startup",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Topao start: reload aplikacije u istom browser profilu posle zagrevanja (HTTP keš i service worker aktivni). Vreme od navigation start novog dokumenta do spremnosti (performance.now() unutar iframe-a, CDP probe).",
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "firstDashboardAt": 327.5,
+            "readyAt": 354.5,
+            "loadEventAt": 438.5
+          },
+          "extra": {
+            "source": "cdp-probe",
+            "readyStateAtFirstDashboard": "interactive",
+            "readyStateAtReady": "interactive",
+            "loadEventAt": 438.5,
+            "swController": true,
+            "helperLongTaskSupported": true,
+            "helperGcAvailable": true,
+            "helperMemoryAvailable": true,
+            "freshProfile": false,
+            "note": "isti browser profil, HTTP keš i SW aktivni posle zagrevanja"
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          }
+        }
+      ],
+      "metrics": {
+        "firstDashboardAt": {
+          "count": 1,
+          "samples": [
+            327.5
+          ],
+          "median": 327.5,
+          "p95": 327.5,
+          "min": 327.5,
+          "max": 327.5,
+          "mean": 327.5
+        },
+        "readyAt": {
+          "count": 1,
+          "samples": [
+            354.5
+          ],
+          "median": 354.5,
+          "p95": 354.5,
+          "min": 354.5,
+          "max": 354.5,
+          "mean": 354.5
+        },
+        "loadEventAt": {
+          "count": 1,
+          "samples": [
+            438.5
+          ],
+          "median": 438.5,
+          "p95": 438.5,
+          "min": 438.5,
+          "max": 438.5,
+          "mean": 438.5
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "source": "cdp-probe",
+        "readyStateAtFirstDashboard": "interactive",
+        "readyStateAtReady": "interactive",
+        "loadEventAt": 438.5,
+        "swController": true,
+        "helperLongTaskSupported": true,
+        "helperGcAvailable": true,
+        "helperMemoryAvailable": true,
+        "freshProfile": false,
+        "note": "isti browser profil, HTTP keš i SW aktivni posle zagrevanja"
+      }
+    },
+    {
+      "scenario": "dashboard-render",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "renderDash() na učitanom malom/velikom fiksturu (podrazumevani prikaz, svih 200 redova koliko staje u DOM); renderMs = sinhroni JS + DOM izgradnja, toFrameMs = do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:03:47.993Z",
+      "prep": {
+        "rows": 12,
+        "orders": 12,
+        "domOrders": 12
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "renderMs": 3.7000000029802322,
+            "toFrameMs": 3.9000000059604645
+          },
+          "extra": {
+            "rows": 12,
+            "orders": 12,
+            "domOrders": 12,
+            "domDividers": 2,
+            "bentoButtons": 4
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "renderMs": {
+          "count": 1,
+          "samples": [
+            3.7000000029802322
+          ],
+          "median": 3.7000000029802322,
+          "p95": 3.7000000029802322,
+          "min": 3.7000000029802322,
+          "max": 3.7000000029802322,
+          "mean": 3.7000000029802322
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            3.9000000059604645
+          ],
+          "median": 3.9000000059604645,
+          "p95": 3.9000000059604645,
+          "min": 3.9000000059604645,
+          "max": 3.9000000059604645,
+          "mean": 3.9000000059604645
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "rows": 12,
+          "orders": 12,
+          "domOrders": 12,
+          "domDividers": 2,
+          "bentoButtons": 4
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "dashboard-search",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Pretraga na početnom ekranu (#dq input, upit \"exide\"): inputToFrameMs obuhvata ugrađeni debounce od 150 ms + renderDash + sledeći rAF.",
+      "startedAt": "2027-01-01T03:03:48.413Z",
+      "prep": {
+        "rows": 12,
+        "orders": 12,
+        "domOrders": 12
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "inputToFrameMs": 153.20000000298023
+          },
+          "extra": {
+            "query": "exide",
+            "rows": 4,
+            "domOrders": 4
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "inputToFrameMs": {
+          "count": 1,
+          "samples": [
+            153.20000000298023
+          ],
+          "median": 153.20000000298023,
+          "p95": 153.20000000298023,
+          "min": 153.20000000298023,
+          "max": 153.20000000298023,
+          "mean": 153.20000000298023
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "query": "exide",
+          "rows": 4,
+          "domOrders": 4
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "dashboard-filter",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Klik na filter \"Otvoreni\" u #dFilters: sinhroni click handler (renderDash) i vreme do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:03:49.069Z",
+      "prep": {
+        "rows": 12,
+        "orders": 12,
+        "domOrders": 12
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 4.5,
+            "toFrameMs": 5.9000000059604645
+          },
+          "extra": {
+            "filter": "open",
+            "rows": 4,
+            "domOrders": 4
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            4.5
+          ],
+          "median": 4.5,
+          "p95": 4.5,
+          "min": 4.5,
+          "max": 4.5,
+          "mean": 4.5
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            5.9000000059604645
+          ],
+          "median": 5.9000000059604645,
+          "p95": 5.9000000059604645,
+          "min": 5.9000000059604645,
+          "max": 5.9000000059604645,
+          "mean": 5.9000000059604645
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "filter": "open",
+          "rows": 4,
+          "domOrders": 4
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "history-all",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Otvaranje dijaloga Dokumenti (#bHist) i histRender bez upita (do 60 grupa naloga).",
+      "startedAt": "2027-01-01T03:03:49.532Z",
+      "prep": {
+        "histDocs": 16
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 52.5,
+            "toFrameMs": 52.8999999910593
+          },
+          "extra": {
+            "countText": "Pronađeno: 10 naloga, 16 dok. (ukupno u arhivi: 16)",
+            "groups": 10,
+            "docRows": 16,
+            "totalDocs": 16
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 1,
+            "totalMs": 52,
+            "maxMs": 52,
+            "entries": [
+              {
+                "startTime": 498.5,
+                "duration": 52
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            52.5
+          ],
+          "median": 52.5,
+          "p95": 52.5,
+          "min": 52.5,
+          "max": 52.5,
+          "mean": 52.5
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            52.8999999910593
+          ],
+          "median": 52.8999999910593,
+          "p95": 52.8999999910593,
+          "min": 52.8999999910593,
+          "max": 52.8999999910593,
+          "mean": 52.8999999910593
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          1
+        ],
+        "totalsMs": [
+          52
+        ],
+        "maxMs": [
+          52
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 52
+      },
+      "context": {
+        "extra": {
+          "countText": "Pronađeno: 10 naloga, 16 dok. (ukupno u arhivi: 16)",
+          "groups": 10,
+          "docRows": 16,
+          "totalDocs": 16
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "history-customer-search",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Pretraga istorije za kupca MARKO TESTIĆ (#hq input -> histRender), filtriranje i grupisanje svih snapshot-ova.",
+      "startedAt": "2027-01-01T03:03:50.119Z",
+      "prep": {
+        "histDocs": 16
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "inputHandlerMs": 1.2999999970197678,
+            "toFrameMs": 4.600000008940697
+          },
+          "extra": {
+            "query": "MARKO TESTIĆ",
+            "countText": "Pronađeno: 2 naloga, 3 dok. (ukupno u arhivi: 16)",
+            "groups": 2,
+            "docRows": 3
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "inputHandlerMs": {
+          "count": 1,
+          "samples": [
+            1.2999999970197678
+          ],
+          "median": 1.2999999970197678,
+          "p95": 1.2999999970197678,
+          "min": 1.2999999970197678,
+          "max": 1.2999999970197678,
+          "mean": 1.2999999970197678
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            4.600000008940697
+          ],
+          "median": 4.600000008940697,
+          "p95": 4.600000008940697,
+          "min": 4.600000008940697,
+          "max": 4.600000008940697,
+          "mean": 4.600000008940697
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "query": "MARKO TESTIĆ",
+          "countText": "Pronađeno: 2 naloga, 3 dok. (ukupno u arhivi: 16)",
+          "groups": 2,
+          "docRows": 3
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "save-order",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Novi radni nalog (bNalSave -> saveNalog): handlerMs = sinhroni save + renderDash + otvaranje chooser dijaloga; persistMs = od klika do trenutka kada je novi zadnji_br vidljiv u IndexedDB (write lanac je serijski, pa je prethodni upis nalozi završen).",
+      "startedAt": "2027-01-01T03:03:50.641Z",
+      "prep": {
+        "orders": 12,
+        "histDocs": 16
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "handlerMs": 29.299999997019768,
+            "persistMs": 41.79999999701977
+          },
+          "extra": {
+            "broj": "1-27",
+            "view": "dash",
+            "rows": 13,
+            "dialogOpen": true,
+            "expectedZadnji": 1,
+            "persistedZadnji": 1,
+            "pollAttempts": 2,
+            "toast": "Nalog 1-27 je sačuvan."
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 1,
+            "totalMs": 65,
+            "maxMs": 65,
+            "entries": [
+              {
+                "startTime": 472.20000000298023,
+                "duration": 65
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "handlerMs": {
+          "count": 1,
+          "samples": [
+            29.299999997019768
+          ],
+          "median": 29.299999997019768,
+          "p95": 29.299999997019768,
+          "min": 29.299999997019768,
+          "max": 29.299999997019768,
+          "mean": 29.299999997019768
+        },
+        "persistMs": {
+          "count": 1,
+          "samples": [
+            41.79999999701977
+          ],
+          "median": 41.79999999701977,
+          "p95": 41.79999999701977,
+          "min": 41.79999999701977,
+          "max": 41.79999999701977,
+          "mean": 41.79999999701977
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          1
+        ],
+        "totalsMs": [
+          65
+        ],
+        "maxMs": [
+          65
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 65
+      },
+      "context": {
+        "extra": {
+          "broj": "1-27",
+          "view": "dash",
+          "rows": 13,
+          "dialogOpen": true,
+          "expectedZadnji": 1,
+          "persistedZadnji": 1,
+          "pollAttempts": 2,
+          "toast": "Nalog 1-27 je sačuvan."
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "statistics",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Klik na Statistika (#bStat -> statRender + showModal): sinhroni handler i vreme do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:03:51.215Z",
+      "prep": {
+        "rows": 12,
+        "orders": 12,
+        "domOrders": 12
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 21.19999998807907,
+            "toFrameMs": 21.599999994039536
+          },
+          "extra": {
+            "sections": 6,
+            "kpiCards": 3,
+            "innerTextLength": 615,
+            "summary": "9 ukupno 0 ovaj mesec 22% opravdanih (2)"
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            21.19999998807907
+          ],
+          "median": 21.19999998807907,
+          "p95": 21.19999998807907,
+          "min": 21.19999998807907,
+          "max": 21.19999998807907,
+          "mean": 21.19999998807907
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            21.599999994039536
+          ],
+          "median": 21.599999994039536,
+          "p95": 21.599999994039536,
+          "min": 21.599999994039536,
+          "max": 21.599999994039536,
+          "mean": 21.599999994039536
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "sections": 6,
+          "kpiCards": 3,
+          "innerTextLength": 615,
+          "summary": "9 ukupno 0 ovaj mesec 22% opravdanih (2)"
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "doc-docx",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Izrada Word dokumenta za EKSPERTIZA 1-24 (exportDoc(\"docx\", true)): GeneratorDOCX + docx.Packer.toBlob; saveAs je presreten (download nije meren).",
+      "startedAt": "2027-01-01T03:03:51.717Z",
+      "prep": {
+        "view": "form",
+        "doc": "EKSPERTIZA",
+        "broj": "1-24",
+        "model": "VARTA TEST P0 60",
+        "photos": 0
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "ms": 342.6000000089407
+          },
+          "extra": {
+            "ok": true,
+            "doc": "EKSPERTIZA",
+            "broj": "1-24",
+            "saved": {
+              "name": "Ekspertiza(1-24)-MARKO TESTIĆ.docx",
+              "size": 167370,
+              "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            },
+            "toast": "PDF je napravljen."
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "ms": {
+          "count": 1,
+          "samples": [
+            342.6000000089407
+          ],
+          "median": 342.6000000089407,
+          "p95": 342.6000000089407,
+          "min": 342.6000000089407,
+          "max": 342.6000000089407,
+          "mean": 342.6000000089407
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "ok": true,
+          "doc": "EKSPERTIZA",
+          "broj": "1-24",
+          "saved": {
+            "name": "Ekspertiza(1-24)-MARKO TESTIĆ.docx",
+            "size": 167370,
+            "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          },
+          "toast": "PDF je napravljen."
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "doc-pdf",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Izrada PDF štampe za EKSPERTIZA 1-24 (exportDoc(\"pdf\", true)): GeneratorPDF.render u skrivenom iframe-u; print() je presreten; uključuje ugrađeno čekanje od 50 ms u render().",
+      "startedAt": "2027-01-01T03:03:52.585Z",
+      "prep": {
+        "view": "form",
+        "doc": "EKSPERTIZA",
+        "broj": "1-24",
+        "model": "VARTA TEST P0 60",
+        "photos": 0
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "ms": 83
+          },
+          "extra": {
+            "ok": true,
+            "printCalls": 1,
+            "printHtmlChars": 223304,
+            "doc": "EKSPERTIZA",
+            "broj": "1-24",
+            "toast": "PDF je napravljen."
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "ms": {
+          "count": 1,
+          "samples": [
+            83
+          ],
+          "median": 83,
+          "p95": 83,
+          "min": 83,
+          "max": 83,
+          "mean": 83
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "ok": true,
+          "printCalls": 1,
+          "printHtmlChars": 223304,
+          "doc": "EKSPERTIZA",
+          "broj": "1-24",
+          "toast": "PDF je napravljen."
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "batch-vector-pdf",
+      "dataset": "small",
+      "mode": "warm",
+      "description": "Batch izvoz vektorskih PDF-ova (PA.start, ZIP fallback bez showDirectoryPicker): svi izabrani dokumenti malog fikstura; saveBlob je presreten (download nije meren); ZIP se ipak izgradi.",
+      "startedAt": "2027-01-01T03:03:53.798Z",
+      "prep": {
+        "selected": 14,
+        "types": [
+          "EKSPERTIZA",
+          "REVERS",
+          "SERVISNI IZVEŠTAJ",
+          "OPRAVDANA"
+        ],
+        "first": "1-24 EKSPERTIZA"
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "ms": 2618.2999999970198
+          },
+          "extra": {
+            "selected": 14,
+            "ok": 14,
+            "failed": 0,
+            "status": "Sačuvano PDF fajlova: 14 od 14 (ZIP je preuzet).",
+            "progress": "Izvoz je završen.",
+            "zip": {
+              "name": "PDF-izvoz-2027-01-01.zip",
+              "size": 2850591,
+              "type": "application/zip"
+            }
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "ms": {
+          "count": 1,
+          "samples": [
+            2618.2999999970198
+          ],
+          "median": 2618.2999999970198,
+          "p95": 2618.2999999970198,
+          "min": 2618.2999999970198,
+          "max": 2618.2999999970198,
+          "mean": 2618.2999999970198
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "selected": 14,
+          "ok": 14,
+          "failed": 0,
+          "status": "Sačuvano PDF fajlova: 14 od 14 (ZIP je preuzet).",
+          "progress": "Izvoz je završen.",
+          "zip": {
+            "name": "PDF-izvoz-2027-01-01.zip",
+            "size": 2850591,
+            "type": "application/zip"
+          }
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "startup",
+      "dataset": "1000",
+      "mode": "cold",
+      "description": "Hladan start: novi browser proces + prazan privremeni profil + prazan HTTP keš + bez service worker-a; prvo učitavanje aplikacije u iframe-u benchmark stranice. Vreme od navigation start iframe-a do spremnosti (performance.now() unutar iframe-a, CDP probe).",
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "firstDashboardAt": 462.80000001192093,
+            "readyAt": 615.4000000059605,
+            "loadEventAt": 291
+          },
+          "extra": {
+            "source": "cdp-probe",
+            "readyStateAtFirstDashboard": "complete",
+            "readyStateAtReady": "complete",
+            "loadEventAt": 291,
+            "swController": null,
+            "helperLongTaskSupported": true,
+            "helperGcAvailable": true,
+            "helperMemoryAvailable": true,
+            "freshProfile": true
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 3,
+            "totalMs": 305,
+            "maxMs": 173
+          }
+        }
+      ],
+      "metrics": {
+        "firstDashboardAt": {
+          "count": 1,
+          "samples": [
+            462.80000001192093
+          ],
+          "median": 462.80000001192093,
+          "p95": 462.80000001192093,
+          "min": 462.80000001192093,
+          "max": 462.80000001192093,
+          "mean": 462.80000001192093
+        },
+        "readyAt": {
+          "count": 1,
+          "samples": [
+            615.4000000059605
+          ],
+          "median": 615.4000000059605,
+          "p95": 615.4000000059605,
+          "min": 615.4000000059605,
+          "max": 615.4000000059605,
+          "mean": 615.4000000059605
+        },
+        "loadEventAt": {
+          "count": 1,
+          "samples": [
+            291
+          ],
+          "median": 291,
+          "p95": 291,
+          "min": 291,
+          "max": 291,
+          "mean": 291
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          3
+        ],
+        "totalsMs": [
+          305
+        ],
+        "maxMs": [
+          173
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 173
+      },
+      "context": {
+        "source": "cdp-probe",
+        "readyStateAtFirstDashboard": "complete",
+        "readyStateAtReady": "complete",
+        "loadEventAt": 291,
+        "swController": null,
+        "helperLongTaskSupported": true,
+        "helperGcAvailable": true,
+        "helperMemoryAvailable": true,
+        "freshProfile": true
+      }
+    },
+    {
+      "scenario": "startup",
+      "dataset": "1000",
+      "mode": "warm",
+      "description": "Topao start: reload aplikacije u istom browser profilu posle zagrevanja (HTTP keš i service worker aktivni). Vreme od navigation start novog dokumenta do spremnosti (performance.now() unutar iframe-a, CDP probe).",
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "firstDashboardAt": 358.09999999403954,
+            "readyAt": 454.29999999701977,
+            "loadEventAt": 257.59999999403954
+          },
+          "extra": {
+            "source": "cdp-probe",
+            "readyStateAtFirstDashboard": "complete",
+            "readyStateAtReady": "complete",
+            "loadEventAt": 257.59999999403954,
+            "swController": true,
+            "helperLongTaskSupported": true,
+            "helperGcAvailable": true,
+            "helperMemoryAvailable": true,
+            "freshProfile": false,
+            "note": "isti browser profil, HTTP keš i SW aktivni posle zagrevanja"
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 3,
+            "totalMs": 220,
+            "maxMs": 102
+          }
+        }
+      ],
+      "metrics": {
+        "firstDashboardAt": {
+          "count": 1,
+          "samples": [
+            358.09999999403954
+          ],
+          "median": 358.09999999403954,
+          "p95": 358.09999999403954,
+          "min": 358.09999999403954,
+          "max": 358.09999999403954,
+          "mean": 358.09999999403954
+        },
+        "readyAt": {
+          "count": 1,
+          "samples": [
+            454.29999999701977
+          ],
+          "median": 454.29999999701977,
+          "p95": 454.29999999701977,
+          "min": 454.29999999701977,
+          "max": 454.29999999701977,
+          "mean": 454.29999999701977
+        },
+        "loadEventAt": {
+          "count": 1,
+          "samples": [
+            257.59999999403954
+          ],
+          "median": 257.59999999403954,
+          "p95": 257.59999999403954,
+          "min": 257.59999999403954,
+          "max": 257.59999999403954,
+          "mean": 257.59999999403954
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          3
+        ],
+        "totalsMs": [
+          220
+        ],
+        "maxMs": [
+          102
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 102
+      },
+      "context": {
+        "source": "cdp-probe",
+        "readyStateAtFirstDashboard": "complete",
+        "readyStateAtReady": "complete",
+        "loadEventAt": 257.59999999403954,
+        "swController": true,
+        "helperLongTaskSupported": true,
+        "helperGcAvailable": true,
+        "helperMemoryAvailable": true,
+        "freshProfile": false,
+        "note": "isti browser profil, HTTP keš i SW aktivni posle zagrevanja"
+      }
+    },
+    {
+      "scenario": "dashboard-render",
+      "dataset": "1000",
+      "mode": "warm",
+      "description": "renderDash() na učitanom malom/velikom fiksturu (podrazumevani prikaz, svih 200 redova koliko staje u DOM); renderMs = sinhroni JS + DOM izgradnja, toFrameMs = do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:04:01.316Z",
+      "prep": {
+        "rows": 1000,
+        "orders": 1000,
+        "domOrders": 200
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "renderMs": 47.79999999701977,
+            "toFrameMs": 48.1000000089407
+          },
+          "extra": {
+            "rows": 1000,
+            "orders": 1000,
+            "domOrders": 200,
+            "domDividers": 1,
+            "bentoButtons": 4
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "renderMs": {
+          "count": 1,
+          "samples": [
+            47.79999999701977
+          ],
+          "median": 47.79999999701977,
+          "p95": 47.79999999701977,
+          "min": 47.79999999701977,
+          "max": 47.79999999701977,
+          "mean": 47.79999999701977
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            48.1000000089407
+          ],
+          "median": 48.1000000089407,
+          "p95": 48.1000000089407,
+          "min": 48.1000000089407,
+          "max": 48.1000000089407,
+          "mean": 48.1000000089407
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "rows": 1000,
+          "orders": 1000,
+          "domOrders": 200,
+          "domDividers": 1,
+          "bentoButtons": 4
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "dashboard-search",
+      "dataset": "1000",
+      "mode": "warm",
+      "description": "Pretraga na početnom ekranu (#dq input, upit \"exide\"): inputToFrameMs obuhvata ugrađeni debounce od 150 ms + renderDash + sledeći rAF.",
+      "startedAt": "2027-01-01T03:04:02.066Z",
+      "prep": {
+        "rows": 1000,
+        "orders": 1000,
+        "domOrders": 200
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "inputToFrameMs": 184.09999999403954
+          },
+          "extra": {
+            "query": "exide",
+            "rows": 214,
+            "domOrders": 200
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0,
+            "entries": []
+          }
+        }
+      ],
+      "metrics": {
+        "inputToFrameMs": {
+          "count": 1,
+          "samples": [
+            184.09999999403954
+          ],
+          "median": 184.09999999403954,
+          "p95": 184.09999999403954,
+          "min": 184.09999999403954,
+          "max": 184.09999999403954,
+          "mean": 184.09999999403954
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          0
+        ],
+        "totalsMs": [
+          0
+        ],
+        "maxMs": [
+          0
+        ],
+        "samplesWithLongTasks": 0,
+        "overallMaxMs": 0
+      },
+      "context": {
+        "extra": {
+          "query": "exide",
+          "rows": 214,
+          "domOrders": 200
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "dashboard-filter",
+      "dataset": "1000",
+      "mode": "warm",
+      "description": "Klik na filter \"Otvoreni\" u #dFilters: sinhroni click handler (renderDash) i vreme do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:04:03.009Z",
+      "prep": {
+        "rows": 1000,
+        "orders": 1000,
+        "domOrders": 200
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 90.5,
+            "toFrameMs": 124
+          },
+          "extra": {
+            "filter": "open",
+            "rows": 419,
+            "domOrders": 200
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 2,
+            "totalMs": 174,
+            "maxMs": 118,
+            "entries": [
+              {
+                "startTime": 622.5999999940395,
+                "duration": 118
+              },
+              {
+                "startTime": 741.5,
+                "duration": 56
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            90.5
+          ],
+          "median": 90.5,
+          "p95": 90.5,
+          "min": 90.5,
+          "max": 90.5,
+          "mean": 90.5
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            124
+          ],
+          "median": 124,
+          "p95": 124,
+          "min": 124,
+          "max": 124,
+          "mean": 124
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          2
+        ],
+        "totalsMs": [
+          174
+        ],
+        "maxMs": [
+          118
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 118
+      },
+      "context": {
+        "extra": {
+          "filter": "open",
+          "rows": 419,
+          "domOrders": 200
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "history-all",
+      "dataset": "1000",
+      "mode": "warm",
+      "description": "Otvaranje dijaloga Dokumenti (#bHist) i histRender bez upita (do 60 grupa naloga).",
+      "startedAt": "2027-01-01T03:04:03.923Z",
+      "prep": {
+        "histDocs": 1147
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 141.5,
+            "toFrameMs": 141.90000000596046
+          },
+          "extra": {
+            "countText": "Prikazano 60 od 794 naloga (ukupno dokumenata u arhivi: 1147) — suzite pretragu.",
+            "groups": 60,
+            "docRows": 87,
+            "totalDocs": 1147
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 1,
+            "totalMs": 141,
+            "maxMs": 141,
+            "entries": [
+              {
+                "startTime": 711.4000000059605,
+                "duration": 141
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            141.5
+          ],
+          "median": 141.5,
+          "p95": 141.5,
+          "min": 141.5,
+          "max": 141.5,
+          "mean": 141.5
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            141.90000000596046
+          ],
+          "median": 141.90000000596046,
+          "p95": 141.90000000596046,
+          "min": 141.90000000596046,
+          "max": 141.90000000596046,
+          "mean": 141.90000000596046
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          1
+        ],
+        "totalsMs": [
+          141
+        ],
+        "maxMs": [
+          141
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 141
+      },
+      "context": {
+        "extra": {
+          "countText": "Prikazano 60 od 794 naloga (ukupno dokumenata u arhivi: 1147) — suzite pretragu.",
+          "groups": 60,
+          "docRows": 87,
+          "totalDocs": 1147
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "history-customer-search",
+      "dataset": "1000",
+      "mode": "warm",
+      "description": "Pretraga istorije za kupca MARKO TESTIĆ (#hq input -> histRender), filtriranje i grupisanje svih snapshot-ova.",
+      "startedAt": "2027-01-01T03:04:04.989Z",
+      "prep": {
+        "histDocs": 1147
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "inputHandlerMs": 6.4000000059604645,
+            "toFrameMs": 28.200000002980232
+          },
+          "extra": {
+            "query": "MARKO TESTIĆ",
+            "countText": "Pronađeno: 10 naloga, 17 dok. (ukupno u arhivi: 1147)",
+            "groups": 10,
+            "docRows": 17
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 1,
+            "totalMs": 166,
+            "maxMs": 166,
+            "entries": [
+              {
+                "startTime": 840,
+                "duration": 166
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "inputHandlerMs": {
+          "count": 1,
+          "samples": [
+            6.4000000059604645
+          ],
+          "median": 6.4000000059604645,
+          "p95": 6.4000000059604645,
+          "min": 6.4000000059604645,
+          "max": 6.4000000059604645,
+          "mean": 6.4000000059604645
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            28.200000002980232
+          ],
+          "median": 28.200000002980232,
+          "p95": 28.200000002980232,
+          "min": 28.200000002980232,
+          "max": 28.200000002980232,
+          "mean": 28.200000002980232
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          1
+        ],
+        "totalsMs": [
+          166
+        ],
+        "maxMs": [
+          166
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 166
+      },
+      "context": {
+        "extra": {
+          "query": "MARKO TESTIĆ",
+          "countText": "Pronađeno: 10 naloga, 17 dok. (ukupno u arhivi: 1147)",
+          "groups": 10,
+          "docRows": 17
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "save-order",
+      "dataset": "1000",
+      "mode": "warm",
+      "description": "Novi radni nalog (bNalSave -> saveNalog): handlerMs = sinhroni save + renderDash + otvaranje chooser dijaloga; persistMs = od klika do trenutka kada je novi zadnji_br vidljiv u IndexedDB (write lanac je serijski, pa je prethodni upis nalozi završen).",
+      "startedAt": "2027-01-01T03:04:06.121Z",
+      "prep": {
+        "orders": 1000,
+        "histDocs": 1147
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "handlerMs": 141.70000000298023,
+            "persistMs": 223.6000000089407
+          },
+          "extra": {
+            "broj": "1-27",
+            "view": "dash",
+            "rows": 1001,
+            "dialogOpen": true,
+            "expectedZadnji": 1,
+            "persistedZadnji": 1,
+            "pollAttempts": 2,
+            "toast": "Nalog 1-27 je sačuvan."
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 1,
+            "totalMs": 187,
+            "maxMs": 187,
+            "entries": [
+              {
+                "startTime": 747.2999999970198,
+                "duration": 187
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "handlerMs": {
+          "count": 1,
+          "samples": [
+            141.70000000298023
+          ],
+          "median": 141.70000000298023,
+          "p95": 141.70000000298023,
+          "min": 141.70000000298023,
+          "max": 141.70000000298023,
+          "mean": 141.70000000298023
+        },
+        "persistMs": {
+          "count": 1,
+          "samples": [
+            223.6000000089407
+          ],
+          "median": 223.6000000089407,
+          "p95": 223.6000000089407,
+          "min": 223.6000000089407,
+          "max": 223.6000000089407,
+          "mean": 223.6000000089407
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          1
+        ],
+        "totalsMs": [
+          187
+        ],
+        "maxMs": [
+          187
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 187
+      },
+      "context": {
+        "extra": {
+          "broj": "1-27",
+          "view": "dash",
+          "rows": 1001,
+          "dialogOpen": true,
+          "expectedZadnji": 1,
+          "persistedZadnji": 1,
+          "pollAttempts": 2,
+          "toast": "Nalog 1-27 je sačuvan."
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "statistics",
+      "dataset": "1000",
+      "mode": "warm",
+      "description": "Klik na Statistika (#bStat -> statRender + showModal): sinhroni handler i vreme do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:04:07.351Z",
+      "prep": {
+        "rows": 1000,
+        "orders": 1000,
+        "domOrders": 200
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 72.29999999701977,
+            "toFrameMs": 72.59999999403954
+          },
+          "extra": {
+            "sections": 6,
+            "kpiCards": 3,
+            "innerTextLength": 2548,
+            "summary": "646 ukupno 0 ovaj mesec 29% opravdanih (190)"
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 1,
+            "totalMs": 72,
+            "maxMs": 72,
+            "entries": [
+              {
+                "startTime": 794.5,
+                "duration": 72
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            72.29999999701977
+          ],
+          "median": 72.29999999701977,
+          "p95": 72.29999999701977,
+          "min": 72.29999999701977,
+          "max": 72.29999999701977,
+          "mean": 72.29999999701977
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            72.59999999403954
+          ],
+          "median": 72.59999999403954,
+          "p95": 72.59999999403954,
+          "min": 72.59999999403954,
+          "max": 72.59999999403954,
+          "mean": 72.59999999403954
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          1
+        ],
+        "totalsMs": [
+          72
+        ],
+        "maxMs": [
+          72
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 72
+      },
+      "context": {
+        "extra": {
+          "sections": 6,
+          "kpiCards": 3,
+          "innerTextLength": 2548,
+          "summary": "646 ukupno 0 ovaj mesec 29% opravdanih (190)"
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "startup",
+      "dataset": "10000",
+      "mode": "cold",
+      "description": "Hladan start: novi browser proces + prazan privremeni profil + prazan HTTP keš + bez service worker-a; prvo učitavanje aplikacije u iframe-u benchmark stranice. Vreme od navigation start iframe-a do spremnosti (performance.now() unutar iframe-a, CDP probe).",
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "firstDashboardAt": 1370.3999999910593,
+            "readyAt": 1936,
+            "loadEventAt": 548.1999999880791
+          },
+          "extra": {
+            "source": "cdp-probe",
+            "readyStateAtFirstDashboard": "complete",
+            "readyStateAtReady": "complete",
+            "loadEventAt": 548.1999999880791,
+            "swController": null,
+            "helperLongTaskSupported": true,
+            "helperGcAvailable": true,
+            "helperMemoryAvailable": true,
+            "freshProfile": true
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 7,
+            "totalMs": 1147,
+            "maxMs": 325
+          }
+        }
+      ],
+      "metrics": {
+        "firstDashboardAt": {
+          "count": 1,
+          "samples": [
+            1370.3999999910593
+          ],
+          "median": 1370.3999999910593,
+          "p95": 1370.3999999910593,
+          "min": 1370.3999999910593,
+          "max": 1370.3999999910593,
+          "mean": 1370.3999999910593
+        },
+        "readyAt": {
+          "count": 1,
+          "samples": [
+            1936
+          ],
+          "median": 1936,
+          "p95": 1936,
+          "min": 1936,
+          "max": 1936,
+          "mean": 1936
+        },
+        "loadEventAt": {
+          "count": 1,
+          "samples": [
+            548.1999999880791
+          ],
+          "median": 548.1999999880791,
+          "p95": 548.1999999880791,
+          "min": 548.1999999880791,
+          "max": 548.1999999880791,
+          "mean": 548.1999999880791
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          7
+        ],
+        "totalsMs": [
+          1147
+        ],
+        "maxMs": [
+          325
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 325
+      },
+      "context": {
+        "source": "cdp-probe",
+        "readyStateAtFirstDashboard": "complete",
+        "readyStateAtReady": "complete",
+        "loadEventAt": 548.1999999880791,
+        "swController": null,
+        "helperLongTaskSupported": true,
+        "helperGcAvailable": true,
+        "helperMemoryAvailable": true,
+        "freshProfile": true
+      }
+    },
+    {
+      "scenario": "startup",
+      "dataset": "10000",
+      "mode": "warm",
+      "description": "Topao start: reload aplikacije u istom browser profilu posle zagrevanja (HTTP keš i service worker aktivni). Vreme od navigation start novog dokumenta do spremnosti (performance.now() unutar iframe-a, CDP probe).",
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "firstDashboardAt": 784.5,
+            "readyAt": 898.5999999940395,
+            "loadEventAt": 339.29999999701977
+          },
+          "extra": {
+            "source": "cdp-probe",
+            "readyStateAtFirstDashboard": "complete",
+            "readyStateAtReady": "complete",
+            "loadEventAt": 339.29999999701977,
+            "swController": true,
+            "helperLongTaskSupported": true,
+            "helperGcAvailable": true,
+            "helperMemoryAvailable": true,
+            "freshProfile": false,
+            "note": "isti browser profil, HTTP keš i SW aktivni posle zagrevanja"
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 4,
+            "totalMs": 596,
+            "maxMs": 304
+          }
+        }
+      ],
+      "metrics": {
+        "firstDashboardAt": {
+          "count": 1,
+          "samples": [
+            784.5
+          ],
+          "median": 784.5,
+          "p95": 784.5,
+          "min": 784.5,
+          "max": 784.5,
+          "mean": 784.5
+        },
+        "readyAt": {
+          "count": 1,
+          "samples": [
+            898.5999999940395
+          ],
+          "median": 898.5999999940395,
+          "p95": 898.5999999940395,
+          "min": 898.5999999940395,
+          "max": 898.5999999940395,
+          "mean": 898.5999999940395
+        },
+        "loadEventAt": {
+          "count": 1,
+          "samples": [
+            339.29999999701977
+          ],
+          "median": 339.29999999701977,
+          "p95": 339.29999999701977,
+          "min": 339.29999999701977,
+          "max": 339.29999999701977,
+          "mean": 339.29999999701977
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          4
+        ],
+        "totalsMs": [
+          596
+        ],
+        "maxMs": [
+          304
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 304
+      },
+      "context": {
+        "source": "cdp-probe",
+        "readyStateAtFirstDashboard": "complete",
+        "readyStateAtReady": "complete",
+        "loadEventAt": 339.29999999701977,
+        "swController": true,
+        "helperLongTaskSupported": true,
+        "helperGcAvailable": true,
+        "helperMemoryAvailable": true,
+        "freshProfile": false,
+        "note": "isti browser profil, HTTP keš i SW aktivni posle zagrevanja"
+      }
+    },
+    {
+      "scenario": "dashboard-render",
+      "dataset": "10000",
+      "mode": "warm",
+      "description": "renderDash() na učitanom malom/velikom fiksturu (podrazumevani prikaz, svih 200 redova koliko staje u DOM); renderMs = sinhroni JS + DOM izgradnja, toFrameMs = do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:04:15.374Z",
+      "prep": {
+        "rows": 10000,
+        "orders": 10000,
+        "domOrders": 200
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "renderMs": 182.3999999910593,
+            "toFrameMs": 182.79999999701977
+          },
+          "extra": {
+            "rows": 10000,
+            "orders": 10000,
+            "domOrders": 200,
+            "domDividers": 1,
+            "bentoButtons": 4
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 2,
+            "totalMs": 283,
+            "maxMs": 183,
+            "entries": [
+              {
+                "startTime": 1428.2999999970198,
+                "duration": 183
+              },
+              {
+                "startTime": 1611.7999999970198,
+                "duration": 100
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "renderMs": {
+          "count": 1,
+          "samples": [
+            182.3999999910593
+          ],
+          "median": 182.3999999910593,
+          "p95": 182.3999999910593,
+          "min": 182.3999999910593,
+          "max": 182.3999999910593,
+          "mean": 182.3999999910593
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            182.79999999701977
+          ],
+          "median": 182.79999999701977,
+          "p95": 182.79999999701977,
+          "min": 182.79999999701977,
+          "max": 182.79999999701977,
+          "mean": 182.79999999701977
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          2
+        ],
+        "totalsMs": [
+          283
+        ],
+        "maxMs": [
+          183
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 183
+      },
+      "context": {
+        "extra": {
+          "rows": 10000,
+          "orders": 10000,
+          "domOrders": 200,
+          "domDividers": 1,
+          "bentoButtons": 4
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "dashboard-search",
+      "dataset": "10000",
+      "mode": "warm",
+      "description": "Pretraga na početnom ekranu (#dq input, upit \"exide\"): inputToFrameMs obuhvata ugrađeni debounce od 150 ms + renderDash + sledeći rAF.",
+      "startedAt": "2027-01-01T03:04:17.101Z",
+      "prep": {
+        "rows": 10000,
+        "orders": 10000,
+        "domOrders": 200
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "inputToFrameMs": 339.6000000089407
+          },
+          "extra": {
+            "query": "exide",
+            "rows": 1997,
+            "domOrders": 200
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 2,
+            "totalMs": 258,
+            "maxMs": 173,
+            "entries": [
+              {
+                "startTime": 1619.2000000029802,
+                "duration": 173
+              },
+              {
+                "startTime": 1793.0999999940395,
+                "duration": 85
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "inputToFrameMs": {
+          "count": 1,
+          "samples": [
+            339.6000000089407
+          ],
+          "median": 339.6000000089407,
+          "p95": 339.6000000089407,
+          "min": 339.6000000089407,
+          "max": 339.6000000089407,
+          "mean": 339.6000000089407
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          2
+        ],
+        "totalsMs": [
+          258
+        ],
+        "maxMs": [
+          173
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 173
+      },
+      "context": {
+        "extra": {
+          "query": "exide",
+          "rows": 1997,
+          "domOrders": 200
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "dashboard-filter",
+      "dataset": "10000",
+      "mode": "warm",
+      "description": "Klik na filter \"Otvoreni\" u #dFilters: sinhroni click handler (renderDash) i vreme do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:04:19.164Z",
+      "prep": {
+        "rows": 10000,
+        "orders": 10000,
+        "domOrders": 200
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 228.90000000596046,
+            "toFrameMs": 269.79999999701977
+          },
+          "extra": {
+            "filter": "open",
+            "rows": 4126,
+            "domOrders": 200
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 2,
+            "totalMs": 467,
+            "maxMs": 401,
+            "entries": [
+              {
+                "startTime": 1253.2000000029802,
+                "duration": 401
+              },
+              {
+                "startTime": 1654.8999999910593,
+                "duration": 66
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            228.90000000596046
+          ],
+          "median": 228.90000000596046,
+          "p95": 228.90000000596046,
+          "min": 228.90000000596046,
+          "max": 228.90000000596046,
+          "mean": 228.90000000596046
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            269.79999999701977
+          ],
+          "median": 269.79999999701977,
+          "p95": 269.79999999701977,
+          "min": 269.79999999701977,
+          "max": 269.79999999701977,
+          "mean": 269.79999999701977
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          2
+        ],
+        "totalsMs": [
+          467
+        ],
+        "maxMs": [
+          401
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 401
+      },
+      "context": {
+        "extra": {
+          "filter": "open",
+          "rows": 4126,
+          "domOrders": 200
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "history-all",
+      "dataset": "10000",
+      "mode": "warm",
+      "description": "Otvaranje dijaloga Dokumenti (#bHist) i histRender bez upita (do 60 grupa naloga).",
+      "startedAt": "2027-01-01T03:04:21.165Z",
+      "prep": {
+        "histDocs": 11856
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 159,
+            "toFrameMs": 159.59999999403954
+          },
+          "extra": {
+            "countText": "Prikazano 60 od 8017 naloga (ukupno dokumenata u arhivi: 11856) — suzite pretragu.",
+            "groups": 60,
+            "docRows": 89,
+            "totalDocs": 11856
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 1,
+            "totalMs": 159,
+            "maxMs": 159,
+            "entries": [
+              {
+                "startTime": 1218.4000000059605,
+                "duration": 159
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            159
+          ],
+          "median": 159,
+          "p95": 159,
+          "min": 159,
+          "max": 159,
+          "mean": 159
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            159.59999999403954
+          ],
+          "median": 159.59999999403954,
+          "p95": 159.59999999403954,
+          "min": 159.59999999403954,
+          "max": 159.59999999403954,
+          "mean": 159.59999999403954
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          1
+        ],
+        "totalsMs": [
+          159
+        ],
+        "maxMs": [
+          159
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 159
+      },
+      "context": {
+        "extra": {
+          "countText": "Prikazano 60 od 8017 naloga (ukupno dokumenata u arhivi: 11856) — suzite pretragu.",
+          "groups": 60,
+          "docRows": 89,
+          "totalDocs": 11856
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "history-customer-search",
+      "dataset": "10000",
+      "mode": "warm",
+      "description": "Pretraga istorije za kupca MARKO TESTIĆ (#hq input -> histRender), filtriranje i grupisanje svih snapshot-ova.",
+      "startedAt": "2027-01-01T03:04:22.716Z",
+      "prep": {
+        "histDocs": 11856
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "inputHandlerMs": 26.099999994039536,
+            "toFrameMs": 80.3999999910593
+          },
+          "extra": {
+            "query": "MARKO TESTIĆ",
+            "countText": "Prikazano 60 od 76 naloga (ukupno dokumenata u arhivi: 11856) — suzite pretragu.",
+            "groups": 60,
+            "docRows": 91
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 2,
+            "totalMs": 279,
+            "maxMs": 192,
+            "entries": [
+              {
+                "startTime": 1034.5,
+                "duration": 192
+              },
+              {
+                "startTime": 1227,
+                "duration": 87
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "inputHandlerMs": {
+          "count": 1,
+          "samples": [
+            26.099999994039536
+          ],
+          "median": 26.099999994039536,
+          "p95": 26.099999994039536,
+          "min": 26.099999994039536,
+          "max": 26.099999994039536,
+          "mean": 26.099999994039536
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            80.3999999910593
+          ],
+          "median": 80.3999999910593,
+          "p95": 80.3999999910593,
+          "min": 80.3999999910593,
+          "max": 80.3999999910593,
+          "mean": 80.3999999910593
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          2
+        ],
+        "totalsMs": [
+          279
+        ],
+        "maxMs": [
+          192
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 192
+      },
+      "context": {
+        "extra": {
+          "query": "MARKO TESTIĆ",
+          "countText": "Prikazano 60 od 76 naloga (ukupno dokumenata u arhivi: 11856) — suzite pretragu.",
+          "groups": 60,
+          "docRows": 91
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "save-order",
+      "dataset": "10000",
+      "mode": "warm",
+      "description": "Novi radni nalog (bNalSave -> saveNalog): handlerMs = sinhroni save + renderDash + otvaranje chooser dijaloga; persistMs = od klika do trenutka kada je novi zadnji_br vidljiv u IndexedDB (write lanac je serijski, pa je prethodni upis nalozi završen).",
+      "startedAt": "2027-01-01T03:04:24.104Z",
+      "prep": {
+        "orders": 10000,
+        "histDocs": 11856
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "handlerMs": 275.1000000089407,
+            "persistMs": 411.20000000298023
+          },
+          "extra": {
+            "broj": "1-27",
+            "view": "dash",
+            "rows": 10001,
+            "dialogOpen": true,
+            "expectedZadnji": 1,
+            "persistedZadnji": 1,
+            "pollAttempts": 2,
+            "toast": "Nalog 1-27 je sačuvan."
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 2,
+            "totalMs": 414,
+            "maxMs": 347,
+            "entries": [
+              {
+                "startTime": 1153.9000000059605,
+                "duration": 347
+              },
+              {
+                "startTime": 1563.4000000059605,
+                "duration": 67
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "handlerMs": {
+          "count": 1,
+          "samples": [
+            275.1000000089407
+          ],
+          "median": 275.1000000089407,
+          "p95": 275.1000000089407,
+          "min": 275.1000000089407,
+          "max": 275.1000000089407,
+          "mean": 275.1000000089407
+        },
+        "persistMs": {
+          "count": 1,
+          "samples": [
+            411.20000000298023
+          ],
+          "median": 411.20000000298023,
+          "p95": 411.20000000298023,
+          "min": 411.20000000298023,
+          "max": 411.20000000298023,
+          "mean": 411.20000000298023
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          2
+        ],
+        "totalsMs": [
+          414
+        ],
+        "maxMs": [
+          347
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 347
+      },
+      "context": {
+        "extra": {
+          "broj": "1-27",
+          "view": "dash",
+          "rows": 10001,
+          "dialogOpen": true,
+          "expectedZadnji": 1,
+          "persistedZadnji": 1,
+          "pollAttempts": 2,
+          "toast": "Nalog 1-27 je sačuvan."
+        },
+        "context": null
+      }
+    },
+    {
+      "scenario": "statistics",
+      "dataset": "10000",
+      "mode": "warm",
+      "description": "Klik na Statistika (#bStat -> statRender + showModal): sinhroni handler i vreme do sledećeg rAF.",
+      "startedAt": "2027-01-01T03:04:26.261Z",
+      "prep": {
+        "rows": 10000,
+        "orders": 10000,
+        "domOrders": 200
+      },
+      "warmups": 0,
+      "repeats": 1,
+      "warmupFailures": [],
+      "failures": [],
+      "runs": [
+        {
+          "metrics": {
+            "clickHandlerMs": 137.30000001192093,
+            "toFrameMs": 137.90000000596046
+          },
+          "extra": {
+            "sections": 6,
+            "kpiCards": 3,
+            "innerTextLength": 2552,
+            "summary": "6648 ukupno 0 ovaj mesec 28% opravdanih (1892)"
+          },
+          "longTasks": {
+            "supported": true,
+            "count": 1,
+            "totalMs": 137,
+            "maxMs": 137,
+            "entries": [
+              {
+                "startTime": 1210.7999999970198,
+                "duration": 137
+              }
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "clickHandlerMs": {
+          "count": 1,
+          "samples": [
+            137.30000001192093
+          ],
+          "median": 137.30000001192093,
+          "p95": 137.30000001192093,
+          "min": 137.30000001192093,
+          "max": 137.30000001192093,
+          "mean": 137.30000001192093
+        },
+        "toFrameMs": {
+          "count": 1,
+          "samples": [
+            137.90000000596046
+          ],
+          "median": 137.90000000596046,
+          "p95": 137.90000000596046,
+          "min": 137.90000000596046,
+          "max": 137.90000000596046,
+          "mean": 137.90000000596046
+        }
+      },
+      "longTasks": {
+        "supported": true,
+        "counts": [
+          1
+        ],
+        "totalsMs": [
+          137
+        ],
+        "maxMs": [
+          137
+        ],
+        "samplesWithLongTasks": 1,
+        "overallMaxMs": 137
+      },
+      "context": {
+        "extra": {
+          "sections": 6,
+          "kpiCards": 3,
+          "innerTextLength": 2552,
+          "summary": "6648 ukupno 0 ovaj mesec 28% opravdanih (1892)"
+        },
+        "context": null
+      }
+    }
+  ],
+  "memory": [
+    {
+      "dataset": "small",
+      "gcAvailable": true,
+      "gcRan": true,
+      "memory": {
+        "usedJSHeapSize": 12002702,
+        "totalJSHeapSize": 17125622,
+        "jsHeapSizeLimit": 4395630592
+      },
+      "domElements": 1663,
+      "histDocs": 16,
+      "orders": 12,
+      "dashboardRows": 12,
+      "longTaskSupported": true,
+      "cdpDomCounters": {
+        "documents": 3,
+        "nodes": 4419,
+        "jsEventListeners": 207
+      },
+      "note": "merenje nakon prvog mount-a (hladan profil); performance.memory je JS heap renderer procesa (benchmark stranica + iframe aplikacije), GC je pokušan gde je gc() dostupan; CDP Memory.getDOMCounters je za isti renderer."
+    },
+    {
+      "dataset": "1000",
+      "gcAvailable": true,
+      "gcRan": true,
+      "memory": {
+        "usedJSHeapSize": 14758964,
+        "totalJSHeapSize": 34168756,
+        "jsHeapSizeLimit": 4395630592
+      },
+      "domElements": 5045,
+      "histDocs": 1147,
+      "orders": 1000,
+      "dashboardRows": 1000,
+      "longTaskSupported": true,
+      "cdpDomCounters": {
+        "documents": 3,
+        "nodes": 10995,
+        "jsEventListeners": 207
+      },
+      "note": "merenje nakon prvog mount-a (hladan profil); performance.memory je JS heap renderer procesa (benchmark stranica + iframe aplikacije), GC je pokušan gde je gc() dostupan; CDP Memory.getDOMCounters je za isti renderer."
+    },
+    {
+      "dataset": "10000",
+      "gcAvailable": true,
+      "gcRan": true,
+      "memory": {
+        "usedJSHeapSize": 39448963,
+        "totalJSHeapSize": 110100407,
+        "jsHeapSizeLimit": 4395630592
+      },
+      "domElements": 5042,
+      "histDocs": 11856,
+      "orders": 10000,
+      "dashboardRows": 10000,
+      "longTaskSupported": true,
+      "cdpDomCounters": {
+        "documents": 3,
+        "nodes": 10988,
+        "jsEventListeners": 207
+      },
+      "note": "merenje nakon prvog mount-a (hladan profil); performance.memory je JS heap renderer procesa (benchmark stranica + iframe aplikacije), GC je pokušan gde je gc() dostupan; CDP Memory.getDOMCounters je za isti renderer."
+    }
+  ],
+  "skipped": [
+    {
+      "scenario": "doc-docx",
+      "dataset": "1000",
+      "reason": "scenario definisan samo za: small"
+    },
+    {
+      "scenario": "doc-pdf",
+      "dataset": "1000",
+      "reason": "scenario definisan samo za: small"
+    },
+    {
+      "scenario": "batch-vector-pdf",
+      "dataset": "1000",
+      "reason": "scenario definisan samo za: small"
+    },
+    {
+      "scenario": "doc-docx",
+      "dataset": "10000",
+      "reason": "scenario definisan samo za: small"
+    },
+    {
+      "scenario": "doc-pdf",
+      "dataset": "10000",
+      "reason": "scenario definisan samo za: small"
+    },
+    {
+      "scenario": "batch-vector-pdf",
+      "dataset": "10000",
+      "reason": "scenario definisan samo za: small"
+    }
+  ],
+  "envNotes": {
+    "1000": {
+      "browser": {
+        "product": "Edg/159.0.4402.78",
+        "revision": "@61046c966d521af1a09faa023fb22cbcbb7fe70e",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+        "jsVersion": "15.9.17.7",
+        "protocolVersion": "1.3"
+      },
+      "browserPath": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "launchArgs": [
+        "--headless=new",
+        "--remote-debugging-port=55499",
+        "--remote-allow-origins=*",
+        "--user-data-dir=C:\\Users\\Mihic\\AppData\\Local\\Temp\\ekspertiza-p0-browser-sDcQOM",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-sync",
+        "--disable-extensions",
+        "--disable-features=Translate,MediaRouter,OptimizationHints,msEdgeTranslate,msEdgeSidebarV2",
+        "--metrics-recording-only",
+        "--mute-audio",
+        "--window-size=1366,900",
+        "--force-device-scale-factor=1",
+        "--enable-precise-memory-info",
+        "--js-flags=--expose-gc",
+        "--disable-popup-blocking",
+        "about:blank"
+      ],
+      "page": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+        "platform": "Win32",
+        "language": "en-US",
+        "timezone": "Europe/Budapest",
+        "hardwareConcurrency": 6,
+        "deviceMemoryGB": 16,
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600
+        },
+        "devicePixelRatio": 1,
+        "locationOrigin": "http://127.0.0.1:55383"
+      },
+      "serviceWorker": {
+        "supported": true,
+        "ready": true,
+        "active": true,
+        "controller": true,
+        "scriptURL": "http://127.0.0.1:55383/sw.js",
+        "cacheEntries": 82
+      },
+      "externalLibs": {
+        "docx": true,
+        "xlsx": true,
+        "saveAs": true,
+        "VectorPDF": true
+      }
+    },
+    "10000": {
+      "browser": {
+        "product": "Edg/159.0.4402.78",
+        "revision": "@61046c966d521af1a09faa023fb22cbcbb7fe70e",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+        "jsVersion": "15.9.17.7",
+        "protocolVersion": "1.3"
+      },
+      "browserPath": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "launchArgs": [
+        "--headless=new",
+        "--remote-debugging-port=58169",
+        "--remote-allow-origins=*",
+        "--user-data-dir=C:\\Users\\Mihic\\AppData\\Local\\Temp\\ekspertiza-p0-browser-GjZ3j7",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-sync",
+        "--disable-extensions",
+        "--disable-features=Translate,MediaRouter,OptimizationHints,msEdgeTranslate,msEdgeSidebarV2",
+        "--metrics-recording-only",
+        "--mute-audio",
+        "--window-size=1366,900",
+        "--force-device-scale-factor=1",
+        "--enable-precise-memory-info",
+        "--js-flags=--expose-gc",
+        "--disable-popup-blocking",
+        "about:blank"
+      ],
+      "page": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+        "platform": "Win32",
+        "language": "en-US",
+        "timezone": "Europe/Budapest",
+        "hardwareConcurrency": 6,
+        "deviceMemoryGB": 16,
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600
+        },
+        "devicePixelRatio": 1,
+        "locationOrigin": "http://127.0.0.1:55383"
+      },
+      "serviceWorker": {
+        "supported": true,
+        "ready": true,
+        "active": true,
+        "controller": true,
+        "scriptURL": "http://127.0.0.1:55383/sw.js",
+        "cacheEntries": 82
+      },
+      "externalLibs": {
+        "docx": true,
+        "xlsx": true,
+        "saveAs": true,
+        "VectorPDF": true
+      }
+    },
+    "small": {
+      "browser": {
+        "product": "Edg/159.0.4402.78",
+        "revision": "@61046c966d521af1a09faa023fb22cbcbb7fe70e",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+        "jsVersion": "15.9.17.7",
+        "protocolVersion": "1.3"
+      },
+      "browserPath": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "launchArgs": [
+        "--headless=new",
+        "--remote-debugging-port=55384",
+        "--remote-allow-origins=*",
+        "--user-data-dir=C:\\Users\\Mihic\\AppData\\Local\\Temp\\ekspertiza-p0-browser-S8i4Pn",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-sync",
+        "--disable-extensions",
+        "--disable-features=Translate,MediaRouter,OptimizationHints,msEdgeTranslate,msEdgeSidebarV2",
+        "--metrics-recording-only",
+        "--mute-audio",
+        "--window-size=1366,900",
+        "--force-device-scale-factor=1",
+        "--enable-precise-memory-info",
+        "--js-flags=--expose-gc",
+        "--disable-popup-blocking",
+        "about:blank"
+      ],
+      "page": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+        "platform": "Win32",
+        "language": "en-US",
+        "timezone": "Europe/Budapest",
+        "hardwareConcurrency": 6,
+        "deviceMemoryGB": 16,
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600
+        },
+        "devicePixelRatio": 1,
+        "locationOrigin": "http://127.0.0.1:55383"
+      },
+      "serviceWorker": {
+        "supported": true,
+        "ready": true,
+        "active": true,
+        "controller": true,
+        "scriptURL": "http://127.0.0.1:55383/sw.js",
+        "cacheEntries": 82
+      },
+      "externalLibs": {
+        "docx": true,
+        "xlsx": true,
+        "saveAs": true,
+        "VectorPDF": true
+      }
+    }
+  },
+  "limitations": [
+    "Hladan start meri prvi mount aplikacije u novom browser procesu/privremenom profilu; benchmark stranica je već učitana pre merenja. Zagrevanje JIT-a/keša je stoga drugačije nego kod ručnog otvaranja index.html u već pokrenutom browseru.",
+    "Topao start je reload u istom profilu nakon što je service worker spreman; sw.js koristi mreža-prvo (network-first) pa se lokalni fajlovi i eksterni CDN skriptovi i dalje osvežavaju sa mreže kada je dostupna.",
+    "Aplikacija učitava docx/FileSaver/XLSX sa eksternih CDN-ova (unpkg/cdnjs); brzina mreže i keš utiču na startup/loadEventAt i na doc-docx scenario. doc-docx je izmeren samo na small fiksturu.",
+    "Vremena do sledećeg frejma koriste requestAnimationFrame u headless browseru (kadenca frejmova ~16.7 ms); toFrameMs uključuje tu kadencu, nije čist paint timestamp.",
+    "dashboard-search uključuje ugrađeni debounce od 150 ms u aplikaciji (input -> MutationObserver -> rAF).",
+    "save-order: handlerMs je sinhroni click handler (saveNalog + renderDash + openChooser); persistMs je od klika do trenutka kada je novi zadnji_br vidljiv u IndexedDB kroz ponovljene read-only transakcije (uključuje otvaranje nove veze, čekanje serijskog write lanca i readback), pa sadrži i tu malu readback režiju; pollAttempts je zabeležen u kontekstu.",
+    "backup-create/restore mere IndexedDB upis/brisanje i uključuju upis celokupne istorije i naloga; rezervne kopije napravljene tokom benchmarka brišu se u cleanup-u van merenja. Snapshot za backup-restore drži se u memoriji iframe-a van merenja.",
+    "doc-docx presreće FileSaver.saveAs i meri generisanje DOCX blob-a bez stvarnog download-a; doc-pdf presreće window.print skrivenog iframe-a (uključuje ugrađeno setTimeout 50 ms u GeneratorPDF.render) i ne otvara dijalog štampe; batch-vector-pdf presreće saveBlob i meri vektorsku izgradnju PDF-ova i ZIP-a bez download-a. Stvarni download/print tok i bajtovi pokriveni su zlatnim izlazima (tests/golden/) i ručnim proverama.",
+    "batch-vector-pdf je meren samo na small fiksturu (svih 14 izabranih dokumenata); za 1.000/10.000 bi izvoz trajao više minuta i nije deo Phase 0 baseline-a.",
+    "performance.memory i CDP Memory.getDOMCounters obuhvataju renderer proces (benchmark stranicu i iframe aplikacije zajedno), ne izolovan JS heap same aplikacije; GC je pokušan samo ako je gc() dostupan (--js-flags=--expose-gc). Broj DOM čvorova aplikacije je posebno zabeležen.",
+    "Long tasks (PerformanceObserver tip longtask, prag 50 ms) su mereni gde ih browser podržava; odsustvo long taska ne znači da nema zadržavanja kraćih od 50 ms. Startup long tasks se odnose na dokument do trenutka readyAt.",
+    "Sve mereno je na jednoj mašini u jednom procesu po uzorku; medijana/p95 su deskriptivni za ovaj baseline, ne statistički test performansi. Prag p95 za n<20 je najveći uzorak (nearest-rank).",
+    "Fiksturi su sintetički i deterministički (seed 20261223), izolovani od proizvodnih podataka; stvarni podaci mogu imati drugačiju raspodelu i veličinu fotografija.",
+    "Benchmark stranica je test-only i nije povezana iz proizvodne navigacije; interaktivni režim radi na localhost origin-u radi izolacije od proizvodnih podataka na 127.0.0.1."
+  ]
+}

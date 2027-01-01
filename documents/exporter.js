@@ -22,10 +22,18 @@ Opravdana.collect=function(){const g=GeneratorDOCX.collect(),v=id=>($(id)?.value
     ispod:mode()==='KAPACITET'?(isNaN(num(v('t_izmereno_procenat')))?'':num(v('t_izmereno_procenat'))<G.zdravlje?O.test.da:O.test.ne):isNaN(num(u15))?'':num(u15)<=O.granicaNapona?O.test.da:O.test.ne,
     odluka:document.querySelector('[name=o_odluka]:checked')?.value||'',komentar:v('o_komentar')}};
 // nalazi faktor skaliranja k (<=1) tako da dokument širine wmm stane u visinu hmm (safety = deo visine koji smemo da popunimo)
-async function exportDoc(kind,noSave){if(DOC==='NALOG')return;if(DOC==='REVERS'&&kind!=='pdf')return toast('Revers se izvozi samo kao PDF.');if(!validate())return;if(!noSave&&!confirmConflict())return;applyTexts();const ime=T().imeFajla=fname();GeneratorPDF.photos=kind==='pdf'?PHOTOS:[];GeneratorPDF.logo=GeneratorDOCX.logo=await pdfLogo();
-  try{const ok=kind==='pdf'?await renderPdfDocument(ime):await renderWordDocument(ime);if(ok===false)return;
-    if(!noSave)Hist.save(true);if(!window.__batchPdf)toast(noSave?'PDF je napravljen.':'Dokument je izvezen i sačuvan u istoriji.');return true}
-  catch(e){console.error(e);toast('Greška pri izvozu: '+e.message);return false}}
+async function exportDoc(kind,noSave){if(DOC==='NALOG')return;if(DOC==='REVERS'&&kind!=='pdf')return toast('Revers se izvozi samo kao PDF.');if(!validate())return;
+  if(!noSave){
+    if(typeof confirmConflictAsync==='function'){if(!(await confirmConflictAsync()))return false;}else if(!confirmConflict())return;
+    const saved=Hist.save(true);
+    if(!saved){toast('Dokument nema sadržaj za čuvanje u istoriji.');return false;}
+    try{await Hist.lastSavePromise;await EkspertizaDB.flush();}
+    catch(e){EkspertizaDB.flush().catch(()=>{});if(typeof reportStorageError==='function')reportStorageError(e,'Dokument nije sačuvan u istoriji:');else toast('Dokument nije sačuvan u istoriji: '+((e&&e.message)||e));return false;}
+  }
+  applyTexts();const ime=T().imeFajla=fname();GeneratorPDF.photos=kind==='pdf'?PHOTOS:[];GeneratorPDF.logo=GeneratorDOCX.logo=await pdfLogo();
+  try{const ok=kind==='pdf'?await renderPdfDocument(ime):await renderWordDocument(ime);if(ok===false)return false;
+    if(!window.__batchPdf)toast(noSave?'PDF je napravljen.':'Dokument je izvezen i sačuvan u istoriji.');return true}
+  catch(e){console.error(e);toast('Greška pri izvozu: '+((e&&e.message)||e));return false}}
 /* ---------- naziv fajla: vrsta dokumenta(broj)-korisnik ---------- */
 function fname(){const san=x=>x.replace(/[\\/:*?"<>|{}]/g,'-').replace(/\s+/g,' ').trim();return`${DOC==='REVERS'?'Revers':DOCS[DOC]}(${san($('f_id_br').value)})-${san($('f_korisnik').value)}`}
 EK.documents.exporter = { validate, exportDoc, fname };

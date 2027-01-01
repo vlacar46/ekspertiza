@@ -3,9 +3,9 @@
 <title>BATTERY SERVIS</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#f3f3f3">
 <link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="look-linear.css"><link rel="stylesheet" href="ux.css">
-<script defer src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script defer src="js/vendor_docx.js"></script>
+<script defer src="js/vendor_FileSaver.min.js"></script>
+<script defer src="js/vendor_xlsx.full.min.js"></script>
 <script src="data/dokument_tekstovi.js"></script><script src="data/baza_tekstova.js"></script>
 <script src="data/baza_akumulatora.js"></script><script src="data/baza_mesta.js"></script><script src="data/baza_prodavaca.js"></script>
 <script src="core/utils.js"></script><script src="core/dates.js"></script><script src="documents/texts.js"></script>
@@ -91,7 +91,7 @@
 <div id="dBento" class="bento" aria-label="Pregled"></div>
 <div id="dRecent" class="drecent" aria-label="Nedavno otvoreni nalozi" hidden></div>
 <div id="archiveBanner" class="archbanner" hidden></div>
-<div class="dtools"><input id="dq" title="Pretraga (Ctrl+F, Ctrl+Alt+F ili /): broj, korisnik, mesto, telefon, model, serijski br." placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br."><button id="dAdvBtn" type="button" class="ibtn" title="Sortiranje i filteri" aria-label="Sortiranje i filteri" aria-expanded="false" aria-controls="dAdv"><svg class="ic"><use href="#i-filter"/></svg><span id="dAdvLbl" class="lbl-x">Filteri</span></button><div id="dFilters" class="seg"></div></div><details id="dAdv" class="dadv"><summary hidden></summary><div class="dadvg">
+<div class="dtools"><input id="dq" title="Pretraga (Ctrl+F, Ctrl+Alt+F ili /): broj, korisnik, mesto, telefon, model, serijski br." aria-label="Pretraga radnih naloga" placeholder="Pretraga: broj, korisnik, mesto, telefon, model, serijski br."><button id="dAdvBtn" type="button" class="ibtn" title="Sortiranje i filteri" aria-label="Sortiranje i filteri" aria-expanded="false" aria-controls="dAdv"><svg class="ic"><use href="#i-filter"/></svg><span id="dAdvLbl" class="lbl-x">Filteri</span></button><div id="dFilters" class="seg"></div></div><details id="dAdv" class="dadv"><summary hidden></summary><div class="dadvg">
 <label class="f">Sortiraj po<select id="dSort"><option value="rok">Hitnost (rok)</option><option value="broj" selected>Broj naloga</option><option value="korisnik">Korisnik</option><option value="v">Nominalni napon</option><option value="ah">Nominalni kapacitet</option><option value="serijski">Serijski broj</option><option value="prodaja">Datum prodaje</option><option value="prijem">Datum prijema</option><option value="zavrsetak">Završetak servisa</option></select></label>
 <label class="f">Redosled<select id="dDir"><option value="1">Rastuće</option><option value="-1" selected>Opadajuće</option></select></label>
 <label class="f">Napon<select id="dV"></select></label><label class="f">Kapacitet<select id="dAh"></select></label>
@@ -141,7 +141,7 @@
     <label class="f">Gubitak<input id="f_m_diff" readonly tabindex="-1"></label></div>
   <div class="tg t-k"><h4>Kapacitet C20</h4>
     <label class="f">Struja (A)<input id="t_struja_praznjenja" class="n" inputmode="decimal"></label>
-    <div class="f wt">Vreme h : m : s<div class="hms"><input id="t_h" class="n" placeholder="h" inputmode="numeric"><input id="t_m" class="n" placeholder="m" inputmode="numeric"><input id="t_s" class="n" placeholder="s" inputmode="numeric"></div></div>
+    <div class="f wt" role="group" aria-label="Vreme trajanja (sati, minuti, sekunde)">Vreme h : m : s<div class="hms"><input id="t_h" class="n" aria-label="Sati" placeholder="h" inputmode="numeric"><input id="t_m" class="n" aria-label="Minuti" placeholder="m" inputmode="numeric"><input id="t_s" class="n" aria-label="Sekunde" placeholder="s" inputmode="numeric"></div></div>
     <label class="f">Izm. Ah<input id="t_izmereno_ah" class="n" inputmode="decimal"></label>
     <label class="f">C20 Ah<input id="t_preracunato_c20" readonly tabindex="-1"></label>
     <label class="f">Zdravlje %<input id="t_izmereno_procenat" class="n" inputmode="numeric"></label></div>
@@ -181,7 +181,7 @@
   <label class="dchip"><input type="checkbox" id="damage_case"><span>Oštećena kutija</span></label>
   <label class="dchip"><input type="checkbox" id="damage_terminal"><span>Oštećena klema</span></label></div>
 <div class="only-o"><div class="grid">
-<div class="f c12">Odluka<div class="chips big radios">
+<div class="f c12"><span id="odlukaLabel">Odluka</span><div class="chips big radios" role="radiogroup" aria-labelledby="odlukaLabel">
 <label><input type="radio" name="o_odluka" id="od_kratak" value="kratak"> Kratak spoj ćelije</label>
 <label><input type="radio" name="o_odluka" id="od_prekid" value="prekid"> Prekid</label>
 <label><input type="radio" name="o_odluka" id="od_kapacitet" value="kapacitet"> Nedovoljan kapacitet</label></div></div>
@@ -189,7 +189,7 @@
 </section>
 
 <section class="card" id="sec-photo"><h3>Fotografije <span id="phCount" class="mute"></span></h3>
-<div id="photoDrop" class="drop"><button type="button" data-ph-add class="btn" title="Dodaj fotografije (otvara izbor fajlova)"><svg class="ic"><use href="#i-add"/></svg>Dodaj fotografije</button><input type="file" data-ph accept="image/*" multiple hidden><span class="mute">ili ih prevucite ovde · čuvaju se uz nalog · u PDF idu na kraju</span></div>
+<div id="photoDrop" class="drop"><button type="button" data-ph-add class="btn" title="Dodaj fotografije (otvara izbor fajlova)"><svg class="ic"><use href="#i-add"/></svg>Dodaj fotografije</button><input type="file" data-ph accept="image/*" multiple hidden><span class="mute">ili ih prevucite ovde · čuvaju se uz nalog · maks. 25 MB po fotografiji · u PDF idu na kraju</span></div>
 <div id="camNote" class="camnote mute" hidden></div>
 <div id="thumbs" class="thumbs"></div></section></div></form>
 
@@ -230,8 +230,8 @@
 <div class="tabpane" data-pane="prodavci" hidden>
 <h4 class="sigh">Lista prodavaca</h4>
 <p class="mute">Predlozi za polje „Prodavac“ u nalogu. Izmene se čuvaju odmah (ne treba „Sačuvaj“).</p>
-<div class="pvadd"><textarea id="pv_new" rows="2" placeholder="Naziv prodavca. Više njih odjednom: svaki u novom redu."></textarea><button type="button" id="pv_add" class="pri">Dodaj</button></div>
-<div class="pvbar"><input id="pv_q" type="search" placeholder="Pretraži listu…" autocomplete="off"><small id="pv_info" class="mute"></small></div>
+<div class="pvadd"><textarea id="pv_new" rows="2" aria-label="Novi prodavci (jedan po liniji)" placeholder="Naziv prodavca. Više njih odjednom: svaki u novom redu."></textarea><button type="button" id="pv_add" class="pri">Dodaj</button></div>
+<div class="pvbar"><input id="pv_q" type="search" aria-label="Pretraži listu prodavaca" placeholder="Pretraži listu…" autocomplete="off"><small id="pv_info" class="mute"></small></div>
 <div id="pv_list" class="pvlist" role="list" tabindex="-1"></div>
 <div class="bk"><button type="button" id="pv_imp">Uvezi iz .txt</button><button type="button" id="pv_exp">Izvezi listu (.txt)</button><button type="button" id="pv_restore" hidden>Vrati uklonjene</button><input type="file" id="pv_file" accept=".txt,text/plain" hidden></div>
 </div>

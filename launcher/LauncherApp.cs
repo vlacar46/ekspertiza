@@ -36,7 +36,8 @@ namespace EkspertizaLauncher
         bool manualBusy, cameraQueryBusy, updateAvailable;
         bool testRestoreTriggered, testManualBackupTriggered;
         string pendingScreenshotPath;
-        bool exitingApplication, hiddenToTray, startupHadUpdate, trayHintLogged, startupComplete, pendingIpcOpen;
+        bool exitingApplication, hiddenToTray, trayHintLogged, startupComplete, pendingIpcOpen;
+        bool dpiInitialized;
         readonly bool trayEnabled;
         readonly string pipeName;
         NotifyIcon trayIcon;
@@ -136,12 +137,27 @@ namespace EkspertizaLauncher
             uiTimer.Tick += delegate { OnUiTick(); };
 
             BuildUi();
-            Shown += async delegate
+            Shown += delegate
             {
+                InitializeDpi();
                 FitToWorkingArea();
                 LauncherTheme.ApplyWindowTheme(this);
                 StartFadeIn();
-                await OnShownAsync();
+                OnShown();
+            };
+            DpiChanged += delegate(object sender, DpiChangedEventArgs e)
+            {
+                try
+                {
+                    MinimumSize = new Size(S(760), S(600));
+                    if (WindowState == FormWindowState.Normal && e.SuggestedRectangle.Width > 0 && e.SuggestedRectangle.Height > 0)
+                        Bounds = e.SuggestedRectangle;
+                    LayoutUi();
+                    FitToWorkingArea();
+                    LauncherTheme.ApplyWindowTheme(this);
+                    Invalidate(true);
+                }
+                catch { }
             };
             FormClosing += OnClosing;
             Resize += delegate { OnLauncherResize(); };
@@ -368,19 +384,42 @@ namespace EkspertizaLauncher
             catch { }
         }
 
+        int S(int px) { return UiDpi.S(this, px); }
+
+        void InitializeDpi()
+        {
+            if (dpiInitialized) return;
+            dpiInitialized = true;
+            try
+            {
+                MinimumSize = new Size(S(760), S(600));
+                if (Math.Abs(UiDpi.Scale(this) - 1f) > 0.001f)
+                    ClientSize = new Size(S(980), S(900));
+                LayoutUi();
+            }
+            catch { }
+        }
+
         void FitToWorkingArea()
         {
             try
             {
                 Rectangle wa = Screen.FromControl(this).WorkingArea;
-                int maxW = Math.Max(620, wa.Width - 40);
-                int maxH = Math.Max(500, wa.Height - 40);
-                int w = Math.Min(Math.Max(Width, 860), maxW);
-                int h = Math.Min(Math.Max(Height, 680), maxH);
-                if (w != Width || h != Height)
+                if (wa.Width <= 0 || wa.Height <= 0) return;
+                int minW = Math.Min(S(760), wa.Width);
+                int minH = Math.Min(S(600), wa.Height);
+                if (MinimumSize.Width > minW || MinimumSize.Height > minH)
+                    MinimumSize = new Size(minW, minH);
+                int maxW = Math.Max(1, wa.Width - S(40));
+                int maxH = Math.Max(1, wa.Height - S(40));
+                int w = Math.Min(Math.Max(Width, S(860)), maxW);
+                int h = Math.Min(Math.Max(Height, S(680)), maxH);
+                w = Math.Max(minW, Math.Min(w, wa.Width));
+                h = Math.Max(minH, Math.Min(h, wa.Height));
+                if (WindowState == FormWindowState.Normal)
                 {
-                    Size = new Size(w, h);
-                    Location = new Point(wa.Left + Math.Max(0, (wa.Width - w) / 2), wa.Top + Math.Max(0, (wa.Height - h) / 2));
+                    if (w != Width || h != Height) Size = new Size(w, h);
+                    Location = new Point(wa.Left + Math.Max(0, (wa.Width - Width) / 2), wa.Top + Math.Max(0, (wa.Height - Height) / 2));
                 }
             }
             catch { }
@@ -422,7 +461,8 @@ namespace EkspertizaLauncher
 
         int ButtonWidth(UiButton b, int fallback)
         {
-            try { return Math.Max(fallback, b.GetPreferredSize(Size.Empty).Width); } catch { return fallback; }
+            int fb = S(fallback);
+            try { return Math.Max(fb, b.GetPreferredSize(Size.Empty).Width); } catch { return fb; }
         }
 
         void LayoutUi()
@@ -434,103 +474,106 @@ namespace EkspertizaLauncher
                 int W = ClientSize.Width;
                 int H = ClientSize.Height;
                 if (W <= 0 || H <= 0) return;
-                int headerH = 66, stripH = 36, footerH = 36;
+                int headerH = S(66), stripH = S(36), footerH = S(36);
                 headerPanel.SetBounds(0, 0, W, headerH);
                 stripPanel.SetBounds(0, headerH, W, stripH);
                 footerPanel.SetBounds(0, H - footerH, W, footerH);
-                int scrollH = Math.Max(40, H - headerH - stripH - footerH);
+                int scrollH = Math.Max(S(40), H - headerH - stripH - footerH);
                 scrollHost.SetBounds(0, headerH + stripH, W, scrollH);
 
-                brandPic.SetBounds(24, 14, 38, 38);
-                int brandW = Math.Max(180, W - 24 - 24 - 140 - 110);
-                lblBrand.SetBounds(72, 8, brandW, 28);
-                lblSub.SetBounds(72, 36, brandW, 20);
+                brandPic.SetBounds(S(24), S(14), S(38), S(38));
+                int brandW = Math.Max(S(180), W - S(24) - S(24) - S(140) - S(110));
+                lblBrand.SetBounds(S(72), S(8), brandW, S(28));
+                lblSub.SetBounds(S(72), S(36), brandW, S(20));
                 int themeW = ButtonWidth(btnTheme, 112);
-                btnTheme.SetBounds(W - 24 - themeW, 16, themeW, 34);
+                btnTheme.SetBounds(W - S(24) - themeW, S(16), themeW, S(34));
 
-                int px = 24;
+                int px = S(24);
                 int pServerW = pillServer.GetPreferredSize(Size.Empty).Width;
                 int pSessionW = pillSession.GetPreferredSize(Size.Empty).Width;
                 int pCamW = pillCamera.GetPreferredSize(Size.Empty).Width;
                 int pBkW = pillBackup.GetPreferredSize(Size.Empty).Width;
-                int pillGap = 8;
-                int maxPillRight = W - 24;
+                int pillGap = S(8);
+                int maxPillRight = W - S(24);
                 int totalPills = px + pServerW + pillGap + pSessionW + pillGap + pCamW + pillGap + pBkW;
                 if (totalPills > maxPillRight)
                 {
                     // keep pills inside the window; shorten the camera label first, then the session label
                     int over = totalPills - maxPillRight;
-                    int cut = Math.Min(over, Math.Max(0, pCamW - 96));
+                    int cut = Math.Min(over, Math.Max(0, pCamW - S(96)));
                     pCamW -= cut; over -= cut;
-                    if (over > 0) pSessionW = Math.Max(104, pSessionW - over);
+                    if (over > 0) pSessionW = Math.Max(S(104), pSessionW - over);
                 }
-                pillServer.SetBounds(px, 5, pServerW, 26); px += pServerW + pillGap;
-                pillSession.SetBounds(px, 5, pSessionW, 26); px += pSessionW + pillGap;
-                pillCamera.SetBounds(px, 5, pCamW, 26); px += pCamW + pillGap;
-                pillBackup.SetBounds(px, 5, pBkW, 26);
+                int pillH = S(26);
+                int pillY = S(5);
+                pillServer.SetBounds(px, pillY, pServerW, pillH); px += pServerW + pillGap;
+                pillSession.SetBounds(px, pillY, pSessionW, pillH); px += pSessionW + pillGap;
+                pillCamera.SetBounds(px, pillY, pCamW, pillH); px += pCamW + pillGap;
+                pillBackup.SetBounds(px, pillY, pBkW, pillH);
 
-                lblShortcut.SetBounds(24, 7, W - 48, 22);
+                lblShortcut.SetBounds(S(24), S(7), W - S(48), S(22));
 
-                int reserved = SystemInformation.VerticalScrollBarWidth + 18;
+                int reserved = SystemInformation.VerticalScrollBarWidth + S(18);
                 int viewW = Math.Max(0, scrollHost.ClientSize.Width - reserved);
-                int maxContent = 1180;
-                int cardW = Math.Min(maxContent, Math.Max(560, viewW - 48));
-                int cardX = Math.Max(24, (scrollHost.ClientSize.Width - cardW) / 2);
-                if (viewW - 48 < 560) { cardW = Math.Max(400, viewW - 32); cardX = 16; }
-                bool wide = cardW >= 720;
+                int maxContent = S(1180);
+                int cardW = Math.Min(maxContent, Math.Max(S(560), viewW - S(48)));
+                int cardX = Math.Max(S(24), (scrollHost.ClientSize.Width - cardW) / 2);
+                if (viewW - S(48) < S(560)) { cardW = Math.Max(S(400), viewW - S(32)); cardX = S(16); }
+                bool wide = cardW >= S(720);
 
                 // ---- App card ----
-                cardApp.SetBounds(cardX, 12, cardW, 0);
-                int pad = 20;
-                lblAppTitle.SetBounds(pad, 14, 320, 26);
-                lblLastCheck.SetBounds(cardW - pad - 300, 16, 300, 22);
-                lblStatus.SetBounds(pad, 44, cardW - pad * 2, 40);
+                cardApp.SetBounds(cardX, S(12), cardW, 0);
+                int pad = S(20);
+                lblAppTitle.SetBounds(pad, S(14), S(320), S(26));
+                lblLastCheck.SetBounds(cardW - pad - S(300), S(16), S(300), S(22));
+                lblStatus.SetBounds(pad, S(44), cardW - pad * 2, S(40));
                 int appH;
                 if (wide)
                 {
-                    int btnW = 236;
-                    int leftW = Math.Max(260, cardW - pad * 2 - btnW - 24);
-                    lblInstalled.SetBounds(pad, 92, leftW, 30);
-                    lblAvailable.SetBounds(pad, 126, leftW, 22);
-                    lblServer.SetBounds(pad, 150, leftW, 22);
-                    lblRoot.SetBounds(pad, 175, leftW, 18);
-                    txtNotes.SetBounds(pad, 200, leftW, 82);
-                    int bx = pad + leftW + 24;
-                    btnOpen.SetBounds(bx, 92, btnW, 40);
-                    btnCheck.SetBounds(bx, 140, btnW, 36);
-                    btnInstall.SetBounds(bx, 184, btnW, 36);
-                    btnPostpone.SetBounds(bx, 228, btnW, 36);
-                    btnRollback.SetBounds(bx, 272, btnW, 36);
-                    appH = 328;
+                    int btnW = S(236);
+                    int leftW = Math.Max(S(260), cardW - pad * 2 - btnW - S(24));
+                    lblInstalled.SetBounds(pad, S(92), leftW, S(30));
+                    lblAvailable.SetBounds(pad, S(126), leftW, S(22));
+                    lblServer.SetBounds(pad, S(150), leftW, S(22));
+                    lblRoot.SetBounds(pad, S(175), leftW, S(18));
+                    txtNotes.SetBounds(pad, S(200), leftW, S(82));
+                    int bx = pad + leftW + S(24);
+                    btnOpen.SetBounds(bx, S(92), btnW, S(40));
+                    btnCheck.SetBounds(bx, S(140), btnW, S(36));
+                    btnInstall.SetBounds(bx, S(184), btnW, S(36));
+                    btnPostpone.SetBounds(bx, S(228), btnW, S(36));
+                    btnRollback.SetBounds(bx, S(272), btnW, S(36));
+                    appH = S(328);
                 }
                 else
                 {
                     int fullW = cardW - pad * 2;
-                    lblInstalled.SetBounds(pad, 90, fullW, 28);
-                    lblAvailable.SetBounds(pad, 122, fullW, 22);
-                    lblServer.SetBounds(pad, 146, fullW, 22);
-                    lblRoot.SetBounds(pad, 170, fullW, 18);
-                    txtNotes.SetBounds(pad, 194, fullW, 74);
-                    btnOpen.SetBounds(pad, 280, fullW, 40);
-                    int half = (fullW - 12) / 2;
-                    btnCheck.SetBounds(pad, 328, half, 36);
-                    btnInstall.SetBounds(pad + half + 12, 328, half, 36);
-                    btnPostpone.SetBounds(pad, 372, half, 36);
-                    btnRollback.SetBounds(pad + half + 12, 372, half, 36);
-                    appH = 424;
+                    lblInstalled.SetBounds(pad, S(90), fullW, S(28));
+                    lblAvailable.SetBounds(pad, S(122), fullW, S(22));
+                    lblServer.SetBounds(pad, S(146), fullW, S(22));
+                    lblRoot.SetBounds(pad, S(170), fullW, S(18));
+                    txtNotes.SetBounds(pad, S(194), fullW, S(74));
+                    btnOpen.SetBounds(pad, S(280), fullW, S(40));
+                    int half = (fullW - S(12)) / 2;
+                    int halfGap = S(12);
+                    btnCheck.SetBounds(pad, S(328), half, S(36));
+                    btnInstall.SetBounds(pad + half + halfGap, S(328), half, S(36));
+                    btnPostpone.SetBounds(pad, S(372), half, S(36));
+                    btnRollback.SetBounds(pad + half + halfGap, S(372), half, S(36));
+                    appH = S(424);
                 }
                 cardApp.Height = appH;
 
                 // ---- Backup card ----
-                int by = 12 + appH + 16;
+                int by = S(12) + appH + S(16);
                 cardBackup.SetBounds(cardX, by, cardW, 0);
-                lblBackupTitle.SetBounds(pad, 14, 360, 26);
-                lblBackupDir.SetBounds(pad, 40, cardW - pad * 2, 18);
-                int tileTop = 64;
-                int tileH = 64;
+                lblBackupTitle.SetBounds(pad, S(14), S(360), S(26));
+                lblBackupDir.SetBounds(pad, S(40), cardW - pad * 2, S(18));
+                int tileTop = S(64);
+                int tileH = S(64);
                 if (wide)
                 {
-                    int gap = 12;
+                    int gap = S(12);
                     int tw = (cardW - pad * 2 - gap * 3) / 4;
                     tileLast.SetBounds(pad, tileTop, tw, tileH);
                     tileSize.SetBounds(pad + (tw + gap), tileTop, tw, tileH);
@@ -539,58 +582,58 @@ namespace EkspertizaLauncher
                 }
                 else
                 {
-                    int gap = 12;
+                    int gap = S(12);
                     int tw = (cardW - pad * 2 - gap) / 2;
                     tileLast.SetBounds(pad, tileTop, tw, tileH);
                     tileSize.SetBounds(pad + tw + gap, tileTop, tw, tileH);
-                    tileCount.SetBounds(pad, tileTop + tileH + 10, tw, tileH);
-                    tileNext.SetBounds(pad + tw + gap, tileTop + tileH + 10, tw, tileH);
+                    tileCount.SetBounds(pad, tileTop + tileH + S(10), tw, tileH);
+                    tileNext.SetBounds(pad + tw + gap, tileTop + tileH + S(10), tw, tileH);
                 }
-                int afterTiles = wide ? tileTop + tileH + 10 : tileTop + tileH * 2 + 20;
+                int afterTiles = wide ? tileTop + tileH + S(10) : tileTop + tileH * 2 + S(20);
                 int full = cardW - pad * 2;
-                lblBackupNext.SetBounds(pad, afterTiles, full, 18);
-                lblBackupAttempt.SetBounds(pad, afterTiles + 20, full, 18);
-                int msgY = afterTiles + 40;
-                int errH = lblBackupError.Visible ? 34 : 0;
-                int noticeH = lblBackupNotice.Visible ? 34 : 0;
-                lblBackupError.SetBounds(pad, msgY, full, 34);
-                lblBackupNotice.SetBounds(pad, msgY + errH, full, 34);
+                lblBackupNext.SetBounds(pad, afterTiles, full, S(18));
+                lblBackupAttempt.SetBounds(pad, afterTiles + S(20), full, S(18));
+                int msgY = afterTiles + S(40);
+                int errH = lblBackupError.Visible ? S(34) : 0;
+                int noticeH = lblBackupNotice.Visible ? S(34) : 0;
+                lblBackupError.SetBounds(pad, msgY, full, S(34));
+                lblBackupNotice.SetBounds(pad, msgY + errH, full, S(34));
                 if (errH > 0 && noticeH > 0)
                 {
-                    lblBackupError.SetBounds(pad, msgY, full, 32);
-                    lblBackupNotice.SetBounds(pad, msgY + 34, full, 32);
+                    lblBackupError.SetBounds(pad, msgY, full, S(32));
+                    lblBackupNotice.SetBounds(pad, msgY + S(34), full, S(32));
                 }
-                int btnY = msgY + errH + noticeH + (errH + noticeH > 0 ? 10 : 4);
+                int btnY = msgY + errH + noticeH + (errH + noticeH > 0 ? S(10) : S(4));
                 int w1 = ButtonWidth(btnBackupNow, 170);
                 int w2 = ButtonWidth(btnOpenFolder, 170);
                 int w3 = ButtonWidth(btnBackupSettings, 140);
                 int w4 = ButtonWidth(btnRestore, 160);
-                int gapB = 10;
+                int gapB = S(10);
                 int buttonsBottom;
                 if (w1 + w2 + w3 + w4 + gapB * 3 <= full)
                 {
                     int bx = pad;
-                    btnBackupNow.SetBounds(bx, btnY, w1, 38); bx += w1 + gapB;
-                    btnOpenFolder.SetBounds(bx, btnY, w2, 36); bx += w2 + gapB;
-                    btnBackupSettings.SetBounds(bx, btnY, w3, 36); bx += w3 + gapB;
-                    btnRestore.SetBounds(bx, btnY, w4, 36);
-                    buttonsBottom = btnY + 38;
+                    btnBackupNow.SetBounds(bx, btnY, w1, S(38)); bx += w1 + gapB;
+                    btnOpenFolder.SetBounds(bx, btnY, w2, S(36)); bx += w2 + gapB;
+                    btnBackupSettings.SetBounds(bx, btnY, w3, S(36)); bx += w3 + gapB;
+                    btnRestore.SetBounds(bx, btnY, w4, S(36));
+                    buttonsBottom = btnY + S(38);
                 }
                 else
                 {
                     int half = (full - gapB) / 2;
-                    btnBackupNow.SetBounds(pad, btnY, half, 38);
-                    btnOpenFolder.SetBounds(pad + half + gapB, btnY, half, 36);
-                    btnBackupSettings.SetBounds(pad, btnY + 46, half, 36);
-                    btnRestore.SetBounds(pad + half + gapB, btnY + 46, half, 36);
-                    buttonsBottom = btnY + 46 + 36;
+                    btnBackupNow.SetBounds(pad, btnY, half, S(38));
+                    btnOpenFolder.SetBounds(pad + half + gapB, btnY, half, S(36));
+                    btnBackupSettings.SetBounds(pad, btnY + S(46), half, S(36));
+                    btnRestore.SetBounds(pad + half + gapB, btnY + S(46), half, S(36));
+                    buttonsBottom = btnY + S(46) + S(36);
                 }
-                int hintY = buttonsBottom + 12;
-                lblBackupHint.SetBounds(pad, hintY, full, 34);
-                int backupH = hintY + 34 + 16;
+                int hintY = buttonsBottom + S(12);
+                lblBackupHint.SetBounds(pad, hintY, full, S(34));
+                int backupH = hintY + S(34) + S(16);
                 cardBackup.Height = backupH;
 
-                int totalH = by + backupH + 24;
+                int totalH = by + backupH + S(24);
                 scrollHost.AutoScrollMinSize = new Size(0, totalH);
             }
             finally { layingOut = false; }
@@ -1161,7 +1204,16 @@ namespace EkspertizaLauncher
         {
             EnsureApiServices();
             var parts = new List<string>();
-            bool migrationPending = migration != null && !migration.IsCompleted;
+            if (migration != null) migration.ReopenAutoSkipped();
+            bool explicitMigration = opt.ContainsKey("migration-token") && !string.IsNullOrEmpty(opt["migration-token"]);
+            bool skipMigration = opt.ContainsKey("skip-migration");
+            bool migrationPending = migration != null && !migration.IsCompleted && !skipMigration
+                && (explicitMigration || migration.HasLegacyBrowserData());
+            if (migration != null && !migration.IsCompleted && !migrationPending)
+            {
+                log.Info("Legacy browser detection found no origin for port " + cfg.Port + " across " + migration.LastRootsChecked + " root(s).");
+                migration.MarkCompletedAutomatically(skipMigration ? "skip-migration-option" : "no-legacy-browser-data");
+            }
             bool agentTokensAllowed = !existingServerDetected && (backup == null || !backup.ExternalServerMode);
             if (migrationPending)
             {
@@ -1286,7 +1338,7 @@ namespace EkspertizaLauncher
             SafeUi(delegate { RefreshServerUi(); });
         }
 
-        async Task OnShownAsync()
+        void OnShown()
         {
             SetStatus("Priprema...");
             uiTimer.Start();
@@ -1301,8 +1353,6 @@ namespace EkspertizaLauncher
             RefreshLastCheck();
             RefreshUpdateButtons();
             RefreshAllUi();
-
-            await RunStartupUpdateAsync();
 
             if (!StartServerIfNeeded(false)) { RefreshAllUi(); return; }
             EnsureApiServices();
@@ -1320,7 +1370,7 @@ namespace EkspertizaLauncher
             RefreshAllUi();
             StartAppUi();
             try { if (btnOpen != null && !btnOpen.IsDisposed && btnOpen.CanFocus) btnOpen.Focus(); } catch { }
-            if (trayEnabled && !startupHadUpdate && !opt.ContainsKey("no-auto-tray"))
+            if (trayEnabled && !opt.ContainsKey("no-auto-tray"))
                 HideLauncherToTray(false);
             startupComplete = true;
             if (pendingIpcOpen)
@@ -1328,87 +1378,13 @@ namespace EkspertizaLauncher
                 pendingIpcOpen = false;
                 try { OpenAppFromLauncher(); } catch { }
             }
+            if (!opt.ContainsKey("no-startup-update"))
+            {
+                var ignoredStartupCheck = CheckUpdatesAsync(true);
+            }
             if (opt.ContainsKey("test-open-folder-on-ready"))
             {
                 try { OpenBackupFolder(); } catch { }
-            }
-        }
-
-        bool StartupHealthCheck()
-        {
-            var srv = new HttpStaticServer(appRoot, cfg.Port);
-            try
-            {
-                srv.Start();
-                string body, err;
-                if (!HttpUtil.ProbeSuccess("http://127.0.0.1:" + cfg.Port + "/index.html", 3000, out body, out err)) return false;
-                if (body == null || body.IndexOf("js/app.js", StringComparison.OrdinalIgnoreCase) < 0) return false;
-                var vi = AppVersionInfo.ReadFromFile(appRoot);
-                if (!vi.Found) return false;
-                string vbody, verr;
-                if (!HttpUtil.ProbeSuccess("http://127.0.0.1:" + cfg.Port + "/version.json", 3000, out vbody, out verr)) return false;
-                return vbody != null && vbody.IndexOf(vi.Version, StringComparison.Ordinal) >= 0;
-            }
-            catch (Exception e) { log.Warn("Startup update health check failed: " + e.Message); return false; }
-            finally { try { srv.Stop(); } catch { } }
-        }
-
-        async Task RunStartupUpdateAsync()
-        {
-            if (opt.ContainsKey("no-startup-update")) return;
-            SetStatus("Provera ažuriranja...");
-            try
-            {
-                var probeCfg = cfg.Clone();
-                probeCfg.HttpTimeoutSeconds = Math.Max(3, Math.Min(cfg.HttpTimeoutSeconds, 4));
-                var probeSvc = new UpdateService(probeCfg, appRoot, stateDir, log);
-                var check = await Task.Run(delegate { return probeSvc.CheckForUpdates(false, false, delegate(string m) { SetStatus(m); }); });
-                ApplyCheckResult(check);
-                startupHadUpdate = check.UpdateAvailable;
-                if (!check.UpdateAvailable || !check.CanInstall)
-                {
-                    SetStatus(check.Message ?? "Aplikacija je ažurna.");
-                    return;
-                }
-                string version = check.Manifest.Version;
-                SetStatus("Pronađeno ažuriranje " + version + "; preuzimam, proveravam i instališem pre pokretanja...");
-                string simulateFailure = opt.ContainsKey("simulate-failure") ? opt["simulate-failure"] : null;
-                installing = true;
-                RefreshUpdateButtons();
-                try
-                {
-                    var outcome = await Task.Run(delegate { return service.InstallLatest(false, delegate(string m) { SetStatus(m); }, delegate { return StartupHealthCheck(); }, simulateFailure, null); });
-                    staged = null; postponed = false;
-                    RefreshVersions();
-                    RefreshLastCheck();
-                    log.Info("Startup update installed before application launch: " + outcome.FromVersion + " -> " + outcome.ToVersion);
-                    SetStatus("Ažuriranje je instalirano: " + outcome.FromVersion + " -> " + outcome.ToVersion + ". Pokrećem aplikaciju...");
-                }
-                finally { installing = false; RefreshUpdateButtons(); }
-            }
-            catch (LauncherException e)
-            {
-                RefreshVersions();
-                RefreshLastCheck();
-                if (e.Code == "update-source-missing" || e.Code == "config-error" || e.Code == "network-error" || e.Code == "http-error" || e.Code == "download-failed")
-                {
-                    log.Warn("Startup update check unavailable [" + e.Code + "]: " + e.Message);
-                    SetStatus("Provera ažuriranja trenutno nije moguća; pokrećem instaliranu verziju " + installedVersion + ".");
-                    return;
-                }
-                log.Error("Startup update failed [" + e.Code + "]: " + e.Message);
-                SetStatus("Ažuriranje nije uspelo; prethodna verzija je zadržana. Pokrećem instaliranu verziju.");
-                if (e.Code != "signature-invalid" && e.Code != "manifest-invalid" && !opt.ContainsKey("test-suppress-dialogs"))
-                {
-                    ShowMessageBox("Ažuriranje nije instalirano:\n" + e.Message + "\n\nPrethodna ispravna verzija je sačuvana i biće pokrenuta.", "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
-            }
-            catch (Exception e)
-            {
-                RefreshVersions();
-                RefreshLastCheck();
-                log.Warn("Startup update check failed: " + e.Message);
-                SetStatus("Provera ažuriranja nije uspela; pokrećem instaliranu verziju " + installedVersion + ".");
             }
         }
 
@@ -1418,7 +1394,7 @@ namespace EkspertizaLauncher
             if (migration == null)
             {
                 string token = opt.ContainsKey("migration-token") ? opt["migration-token"] : null;
-                migration = new MigrationService(stateDir, cfg.Port, log, token);
+                migration = new MigrationService(stateDir, cfg.Port, log, token, cfg.MigrationRoots);
             }
             if (camera == null) camera = new CameraIntegrationService(stateDir, cfg.Port, cfg, opt, log);
             server.ApiHandler = archive == null
@@ -1604,6 +1580,7 @@ namespace EkspertizaLauncher
                 {
                     staged = res.Staged;
                     RefreshUpdateButtons();
+                    if (automatic) log.Info("Startup update staged in background: " + res.Manifest.Version);
                     if (!postponed)
                     {
                         SetStatus("Ažuriranje " + res.Manifest.Version + " je preuzeto, verifikovano i spremno za instalaciju.");
@@ -1627,17 +1604,22 @@ namespace EkspertizaLauncher
                 RefreshLastCheck();
                 if (e.Code == "update-source-missing" || e.Code == "config-error")
                 {
+                    if (automatic) log.Warn("Startup update check unavailable [" + e.Code + "]: " + e.Message);
+                    else log.Warn("Update check unavailable [" + e.Code + "]: " + e.Message);
                     SetStatus(e.Message);
                     if (!automatic) ShowMessageBox(e.Message, "Ekspertiza — ažuriranja", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 else
                 {
+                    if (automatic) log.Warn("Startup update check failed [" + e.Code + "]: " + e.Message);
+                    else log.Warn("Update check failed [" + e.Code + "]: " + e.Message);
                     SetStatus("Provera ažuriranja nije uspela: " + e.Message);
                     if (!automatic) ShowMessageBox(e.Message, "Ekspertiza — ažuriranje", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             catch (Exception e)
             {
+                if (automatic) log.Warn("Startup update check failed: " + e.Message);
                 SetStatus("Provera ažuriranja nije uspela: " + e.Message);
                 log.Warn("GUI check exception: " + e.Message);
             }
@@ -1933,24 +1915,111 @@ namespace EkspertizaLauncher
         }
     }
 
+    internal class BackupDialogLayout
+    {
+        public int WorkingWidth, WorkingHeight, Dpi;
+        public float Scale;
+        public int Margin, ChromeWidth, ChromeHeight;
+        public int ClientWidth, ClientHeight, ContentHeight, FooterHeight;
+        public int Pad, CardX, CardY, CardWidth, CardHeight;
+        public int TitleY, TitleHeight, IntroY, IntroHeight, ErrorY, ErrorHeight, ContentBottom;
+        public int ButtonWidth, ButtonHeight, ButtonXSave, ButtonXCancel, ButtonY;
+        public bool ScrollNeeded;
+
+        public static BackupDialogLayout Compute(int waW, int waH, int dpi, int chromeWOverride, int chromeHOverride)
+        {
+            if (dpi < 48 || dpi > 480) dpi = 96;
+            if (waW < 200) waW = 200;
+            if (waH < 160) waH = 160;
+            float s = dpi / 96f;
+            int margin = Math.Max(8, (int)Math.Round(24 * s));
+            int chromeW = chromeWOverride >= 0 ? chromeWOverride : Math.Max(8, (int)Math.Round(16 * s));
+            int chromeH = chromeHOverride >= 0 ? chromeHOverride : Math.Max(32, (int)Math.Round(48 * s));
+            int availW = Math.Max(200, waW - 2 * margin - chromeW);
+            int availH = Math.Max(160, waH - 2 * margin - chromeH);
+            int desiredW = (int)Math.Round(640 * s);
+            int desiredH = (int)Math.Round(540 * s);
+            int clientW = Math.Min(desiredW, availW);
+            int clientH = Math.Min(desiredH, availH);
+            int footerH = Math.Min(clientH, Math.Max(52, (int)Math.Round(64 * s)));
+            int contentH = Math.Max(0, clientH - footerH);
+            int pad = Math.Min(margin, Math.Max(8, (int)Math.Round(24 * s)));
+            int cardX = pad;
+            int cardW = Math.Max(160, clientW - 2 * pad);
+            int titleY = (int)Math.Round(18 * s);
+            int titleH = (int)Math.Round(32 * s);
+            int introY = (int)Math.Round(52 * s);
+            int introH = (int)Math.Round(40 * s);
+            int cardY = (int)Math.Round(100 * s);
+            int cardH = (int)Math.Round(304 * s);
+            int errorY = cardY + cardH + (int)Math.Round(10 * s);
+            int errorH = (int)Math.Round(42 * s);
+            int contentBottom = errorY + errorH + (int)Math.Round(12 * s);
+            int gap = Math.Max(6, (int)Math.Round(12 * s));
+            int btnW0 = (int)Math.Round(96 * s);
+            int btnH = (int)Math.Round(38 * s);
+            int maxBtnW = Math.Max(56, (clientW - 2 * pad - gap) / 2);
+            int btnW = Math.Min(btnW0, maxBtnW);
+            int saveX = Math.Max(pad, clientW - pad - btnW);
+            int cancelX = Math.Max(pad, saveX - gap - btnW);
+            if (cancelX + btnW > saveX) cancelX = Math.Max(0, saveX - gap - btnW);
+            int btnY = contentH + Math.Max(0, (footerH - btnH) / 2);
+            var L = new BackupDialogLayout();
+            L.WorkingWidth = waW; L.WorkingHeight = waH; L.Dpi = dpi; L.Scale = s;
+            L.Margin = margin; L.ChromeWidth = chromeW; L.ChromeHeight = chromeH;
+            L.ClientWidth = clientW; L.ClientHeight = clientH; L.ContentHeight = contentH; L.FooterHeight = footerH;
+            L.Pad = pad; L.CardX = cardX; L.CardY = cardY; L.CardWidth = cardW; L.CardHeight = cardH;
+            L.TitleY = titleY; L.TitleHeight = titleH; L.IntroY = introY; L.IntroHeight = introH;
+            L.ErrorY = errorY; L.ErrorHeight = errorH; L.ContentBottom = contentBottom;
+            L.ButtonWidth = btnW; L.ButtonHeight = btnH; L.ButtonXCancel = cancelX; L.ButtonXSave = saveX; L.ButtonY = btnY;
+            L.ScrollNeeded = contentBottom > contentH;
+            return L;
+        }
+
+        public Dictionary<string, object> ToJson()
+        {
+            var o = new Dictionary<string, object>();
+            o["workingWidth"] = (long)WorkingWidth; o["workingHeight"] = (long)WorkingHeight; o["dpi"] = (long)Dpi;
+            o["scale"] = Math.Round(Scale, 3);
+            o["margin"] = (long)Margin; o["chromeWidth"] = (long)ChromeWidth; o["chromeHeight"] = (long)ChromeHeight;
+            o["clientWidth"] = (long)ClientWidth; o["clientHeight"] = (long)ClientHeight;
+            o["outerWidthEstimate"] = (long)(ClientWidth + ChromeWidth); o["outerHeightEstimate"] = (long)(ClientHeight + ChromeHeight);
+            o["contentHeight"] = (long)ContentHeight; o["footerHeight"] = (long)FooterHeight;
+            o["cardWidth"] = (long)CardWidth; o["cardHeight"] = (long)CardHeight;
+            o["contentBottom"] = (long)ContentBottom; o["scrollNeeded"] = ScrollNeeded;
+            o["buttonWidth"] = (long)ButtonWidth; o["buttonHeight"] = (long)ButtonHeight;
+            o["saveX"] = (long)ButtonXSave; o["cancelX"] = (long)ButtonXCancel; o["buttonY"] = (long)ButtonY;
+            bool buttonsVisible = ButtonY >= ContentHeight && ButtonY + ButtonHeight <= ClientHeight && ButtonXCancel >= 0 && ButtonXSave + ButtonWidth <= ClientWidth;
+            bool noOverlap = ButtonXCancel + ButtonWidth <= ButtonXSave;
+            bool fitsW = ClientWidth + ChromeWidth <= WorkingWidth;
+            bool fitsH = ClientHeight + ChromeHeight <= WorkingHeight;
+            o["buttonsVisible"] = buttonsVisible; o["buttonsNoOverlap"] = noOverlap;
+            o["fitsWorkingArea"] = fitsW && fitsH;
+            return o;
+        }
+    }
+
     internal class BackupSettingsDialog : Form
     {
         readonly BackupService service;
         readonly Logger log;
         RoundedPanel card;
+        Panel scrollHost, footerPanel;
         Label lblTitle, lblDir, lblKeep, lblHint, lblKeepHint;
         UiInfoLabel lblIntro, lblError;
         CheckBox chkEnabled, chkPhotos, chkRotate;
         TextBox txtDir;
         NumericUpDown numKeep;
         UiButton btnBrowse, btnSave, btnCancel;
+        BackupDialogLayout layout;
+        bool layingOut;
 
         public BackupSettingsDialog(BackupService backupService, Logger logger, Icon ownerIcon)
         {
             service = backupService;
             log = logger;
             Text = "Ekspertiza — podešavanja backup-a";
-            StartPosition = FormStartPosition.CenterParent;
+            StartPosition = FormStartPosition.Manual;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -1964,12 +2033,20 @@ namespace EkspertizaLauncher
             try { if (ownerIcon != null) Icon = ownerIcon; } catch { }
             BuildDialog();
             LoadFrom(service.GetSettings());
-            Shown += delegate { try { LauncherTheme.ApplyWindowTheme(this); chkEnabled.Focus(); } catch { } };
+            Load += delegate { try { ApplyResponsiveLayout(); } catch { } };
+            Shown += delegate { try { ApplyResponsiveLayout(); LauncherTheme.ApplyWindowTheme(this); chkEnabled.Focus(); } catch { } };
+            DpiChanged += delegate { try { ApplyResponsiveLayout(); LauncherTheme.ApplyWindowTheme(this); Invalidate(true); } catch { } };
             KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.KeyCode == Keys.Escape) { e.Handled = true; Close(); }
                 else if (e.KeyCode == Keys.Enter && !(ActiveControl is TextBox)) { e.Handled = true; Save(); }
             };
+        }
+
+        int R(double logical)
+        {
+            double s = layout != null ? layout.Scale : 1.0;
+            return (int)Math.Round(logical * s);
         }
 
         Label DialogLabel(Control parent, string text, Font font, Color color)
@@ -1983,6 +2060,9 @@ namespace EkspertizaLauncher
 
         void BuildDialog()
         {
+            scrollHost = new Panel { Location = new Point(0, 0), Size = new Size(640, 476), AutoScroll = true, BackColor = LauncherTheme.Bg };
+            footerPanel = new Panel { Location = new Point(0, 476), Size = new Size(640, 64), BackColor = LauncherTheme.Bg };
+
             lblTitle = new Label { Text = "Automatski backup", Font = LauncherTheme.Ui(15f, FontStyle.Bold), ForeColor = LauncherTheme.Text, BackColor = LauncherTheme.Bg, AutoSize = false, Bounds = new Rectangle(24, 18, 560, 32), UseMnemonic = false };
             lblIntro = new UiInfoLabel
             {
@@ -2029,12 +2109,74 @@ namespace EkspertizaLauncher
 
             btnCancel = new UiButton("Otkaži", UiButtonStyle.Secondary);
             btnSave = new UiButton("Sačuvaj", UiButtonStyle.Primary);
-            btnCancel.SetBounds(420, 478, 96, 38);
-            btnSave.SetBounds(528, 478, 96, 38);
+            btnCancel.SetBounds(420, 13, 96, 38);
+            btnSave.SetBounds(528, 13, 96, 38);
             btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             btnSave.Click += delegate { Save(); };
 
-            Controls.AddRange(new Control[] { lblTitle, lblIntro, card, lblError, btnCancel, btnSave });
+            scrollHost.Controls.AddRange(new Control[] { lblTitle, lblIntro, card, lblError });
+            footerPanel.Controls.AddRange(new Control[] { btnCancel, btnSave });
+            Controls.AddRange(new Control[] { scrollHost, footerPanel });
+        }
+
+        void ApplyResponsiveLayout()
+        {
+            if (layingOut || !IsHandleCreated) return;
+            layingOut = true;
+            try
+            {
+                Rectangle wa = Screen.FromControl(this).WorkingArea;
+                int dpi = DeviceDpi > 0 ? DeviceDpi : 96;
+                int chromeW = Math.Max(0, Width - ClientSize.Width);
+                int chromeH = Math.Max(0, Height - ClientSize.Height);
+                BackupDialogLayout L = null;
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    L = BackupDialogLayout.Compute(wa.Width, wa.Height, dpi, chromeW, chromeH);
+                    ClientSize = new Size(L.ClientWidth, L.ClientHeight);
+                    int overW = Math.Max(0, Width - wa.Width);
+                    int overH = Math.Max(0, Height - wa.Height);
+                    if (overW == 0 && overH == 0) break;
+                    chromeW += overW + 2;
+                    chromeH += overH + 2;
+                }
+                layout = L;
+                scrollHost.SetBounds(0, 0, L.ClientWidth, L.ContentHeight);
+                scrollHost.AutoScrollMinSize = new Size(0, Math.Max(L.ContentHeight, L.ContentBottom));
+                footerPanel.SetBounds(0, L.ContentHeight, L.ClientWidth, L.FooterHeight);
+
+                lblTitle.SetBounds(L.CardX, L.TitleY, L.CardWidth, L.TitleHeight);
+                lblIntro.SetBounds(L.CardX, L.IntroY, L.CardWidth, L.IntroHeight);
+                card.SetBounds(L.CardX, L.CardY, L.CardWidth, L.CardHeight);
+                lblError.SetBounds(L.CardX, L.ErrorY, L.CardWidth, L.ErrorHeight);
+
+                int padIn = R(20);
+                int right = L.CardWidth - padIn;
+                int browseW = Math.Min(R(90), Math.Max(R(56), right - padIn - R(120)));
+                int browseH = R(34);
+                int txtW = Math.Max(R(80), right - padIn - browseW - R(12));
+                chkEnabled.Location = new Point(padIn, R(18));
+                lblDir.SetBounds(padIn, R(54), Math.Max(R(80), right - padIn), R(20));
+                txtDir.SetBounds(padIn, R(76), txtW, R(28));
+                btnBrowse.SetBounds(Math.Max(padIn, right - browseW), R(72), browseW, browseH);
+                lblKeep.SetBounds(padIn, R(122), Math.Max(R(80), right - padIn), R(20));
+                numKeep.SetBounds(padIn, R(144), R(96), R(28));
+                lblKeepHint.SetBounds(padIn + R(106), R(148), Math.Max(R(80), right - padIn - R(106)), R(20));
+                chkPhotos.Location = new Point(padIn, R(186));
+                chkRotate.Location = new Point(padIn, R(218));
+                lblHint.SetBounds(padIn, R(252), Math.Max(R(80), right - padIn), R(38));
+
+                int localBtnY = L.ButtonY - L.ContentHeight;
+                btnCancel.SetBounds(L.ButtonXCancel, localBtnY, L.ButtonWidth, L.ButtonHeight);
+                btnSave.SetBounds(L.ButtonXSave, localBtnY, L.ButtonWidth, L.ButtonHeight);
+
+                int x = wa.Left + Math.Max(L.Margin, (wa.Width - Width) / 2);
+                int y = wa.Top + Math.Max(L.Margin, (wa.Height - Height) / 2);
+                if (x + Width > wa.Right) x = Math.Max(wa.Left, wa.Right - Width);
+                if (y + Height > wa.Bottom) y = Math.Max(wa.Top, wa.Bottom - Height);
+                Location = new Point(x, y);
+            }
+            finally { layingOut = false; }
         }
 
         void LoadFrom(BackupSettings s)
@@ -2076,4 +2218,5 @@ namespace EkspertizaLauncher
             }
         }
     }
+
 }

@@ -17,7 +17,7 @@ function docMenu(open){const m=$('docs'),b=$('bDocType');if(open){const r=b.getB
   else if(document.activeElement&&m.contains(document.activeElement))b.focus({preventScroll:true})}
 /* ---------- početni ekran: radni nalozi ---------- */
 // Radni nalog = svi sačuvani dokumenti istog broja (revers, ekspertiza, izveštaj, opravdana). Rok za odluku: T().revers.rokDana dana od datuma prijema.
-let VIEW='dash';const DASH={f:'all',n:200,map:new Map(),open:null,rows:[],lastKey:'',focusKey:''};let nalogSaveBusy=false;
+let VIEW='dash';const DASH={f:'all',n:200,map:new Map(),open:null,rows:[],lastKey:'',focusKey:'',confirmedPrez:new Map()};let nalogSaveBusy=false;
 const DSORT={broj:o=>brojKey(o.broj),korisnik:o=>o.korisnik.toUpperCase(),v:o=>dnum(o.v),ah:o=>dnum(o.ah),serijski:o=>o.serijski.toUpperCase()||null,prodaja:o=>o.prodaja?+o.prodaja:null,prijem:o=>+o.prijem,zavrsetak:o=>o.zavrsetak?+o.zavrsetak:null};
 // preuzimanje akumulatora: po broju naloga {dat,nap}; nalog sa reversom bez ovog zapisa „čeka preuzimanje“
 const rokDana=()=>T().revers?.rokDana||8,closedMap=()=>LS.get('nalozi_zatvoreni',{});
@@ -58,12 +58,13 @@ function docDots(o){
   return`<span class="docdots" role="img" aria-label="${esc(label)}" title="${esc(label)}">${items.map(x=>`<i class="${x.cls}" aria-hidden="true"></i>`).join('')}</span>`;
 }
 function orderRow(o){const rk=new Date(o.prijem);rk.setDate(rk.getDate()+rokDana());const kor=[o.mesto,o.tel].filter(Boolean).join(' · '),va=[o.v&&o.v+'V',o.ah&&o.ah+'Ah'].filter(Boolean).join(' ')||'—';
+  const custTitle=[o.korisnik||'bez korisnika',kor].filter(Boolean).join(' · ');
   return`<div class="ord lvl-${o.lvl}${o.done?'':' act'}" style="--lc:${lvColor(o)}" data-k="${esc(o.key)}" tabindex="-1" role="button" title="${esc((o.done?(o.fin.length?'Završeno':'Zatvoreno ručno'):'rok '+dfmt(rk))+(o.komentar?' · '+o.komentar:''))}"><span class="o-st">${orderBadge(o)}</span>
     <span class="o-b">${esc(o.broj||'-')}</span>${o.fromArchive?'<span class="archtag" title="Vracen iz arhive">arhiva</span>':''}
-    <span class="o-n">${docDots(o)}${esc(o.korisnik||'bez korisnika')}${kor?`<i>${esc(kor)}</i>`:''}${prezIco(o)}</span>
+    <span class="o-n" title="${esc(custTitle)}">${docDots(o)}${esc(o.korisnik||'bez korisnika')}${kor?`<i>${esc(kor)}</i>`:''}${prezIco(o)}</span>
     <span class="o-v">${esc(va)}</span>
-    <span class="o-s">${esc(o.serijski||'—')}</span>
-    <span class="o-m">${brandIcon(o.model)}${esc(o.model||'—')}</span>
+    <span class="o-s" title="${esc(o.serijski||'—')}">${esc(o.serijski||'—')}</span>
+    <span class="o-m" title="${esc(o.model||'—')}">${brandIcon(o.model)}${esc(o.model||'—')}</span>
     <span class="o-p" title="datum prodaje" data-l="prodaja">${dfmt(o.prodaja)}</span>
     <span class="o-d" title="datum prijema" data-l="prijem">${dfmt(o.prijem)}</span>
     <span class="o-z" title="završetak servisa" data-l="završetak servisa">${o.done?dfmt(o.zavrsetak):''}</span></div>`}
@@ -156,7 +157,8 @@ function openChooser(key){const o=DASH.map.get(key)||orderBy(key);if(!o)return;D
     else if(bl)small='već postoji: '+DOCS[bl];
     else small='nema dokumenta · novo iz podataka naloga';
     return`<button type="button" data-doc="${k}" class="${s?'has':''}${dn?' dn':''}${s&&FINISH_DOCS.includes(k)&&!dn?' wip':''}" title="${esc(bl?`Nalog već ima „${DOCS[bl]}“ — pri otvaranju dobijate upozorenje`:DOCS[k]+(s?' · '+(dn?'odrađeno · ':'sačuvano · ')+st:' · novo iz podataka naloga'))}"><svg class="ic"><use href="#${ICN[k]}"/></svg><b>${TTL[k]}</b><span class="ddesc">${esc(DESC[k]||'')}</span><small>${esc(small)}</small></button>`}).join('');
-  {const p=o.prez,on=!!(p&&p.ok);$('ordPrez').hidden=!o.docs.REVERS;$('op_ok').checked=on;$('op_dat').value=on?p.dat:'';$('op_nap').value=on?p.nap:'';$('op_box').style.display=on?'':'none'}
+  {const p=o.prez,on=!!(p&&p.ok);$('ordPrez').hidden=!o.docs.REVERS;$('op_ok').checked=on;$('op_dat').value=on?p.dat:'';$('op_nap').value=on?p.nap:'';$('op_box').style.display=on?'':'none';
+    if(on)DASH.confirmedPrez.set(String(o.key),{dat:p.dat||'',nap:p.nap||''});else DASH.confirmedPrez.delete(String(o.key));}
   {const t=o.closed?'Ponovo otvori nalog (zatvoren je bez dokumenta)':'Zatvori nalog bez dokumenta';$('ordClose').innerHTML=`<svg class="ic"><use href="#${o.closed?'i-unlock':'i-lock'}"/></svg>`;$('ordClose').title=t;$('ordClose').setAttribute('aria-label',t)}$('ordEdit').hidden=$('ordSame').hidden=$('ordDel').hidden=!o.nal;
   const dlg=$('dOrder'),ux=window.Ekspertiza&&EK.ui&&EK.ui.ux,first=$('ordBtns').querySelector('button');
   const openerRow=Q('#dList .ord').find(r=>r.dataset.k===String(o.key));
@@ -164,10 +166,7 @@ function openChooser(key){const o=DASH.map.get(key)||orderBy(key);if(!o)return;D
   if(ux&&ux.showModalSafe)ux.showModalSafe(dlg,first||'#ordBack',op);else{if(!dlg.open)dlg.showModal();if(first)first.focus()}
   renderRecent();}
 // dokument se uvek otvara iz naloga: osnovni podaci naloga su izvor istine, ostalo (merenja) se prenosi iz poslednjeg dokumenta tog naloga
-function applyOpenOrder(ord,doc){const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;
-  if($('dOrder').open){$('dOrder')._returnFocus=null;try{$('dOrder').close()}catch(e){}}
-  Hist.save();
-  {const b=blockedBy(ord.docs,doc);if(b&&!confirm(`Nalog ${ord.broj} već ima dokument „${DOCS[b]}“${docDone(ord.docs[b])?'':' (nije završen)'}. Napraviti i „${DOCS[doc]}“?`)){mark($('docs'),DOC);return false}}
+function applyOpenOrderReady(ord,doc,ux){
   const nf=ord.nal?.f||{};let s=ord.docs[doc];
   if(s)s={...s,f:{...s.f,...nf}};
   else{const b=ord.latest;if(!b)newDoc(false);s=b?{...b,doc,id:undefined,zakljucak:'',broj:ord.broj,f:{...stripVerdict(b.f),...nf}}:{doc,broj:ord.broj,f:{...nf},c:{}}}
@@ -176,7 +175,28 @@ function applyOpenOrder(ord,doc){const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;
   if(ux&&ux.clearFormErrors)ux.clearFormErrors();
   if(ux&&ux.focusFirstFormField)ux.focusFirstFormField();
   renderRecent();
-  return true;}
+  return true;
+}
+function applyOpenOrder(ord,doc){const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;
+  if($('dOrder').open){$('dOrder')._returnFocus=null;try{$('dOrder').close()}catch(e){}}
+  Hist.save();
+  const b=blockedBy(ord.docs,doc);
+  if(b){
+    const msg=`Nalog ${ord.broj} već ima dokument „${DOCS[b]}“${docDone(ord.docs[b])?'':' (nije završen)'}. Napraviti i „${DOCS[doc]}“?`;
+    const opener=(ord.nal&&DASH.map.get(ord.key))?document.querySelector(`#dList .ord[data-k="${CSS.escape(String(ord.key))}"]`):null;
+    if(ux&&ux.windowConfirmOverridden&&ux.windowConfirmOverridden()){
+      if(!confirm(msg)){mark($('docs'),DOC);return false;}
+      return applyOpenOrderReady(ord,doc,ux);
+    }
+    const deny=()=>{mark($('docs'),DOC);};
+    if(ux&&typeof ux.confirmAsync==='function'){
+      ux.confirmAsync({title:'Nalog već ima dokument',message:msg,confirmLabel:'Napravi dokument',cancelLabel:'Otkaži',danger:false},opener).then(ok=>{if(ok)applyOpenOrderReady(ord,doc,ux);else deny();});
+      return true;
+    }
+    if(!confirm(msg)){deny();return false;}
+  }
+  return applyOpenOrderReady(ord,doc,ux);
+}
 function openOrder(key,doc){const ord=orderBy(key);if(!ord)return false;const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;
   if(VIEW==='form'&&DOC==='NALOG'&&ux&&ux.isFormDirty()){
     ux.leaveThen(()=>{const o2=orderBy(key)||orderBy(ord.key);if(o2)applyOpenOrder(o2,doc)});
@@ -197,6 +217,7 @@ function editNalog(key){const n=Nal.get(key);if(!n)return;if($('dOrder').open){$
   const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux){if(ux.clearFormErrors)ux.clearFormErrors();if(ux.setNalogBaseline)ux.setNalogBaseline();ux.updateDraftStatus();if(ux.focusFirstFormField)ux.focusFirstFormField();}}
 async function saveNalog(opts){opts=opts&&typeof opts==='object'?opts:{};const stay=!!opts.stay;const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;
   if(nalogSaveBusy)return false;
+  try{await EkspertizaDB.flush();}catch(e){/* prethodni obradjeni neuspeh ne sme blokirati novi pokusaj */}
   Q('.err').forEach(x=>x.classList.remove('err'));
   const f={};NAL_IDS.forEach(i=>{const el=$(i);f[i]=el?el.value.trim():''});const nb=f.f_id_br;
   const bad=['f_id_br','f_korisnik','f_model','f_d_prijem'].filter(i=>!f[i]);
@@ -274,12 +295,33 @@ function initDash(){
   $('ordHist').onclick=e=>{const b=e.target.closest('[data-hist]');if(b)openChooser(b.dataset.hist)};
   $('ordBtns').onclick=e=>{const b=e.target.closest('[data-doc]');if(b)openOrder(DASH.open,b.dataset.doc)};
   $('ordEdit').onclick=()=>editNalog(DASH.open);
-  const prezSave=()=>{const o=DASH.map.get(DASH.open);if(!o)return;const k=o.broj||o.key,on=$('op_ok').checked;
+  let prezSeq=0;
+  const clearFail=()=>{try{EkspertizaDB.flush().catch(()=>{});}catch(_){}};
+  const report=(e,prefix)=>{clearFail();if(typeof reportStorageError==='function')reportStorageError(e,prefix);else toast(prefix+' '+((e&&e.message)||e));};
+  const prezSave=(showToast)=>{const o=DASH.map.get(DASH.open);if(!o)return Promise.resolve(false);const k=o.broj||o.key,on=$('op_ok').checked,seq=++prezSeq;
+    const prev=DASH.confirmedPrez.get(String(o.key))||null;
     if(on&&!$('op_dat').value.trim())$('op_dat').value=today();
-    PREZ.set(k,on?{dat:$('op_dat').value.trim(),nap:$('op_nap').value.trim()}:null);$('op_box').style.display=on?'':'none';
-    if(!on){$('op_dat').value='';$('op_nap').value=''}
-    renderDash();const n=DASH.map.get(DASH.open);if(n)$('ordS').innerHTML=$('ordS').innerHTML.replace(/ ?<span class="bdg[\s\S]*$/,'')+prezBadge(n)};
-  $('op_ok').onchange=()=>{prezSave();toast($('op_ok').checked?'Preuzimanje akumulatora je evidentirano.':'Preuzimanje je poništeno.')};$('op_dat').onchange=$('op_nap').onchange=prezSave;
+    const dat=on?$('op_dat').value.trim():'',nap=on?$('op_nap').value.trim():'';
+    let p;
+    try{p=PREZ.set(k,on?{dat,nap}:null);}catch(e){p=Promise.reject(e);}
+    if(on&&dat)$('op_dat').value=dat;
+    $('op_box').style.display=on?'':'none';
+    if(!on){$('op_dat').value='';$('op_nap').value='';}
+    renderDash();const nNow=DASH.map.get(DASH.open);if(nNow)$('ordS').innerHTML=$('ordS').innerHTML.replace(/ ?<span class="bdg[\s\S]*$/,'')+prezBadge(nNow);
+    return Promise.resolve(p).then(()=>{
+      if(on)DASH.confirmedPrez.set(String(o.key),{dat,nap});else DASH.confirmedPrez.delete(String(o.key));
+      if(showToast)toast(on?'Preuzimanje akumulatora je evidentirano.':'Preuzimanje je poništeno.');
+      return true;
+    },e=>{
+      if(seq===prezSeq){
+        $('op_ok').checked=!!prev;$('op_dat').value=prev?prev.dat:'';$('op_nap').value=prev?prev.nap:'';$('op_box').style.display=prev?'':'none';
+        renderDash();const n=DASH.map.get(DASH.open);if(n)$('ordS').innerHTML=$('ordS').innerHTML.replace(/ ?<span class="bdg[\s\S]*$/,'')+prezBadge(n);
+      }
+      report(e,'Preuzimanje nije sačuvano:');
+      return false;
+    });
+  };
+  $('op_ok').onchange=()=>{prezSave(true);};$('op_dat').onchange=()=>{if($('op_ok').checked)prezSave(false)};$('op_nap').onchange=()=>{if($('op_ok').checked)prezSave(false)};
   $('ordSame').onclick=()=>{const n=Nal.get(DASH.open);if(!n)return;if($('dOrder').open){$('dOrder')._returnFocus=null;try{$('dOrder').close()}catch(e){}}newNalog(n.f)};
   $('ordDel').onclick=()=>{const o=DASH.map.get(DASH.open);if(!o)return;
     const doDel=()=>{
@@ -289,9 +331,36 @@ function initDash(){
       const newRows=DASH.rows.map(r=>r.key);const nx=newRows[Math.min(Math.max(idx,0),newRows.length-1)]||DASH.lastKey||'';
       const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux&&ux.focusDashboardTarget)ux.focusDashboardTarget(nx);
       toast('Nalog se briše…');
-      p.then(()=>{toast('Nalog je obrisan.')}).catch(e=>{toast('Nalog nije obrisan: '+e.message);renderDash()})};
+      p.then(()=>{toast('Nalog je obrisan.')}).catch(e=>{EkspertizaDB.flush().catch(()=>{});toast('Nalog nije obrisan: '+((e&&e.message)||e));renderDash()})};
     deleteOrderFlow(o,doDel)};
-  $('ordClose').onclick=()=>{const o=DASH.map.get(DASH.open);if(!o)return;const c=closedMap();if(o.closed)delete c[o.key];else c[o.key]=new Date().toISOString();LS.set('nalozi_zatvoreni',c);
-    const dlg=$('dOrder');dlg._returnFocus=null;try{dlg.close()}catch(e){};renderDash();const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;if(ux&&ux.focusDashboardTarget)ux.focusDashboardTarget(o.key)}
+  $('ordClose').onclick=async()=>{const o=DASH.map.get(DASH.open);if(!o)return;const ux=window.Ekspertiza&&EK.ui&&EK.ui.ux;const btn=$('ordClose');
+    if(btn.disabled)return;
+    const closing=!o.closed;
+    const doIt=async()=>{
+      btn.disabled=true;
+      const c=closedMap();
+      if(closing)c[o.key]=new Date().toISOString();else delete c[o.key];
+      try{
+        await LS.set('nalozi_zatvoreni',c);
+        await EkspertizaDB.flush();
+        const dlg=$('dOrder');dlg._returnFocus=null;try{dlg.close()}catch(e){}
+        renderDash();if(ux&&ux.focusDashboardTarget)ux.focusDashboardTarget(o.key);
+        toast(closing?'Nalog je zatvoren bez dokumenta. Može se ponovo otvoriti iz dijaloga naloga.':'Nalog je ponovo otvoren.');
+      }catch(e){
+        EkspertizaDB.flush().catch(()=>{});
+        if(typeof reportStorageError==='function')reportStorageError(e,closing?'Nalog nije zatvoren:':'Nalog nije ponovo otvoren:');
+        else toast((closing?'Nalog nije zatvoren: ':'Nalog nije ponovo otvoren: ')+((e&&e.message)||e));
+      }finally{btn.disabled=false}
+    };
+    if(!closing){doIt();return;}
+    const hasDocs=Object.keys(o.docs||{}).some(k=>o.docs[k]);
+    const msg=hasDocs
+      ? `Nalog ${o.broj||o.key} (${o.korisnik||'bez korisnika'}) ima sačuvane dokumente. Ručno zatvaranje ga označava kao završenog bez novog dokumenta; postojeći dokumenti ostaju sačuvani. Zatvoriti nalog?`
+      : `Nalog ${o.broj||o.key} (${o.korisnik||'bez korisnika'}) nema nijedan sačuvan dokument. Zatvoriti nalog bez dokumenta? Nalog prelazi u „Završene“ i može se ponovo otvoriti istom akcijom.`;
+    const ac=ux&&typeof ux.confirmAsync==='function'
+      ? ux.confirmAsync({title:'Zatvoriti nalog bez dokumenta?',message:msg,confirmLabel:'Zatvori nalog',cancelLabel:'Otkaži'},btn)
+      : Promise.resolve(confirm(msg));
+    ac.then(ok=>{if(ok)doIt()});
+  };
 }
 EK.ui.dashboard = { DASH, renderDash, buildOrders, showView, openOrder, saveNalog, newNalog, editNalog, goDash, initDash };

@@ -31,6 +31,8 @@
   }
   function newOrderSafe() {
     if (openDialog()) return false;
+    var ux = window.Ekspertiza && window.Ekspertiza.ui && window.Ekspertiza.ui.ux;
+    if (ux && typeof ux.requestNewNalog === 'function') { ux.requestNewNalog(); return true; }
     if (typeof VIEW !== 'undefined' && VIEW === 'form') {
       if (!confirm('Preći na novi nalog? Trenutni unos u formi biće sačuvan u istoriji ako je moguće, a prazan unos će biti izgubljen.')) return true;
     }

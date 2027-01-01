@@ -97,35 +97,50 @@ test('Phase 3 shortcuts: Escape closes active dialog without going to dashboard;
   assert.equal(r.setupOpenAfter, true);
 });
 
-test('Phase 3 shortcuts: new order Ctrl+Alt+N confirms from a form, works from dashboard, Enter/Esc menus untouched', async () => {
+test('Phase 3 shortcuts: new order Ctrl+Alt+N and Alt+N share the same safe leave flow', async () => {
   const page = app.page;
   await page.evaluate(KEY_HELPER);
-  const r = await page.evaluate(`(() => {
+  const r = await page.evaluate(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
     const out = {};
     out.preventNew = __key('n', { ctrlKey: true, altKey: true });
     out.afterNew = { view: VIEW, doc: DOC, id: document.getElementById('f_id_br').value };
-    // from form, declined confirmation leaves form untouched
-    let prompts = 0; window.confirm = () => { prompts++; return false; };
     const beforeId = document.getElementById('f_id_br').value;
-    out.preventDecline = __key('n', { ctrlKey: true, altKey: true, target: document.body });
-    out.declined = { prompts, view: VIEW, id: document.getElementById('f_id_br').value, same: document.getElementById('f_id_br').value === beforeId };
-    // accepted confirmation starts a fresh order form
-    window.confirm = () => { prompts++; return true; };
     document.getElementById('f_korisnik').value = 'SHORTCUT TEST';
-    out.preventAccept = __key('n', { ctrlKey: true, altKey: true, target: document.body });
-    out.accepted = { prompts, view: VIEW, doc: DOC, customer: document.getElementById('f_korisnik').value, id: document.getElementById('f_id_br').value };
+    document.getElementById('f_korisnik').dispatchEvent(new Event('input', { bubbles: true }));
+    // Ctrl+Alt+N from a dirty form opens the same three-way leave dialog as Alt+N.
+    out.preventDirtyCtrl = __key('n', { ctrlKey: true, altKey: true, target: document.body });
+    out.leaveOpenCtrl = document.getElementById('dLeave').open;
+    out.leaveFocus = document.activeElement && document.activeElement.id;
+    document.getElementById('leaveCancel').click(); await wait(40);
+    out.cancelled = { view: VIEW, id: document.getElementById('f_id_br').value, same: document.getElementById('f_id_br').value === beforeId, customer: document.getElementById('f_korisnik').value };
+    out.preventDirtyAlt = __key('n', { altKey: true, target: document.body });
+    out.leaveOpenAlt = document.getElementById('dLeave').open;
+    document.getElementById('leaveDiscard').click(); await wait(60);
+    out.accepted = { view: VIEW, doc: DOC, id: document.getElementById('f_id_br').value, customer: document.getElementById('f_korisnik').value, leaveOpen: document.getElementById('dLeave').open };
+    // While a dialog is open both shortcuts are ignored.
+    document.getElementById('bSet').click();
+    out.inDialogCtrl = __key('n', { ctrlKey: true, altKey: true, target: document.body });
+    out.inDialogStillForm = VIEW;
+    document.getElementById('dSet').close();
     return out;
   })()`);
   assert.equal(r.preventNew, true);
   assert.deepEqual(r.afterNew, { view: 'form', doc: 'NALOG', id: '13-26' });
-  assert.equal(r.preventDecline, true);
-  assert.equal(r.declined.prompts, 1);
-  assert.deepEqual({ view: r.declined.view, same: r.declined.same }, { view: 'form', same: true });
-  assert.equal(r.preventAccept, true);
-  assert.equal(r.accepted.prompts, 2);
+  assert.equal(r.preventDirtyCtrl, true);
+  assert.equal(r.leaveOpenCtrl, true);
+  assert.equal(r.leaveFocus, 'leaveCancel');
+  assert.equal(r.cancelled.view, 'form');
+  assert.equal(r.cancelled.same, true);
+  assert.equal(r.cancelled.customer, 'SHORTCUT TEST');
+  assert.equal(r.preventDirtyAlt, true);
+  assert.equal(r.leaveOpenAlt, true);
   assert.equal(r.accepted.view, 'form');
   assert.equal(r.accepted.doc, 'NALOG');
-  assert.equal(r.accepted.customer, '', 'fresh order form is blank');
+  assert.equal(r.accepted.customer, '', 'fresh order form is blank after discard');
+  assert.equal(r.accepted.leaveOpen, false);
+  assert.equal(r.inDialogCtrl, false);
+  assert.equal(r.inDialogStillForm, 'form');
 });
 
 test('Phase 3 shortcuts: input/textarea/contenteditable protection, sections, dashboard/search, and existing Ctrl+S', async () => {
@@ -186,8 +201,9 @@ test('Phase 3 shortcuts: input/textarea/contenteditable protection, sections, da
     document.getElementById('m_misljenje').dispatchEvent(new Event('input', { bubbles: true }));
     const realSave = Hist.save; let saveCalls = 0; Hist.save = function (...args) { saveCalls++; return realSave.apply(this, args); };
     out.ctrlSPrevented = __key('s', { ctrlKey: true, altKey: false, target: document.body });
-    Hist.save = realSave;
     out.saveCalls = saveCalls;
+    await new Promise(r => setTimeout(r, 250));
+    Hist.save = realSave;
     out.afterSaveToast = document.getElementById('toast').textContent;
     const after = Hist.peek().find(x => x.broj === '1-24' && x.doc === 'EKSPERTIZA');
     out.savedValue = after.f && after.f.m_misljenje;

@@ -35,6 +35,7 @@ namespace EkspertizaLauncher
         public bool BackupIncludePhotos = true;
         public bool BackupAutoRotate = true;
         public bool ArchiveV54 = false;
+        public List<string> MigrationRoots = new List<string>();
         public string ConfigPath = "";
         public string ConfigError = "";
 
@@ -91,6 +92,17 @@ namespace EkspertizaLauncher
                 c.BackupIncludePhotos = MiniJson.GetBool(o, "BackupIncludePhotos", true);
                 c.BackupAutoRotate = MiniJson.GetBool(o, "BackupAutoRotate", true);
                 c.ArchiveV54 = MiniJson.GetBool(o, "ArchiveV54", false);
+                var mr = MiniJson.AsArray(o.ContainsKey("MigrationRoots") ? o["MigrationRoots"] : null);
+                if (mr != null)
+                {
+                    foreach (object it in mr)
+                    {
+                        string str = it as string;
+                        if (string.IsNullOrEmpty(str)) continue;
+                        str = str.Trim();
+                        if (str.Length > 0) c.MigrationRoots.Add(str);
+                    }
+                }
                 if (c.BackupKeep < 1) c.BackupKeep = 1;
                 if (c.BackupKeep > 1000) c.BackupKeep = 1000;
                 if (c.Port <= 0 || c.Port > 65535) throw new FormatException("Port mora biti 1-65535.");

@@ -1,0 +1,44 @@
+{
+  "settingsFailure": {
+    "toast": "Podešavanja sačuvana.",
+    "dialogOpen": false,
+    "cachedName": "SERVIS PRIMER DOO",
+    "lastFailure": {
+      "label": "setLocal ekspertiza_podesavanja_servisa",
+      "message": "Simulated quota failure",
+      "at": "2026-12-23T09:00:00.000Z"
+    }
+  },
+  "settingsAfterReload": "SERVIS PRIMER DOO",
+  "pickupFailure": {
+    "toast": "Preuzimanje akumulatora je evidentirano.",
+    "lastFailure": {
+      "label": "setLocal preuzimanje",
+      "message": "Simulated quota failure",
+      "at": "2026-12-23T09:00:00.000Z"
+    },
+    "cachedPickup": null,
+    "checkbox": true,
+    "ordS": "ROCKET TEST P0 70 · P0E0000011 · Kasni 180 dana PREUZETO 23.12.2026"
+  },
+  "pickupAfterReload": {
+    "cachedPickup": null,
+    "rowPrez": {
+      "ok": false,
+      "dat": "",
+      "nap": ""
+    }
+  },
+  "closeOrderFailure": {
+    "toast": "",
+    "lastFailure": {
+      "label": "setLocal nalozi_zatvoreni",
+      "message": "Simulated quota failure",
+      "at": "2026-12-23T09:00:00.000Z"
+    },
+    "closedMap": {
+      "9-26": "2026-04-01T12:00:00.000Z"
+    },
+    "rowDone": true
+  }
+}

@@ -105,7 +105,7 @@
       var begin = await postArchiveJson('/api/archive/begin', {
         scope: 'full-backup', kind: 'backup', category: r.category, slot: r.slot || undefined,
         photosIncluded: photosIncluded, year: r.year || 0, createdAt: createdAt,
-        appVersion: r.appVersion || '5.4.0', requestId: r.id
+        appVersion: r.appVersion || '5.4.1', requestId: r.id
       });
       if (!begin.res.ok || !begin.json.ok || !begin.json.operationId) throw new Error((begin.json && begin.json.error && begin.json.error.message) || ('begin HTTP ' + begin.res.status));
       opId = begin.json.operationId;

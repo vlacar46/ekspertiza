@@ -1,0 +1,23 @@
+{
+  "seeded": {
+    "orders": 12,
+    "history": 50000,
+    "writeMs": 269
+  },
+  "afterReload": {
+    "startupPerformanceNowMs": 1274,
+    "appReady": true,
+    "historyCount": 50000,
+    "dashboardOrders": 12,
+    "renderMs": 35.6,
+    "historyOpenMs": 277.9,
+    "historySearchInputMs": 65.6,
+    "historySearchCount": "Pronađeno: 10 naloga, 462 dok. (ukupno u arhivi: 50000)",
+    "usedHeapMB": 26,
+    "domNodes": 5520
+  },
+  "secondLoad": {
+    "startupPerformanceNowMs": 852,
+    "appReady": true
+  }
+}

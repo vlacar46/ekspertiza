@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   let previewRes = null;
   let wired = false;
-  let refreshing = false;
+  let refreshPromise = null, refreshQueued = null;
   let lastExpiry = null;
   let lastExpiryFetch = 0;
   let loadingRetention = false;
@@ -63,10 +63,7 @@
     el.innerHTML = '<h4>Vraćeni iz arhive (' + keys.length + ')</h4><div class="archrestored-list">' + keys.map(k => '<span class="archtag">' + String(k).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) + '</span>').join(' ') + '</div>';
   }
 
-  async function refresh() {
-    if (refreshing) return;
-    refreshing = true;
-    try {
+  async function doRefresh() {
       if (activeLauncher() && window.Ekspertiza && EK.storage && EK.storage.expiry) {
         try { lastExpiry = await EK.storage.expiry.report({ verify: true }); lastExpiryFetch = Date.now(); } catch (e) {}
       }
@@ -147,7 +144,20 @@
       }
       renderWarnings();
       renderRestored();
-    } finally { refreshing = false; }
+  }
+  // Coalesce concurrent refresh calls and guarantee a fresh run after the current one.
+  function refresh() {
+    if (!refreshPromise) {
+      refreshPromise = doRefresh().finally(() => { refreshPromise = null; });
+      return refreshPromise;
+    }
+    if (!refreshQueued) {
+      refreshQueued = refreshPromise.catch(() => {}).then(() => {
+        refreshQueued = null;
+        return refresh();
+      });
+    }
+    return refreshQueued;
   }
 
   function renderPreview(res, opts) {
@@ -210,7 +220,11 @@
   async function doDecline() {
     const A = annual();
     if (!A) return;
-    try { await A.declinePreview(); } catch (e) {}
+    try { await A.declinePreview(); }
+    catch (e) {
+      try { if (typeof toast === 'function') toast('Odbijanje arhiviranja nije sačuvano: ' + ((e && e.message) || e)); } catch (ignore) {}
+      return;
+    }
     previewRes = null;
     const el = $('archPreview'); if (el) el.hidden = true;
     const dlg = $('dArchive'); if (dlg && dlg.open) dlg.close();
@@ -293,6 +307,11 @@
     refreshExpiryForBanner(false);
   }
 
+  const archAsk = async (opts, fallbackMsg) => {
+    const ux = window.Ekspertiza && EK.ui && EK.ui.ux;
+    if (ux && typeof ux.confirmAsync === 'function') return await ux.confirmAsync(opts, document.activeElement);
+    return confirm(fallbackMsg || opts.message || opts.title);
+  };
   async function deleteArchiveUI(fileId) {
     const E = window.Ekspertiza && EK.storage && EK.storage.expiry;
     if (!E) return;
@@ -300,10 +319,12 @@
     const ret = item && item.retention ? item.retention : {};
     const permanent = ret.permanent === true;
     const name = item ? item.fileName : fileId;
-    if (!confirm('Eksplicitno brisanje arhive "' + name + '"? Fajl se trajno uklanja sa diska. Original se ne može vratiti.')) return;
+    const delMsg = 'Eksplicitno brisanje arhive "' + name + '"? Fajl se trajno uklanja sa diska. Original se ne može vratiti.';
+    if (!(await archAsk({ title: 'Obrisati arhivu?', message: delMsg, confirmLabel: 'Obriši arhivu', cancelLabel: 'Otkaži' }, delMsg))) return;
     let permConfirmed = false;
     if (permanent) {
-      if (!confirm('PERMANENT arhiva (trajno čuvanje): potvrdite JOŠ JEDNOM da trajno obrišete "' + name + '"?')) return;
+      const permMsg = 'PERMANENT arhiva (trajno čuvanje): potvrdite JOŠ JEDNOM da trajno obrišete "' + name + '"?';
+      if (!(await archAsk({ title: 'Trajno obrisati permanent arhivu?', message: permMsg, confirmLabel: 'Trajno obriši', cancelLabel: 'Otkaži' }, permMsg))) return;
       permConfirmed = true;
     }
     try {
@@ -359,7 +380,8 @@
   async function restoreBackupFileId(fileId) {
     const R = window.Ekspertiza && EK.storage && EK.storage.restore;
     if (!R) return;
-    if (!confirm('Vracanje ovog backup-a zamenjuje sve trenutne podatke (fotografije ostaju netaknute ako backup nema fotografije). Pre primene se pravi sigurnosna kopija. Nastaviti?')) return;
+    const msg = 'Vracanje ovog backup-a zamenjuje sve trenutne podatke (fotografije ostaju netaknute ako backup nema fotografije). Pre primene se pravi sigurnosna kopija. Nastaviti?';
+    if (!(await archAsk({ title: 'Vratiti backup?', message: msg, confirmLabel: 'Vrati backup', cancelLabel: 'Otkaži' }, msg))) return;
     try {
       const res = await R.restoreFullFromFileId(fileId);
       try { if (typeof toast === 'function') toast('Backup je vracen (' + res.kvEntries + ' kv zapisa).'); } catch (e) {}

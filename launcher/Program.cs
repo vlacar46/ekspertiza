@@ -63,6 +63,14 @@ namespace EkspertizaLauncher
             }
             if (opt.ContainsKey("auto-download")) cfg.AutoDownloadUpdates = !opt["auto-download"].Equals("false", StringComparison.OrdinalIgnoreCase);
             if (opt.ContainsKey("no-auto-open")) cfg.AutoOpenBrowser = false;
+            if (opt.ContainsKey("migration-root"))
+            {
+                foreach (string part in (opt["migration-root"] ?? "").Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string p = part.Trim();
+                    if (p.Length > 0) cfg.MigrationRoots.Add(p);
+                }
+            }
             if (!string.IsNullOrEmpty(cfg.ConfigError)) { /* server/GUI may still run; update modes will report */ }
 
             string appRoot = ResolveAppRoot(exeDir, opt);
@@ -73,8 +81,10 @@ namespace EkspertizaLauncher
             bool install = opt.ContainsKey("install-update");
             bool rollback = opt.ContainsKey("rollback");
             bool status = opt.ContainsKey("status");
-            bool gui = !serve && !check && !install && !rollback && !status;
-            string mode = gui ? "gui" : serve ? "serve" : check ? "check-update" : install ? "install-update" : rollback ? "rollback" : "status";
+            bool layoutProbe = opt.ContainsKey("backup-layout-probe");
+            bool migrationProbe = opt.ContainsKey("migration-probe");
+            bool gui = !serve && !check && !install && !rollback && !status && !layoutProbe && !migrationProbe;
+            string mode = gui ? "gui" : serve ? "serve" : check ? "check-update" : install ? "install-update" : rollback ? "rollback" : layoutProbe ? "backup-layout-probe" : migrationProbe ? "migration-probe" : "status";
             log.Info("Launcher " + LauncherInfo.LauncherVersion + " start mode=" + mode + " appRoot=" + appRoot + " state=" + stateDir + " port=" + cfg.Port + " config=" + (configPath ?? "(none)"));
             if (cfg.LegacyAutoOpenBrowserIgnored)
                 log.Warn("AutoOpenBrowser=true in configuration is ignored; launcher never opens a browser automatically.");
@@ -85,11 +95,29 @@ namespace EkspertizaLauncher
                 if (opt.ContainsKey("shortcut-test-delay-ms"))
                     int.TryParse(opt["shortcut-test-delay-ms"], NumberStyles.Integer, CultureInfo.InvariantCulture, out shortcutDelayMs);
                 if (shortcutDelayMs < 0) shortcutDelayMs = 0;
-                DesktopShortcut.EnsureCreated(exePath, exeDir, desktopOverride, log, shortcutDelayMs);
+                if (gui)
+                {
+                    // Never block window creation on COM shortcut creation (OneDrive/AV-redirected Desktop can be slow).
+                    var shortcutThread = new Thread(delegate()
+                    {
+                        try { DesktopShortcut.EnsureCreated(exePath, exeDir, desktopOverride, log, shortcutDelayMs); }
+                        catch (Exception e) { try { log.Warn("Desktop shortcut thread failed: " + e.Message); } catch { } }
+                    });
+                    shortcutThread.IsBackground = true;
+                    shortcutThread.Name = "EkspertizaDesktopShortcut";
+                    try { shortcutThread.SetApartmentState(ApartmentState.STA); } catch { }
+                    shortcutThread.Start();
+                }
+                else
+                {
+                    DesktopShortcut.EnsureCreated(exePath, exeDir, desktopOverride, log, shortcutDelayMs);
+                }
             }
 
             try
             {
+                if (layoutProbe) return RunBackupLayoutProbe(opt);
+                if (migrationProbe) return RunMigrationProbe(opt, cfg);
                 if (gui)
                 {
                     return RunGuiMode(appRoot, exeDir, stateDir, cfg, opt, log);
@@ -357,6 +385,45 @@ namespace EkspertizaLauncher
             return res;
         }
 
+        static int RunBackupLayoutProbe(Dictionary<string, string> opt)
+        {
+            var res = Ok("backup-layout", "Backup settings dialog geometry probe.");
+            var list = new List<object>();
+            string spec = opt.ContainsKey("backup-layout-probe") ? opt["backup-layout-probe"] : "";
+            foreach (string raw in spec.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string s = raw.Trim();
+                int w = 1366, h = 728, dpi = 96;
+                string[] at = s.Split('@');
+                string[] dims = at[0].Split('x');
+                int.TryParse(dims.Length > 0 ? dims[0] : "", out w);
+                int.TryParse(dims.Length > 1 ? dims[1] : "", out h);
+                if (at.Length > 1) int.TryParse(at[1], out dpi);
+                if (w <= 0) w = 1366; if (h <= 0) h = 728; if (dpi <= 0) dpi = 96;
+                list.Add(BackupDialogLayout.Compute(w, h, dpi, -1, -1).ToJson());
+            }
+            res["layouts"] = list;
+            return Finish(opt, res, 0);
+        }
+
+        static int RunMigrationProbe(Dictionary<string, string> opt, LauncherConfig cfg)
+        {
+            var res = Ok("migration-probe", "Legacy browser profile detection probe.");
+            int port = cfg.Port;
+            if (opt.ContainsKey("migration-probe-port")) int.TryParse(opt["migration-probe-port"], out port);
+            var roots = new List<string>(cfg.MigrationRoots);
+            string spec = opt.ContainsKey("migration-probe") ? opt["migration-probe"] : "";
+            if (!string.Equals(spec, "true", StringComparison.OrdinalIgnoreCase))
+                foreach (string part in spec.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) roots.Add(part.Trim());
+            int checkedRoots;
+            var hits = MigrationService.FindLegacyOriginsInRoots(roots, port, out checkedRoots);
+            res["port"] = (long)port;
+            res["rootsChecked"] = (long)checkedRoots;
+            res["matchCount"] = (long)hits.Count;
+            res["matches"] = hits;
+            return Finish(opt, res, 0);
+        }
+
         static int Finish(Dictionary<string, string> opt, Dictionary<string, object> result, int exitCode)
         {
             if (opt.ContainsKey("result")) TryWriteResult(opt["result"], result);
@@ -402,7 +469,7 @@ namespace EkspertizaLauncher
                 throw new LauncherException("app-not-found", "Aplikacija (index.html) nije pronađena u folderu: " + appRoot);
             var vi = AppVersionInfo.ReadFromFile(appRoot);
             var server = new HttpStaticServer(appRoot, cfg.Port);
-            var migrationServe = new MigrationService(stateDir, cfg.Port, log, opt.ContainsKey("migration-token") ? opt["migration-token"] : null);
+            var migrationServe = new MigrationService(stateDir, cfg.Port, log, opt.ContainsKey("migration-token") ? opt["migration-token"] : null, cfg.MigrationRoots);
             var cameraServe = new CameraIntegrationService(stateDir, cfg.Port, cfg, opt, log);
             var backupServe = new BackupService(stateDir, cfg, opt, log);
             ArchiveService archiveServe = null;
@@ -492,6 +559,9 @@ namespace EkspertizaLauncher
                 "--camera-token <token> / --bridge-url <http://127.0.0.1:8444> / --bridge-data-dir <folder> / --bridge-token <token> : camera API konfiguracija/test hookovi\n" +
                 "--backup-token <token> / --backup-dir <folder> / --backup-keep <n> / --no-auto-backup / --backup-no-photos / --backup-no-rotate : backup API/test hookovi\n" +
                 "--archive-v54 / --archive-dir <folder> / --archive-tick-ms <n> : v5.4 .ekpz arhivski API/test hookovi (ili config ArchiveV54=true)\n" +
+                "--backup-layout-probe <WxH@dpi,...> : ispis geometrije BackupSettingsDialog za zadate radne povrsine i DPI\n" +
+                "--migration-probe <root1;root2...> [--migration-probe-port <n>] : ispis detekcije legacy IndexedDB origin-a u zadatim synthetic root folderima\n" +
+                "--migration-root <folder[;folder...]> : dodatni Chromium user-data folderi za auto-detekciju migracije\n" +
                 "--instance-id <id> : testni hook za odvojen single-instance mutex\n" +
                 "--backup-tick-ms <n> / --backup-session-stale-ms <n> / --backup-timeout-seconds <n> / --backup-upload-timeout-seconds <n> / --backup-validation-delay-ms <n> / --backup-finalize-delay-ms <n> / --backup-list-delay-ms <n> : backup dijagnosticki/test hookovi\n" +
                 "--test-restore-on-ready / --no-auto-tray / --no-tray : launcher test/ponasanje hookovi (tray i restore)\n" +

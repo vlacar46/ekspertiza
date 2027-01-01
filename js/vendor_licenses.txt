@@ -1,0 +1,10 @@
+Vendored browser libraries (served locally for offline use):
+
+- js/vendor_docx.js — docx 7.1.0, build/index.js from https://unpkg.com/docx@7.1.0/build/index.js
+  License: MIT (see upstream package LICENSE; copyright Dolan Murvihill and contributors).
+- js/vendor_FileSaver.min.js — FileSaver.js 2.0.5 from
+  https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js
+  License: MIT (copyright Eli Grey).
+- js/vendor_xlsx.full.min.js — SheetJS xlsx 0.18.5 from
+  https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js
+  License: Apache-2.0 (copyright SheetJS LLC).

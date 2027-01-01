@@ -1,0 +1,509 @@
+{
+  "1366x768@150_effective": {
+    "dashboard": {
+      "vp": {
+        "w": 911,
+        "h": 512,
+        "dpr": 1.5
+      },
+      "doc": {
+        "sw": 911,
+        "cw": 911
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    },
+    "settings": {
+      "vp": {
+        "w": 911,
+        "h": 512,
+        "dpr": 1.5
+      },
+      "doc": {
+        "sw": 911,
+        "cw": 911
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [
+        {
+          "id": "dSet",
+          "r": {
+            "x": 66,
+            "y": 20,
+            "w": 780,
+            "h": 471,
+            "right": 846,
+            "bottom": 492
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 700,
+          "clientH": 469
+        }
+      ],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    },
+    "history": {
+      "vp": {
+        "w": 911,
+        "h": 512,
+        "dpr": 1.5
+      },
+      "doc": {
+        "sw": 911,
+        "cw": 911
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [
+        {
+          "id": "dHist",
+          "r": {
+            "x": 96,
+            "y": 20,
+            "w": 720,
+            "h": 471,
+            "right": 816,
+            "bottom": 492
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 512,
+          "clientH": 469
+        }
+      ],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    }
+  },
+  "1920x1080@200_effective": {
+    "dashboard": {
+      "vp": {
+        "w": 960,
+        "h": 540,
+        "dpr": 2
+      },
+      "doc": {
+        "sw": 960,
+        "cw": 960
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    },
+    "settings": {
+      "vp": {
+        "w": 960,
+        "h": 540,
+        "dpr": 2
+      },
+      "doc": {
+        "sw": 960,
+        "cw": 960
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [
+        {
+          "id": "dSet",
+          "r": {
+            "x": 90,
+            "y": 22,
+            "w": 780,
+            "h": 497,
+            "right": 870,
+            "bottom": 518
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 700,
+          "clientH": 495
+        }
+      ],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    },
+    "history": {
+      "vp": {
+        "w": 960,
+        "h": 540,
+        "dpr": 2
+      },
+      "doc": {
+        "sw": 960,
+        "cw": 960
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [
+        {
+          "id": "dHist",
+          "r": {
+            "x": 120,
+            "y": 22,
+            "w": 720,
+            "h": 497,
+            "right": 840,
+            "bottom": 518
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 528,
+          "clientH": 495
+        }
+      ],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    }
+  },
+  "1280x720@125_effective": {
+    "dashboard": {
+      "vp": {
+        "w": 1024,
+        "h": 576,
+        "dpr": 1.25
+      },
+      "doc": {
+        "sw": 1024,
+        "cw": 1024
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    },
+    "settings": {
+      "vp": {
+        "w": 1024,
+        "h": 576,
+        "dpr": 1.25
+      },
+      "doc": {
+        "sw": 1024,
+        "cw": 1024
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [
+        {
+          "id": "dSet",
+          "r": {
+            "x": 122,
+            "y": 23,
+            "w": 780,
+            "h": 530,
+            "right": 902,
+            "bottom": 553
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 700,
+          "clientH": 528
+        }
+      ],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    },
+    "history": {
+      "vp": {
+        "w": 1024,
+        "h": 576,
+        "dpr": 1.25
+      },
+      "doc": {
+        "sw": 1024,
+        "cw": 1024
+      },
+      "off": [],
+      "clipped": [],
+      "clippedCount": 0,
+      "dlgs": [
+        {
+          "id": "dHist",
+          "r": {
+            "x": 152,
+            "y": 23,
+            "w": 720,
+            "h": 530,
+            "right": 872,
+            "bottom": 553
+          },
+          "fitsW": true,
+          "fitsH": true,
+          "scrollH": 549,
+          "clientH": 528
+        }
+      ],
+      "badges": [
+        {
+          "text": "-180d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-217d",
+          "w": 36,
+          "sw": 36,
+          "cw": 36,
+          "cell": 48
+        },
+        {
+          "text": "-344d",
+          "w": 38,
+          "sw": 38,
+          "cw": 38,
+          "cell": 48
+        },
+        {
+          "text": "-773d",
+          "w": 37,
+          "sw": 37,
+          "cw": 37,
+          "cell": 48
+        }
+      ]
+    }
+  }
+}

@@ -7,6 +7,47 @@ using Microsoft.Win32;
 
 namespace EkspertizaLauncher
 {
+    internal static class UiDpi
+    {
+        public static float Scale(Control c)
+        {
+            try
+            {
+                int dpi = c != null ? c.DeviceDpi : 96;
+                if (dpi < 48 || dpi > 480) dpi = 96;
+                return dpi / 96f;
+            }
+            catch { return 1f; }
+        }
+
+        public static int S(Control c, int px)
+        {
+            return (int)Math.Round(px * Scale(c));
+        }
+
+        public static float F(Control c, float px)
+        {
+            return px * Scale(c);
+        }
+
+        public static SizeF Measure(Control c, string text, Font font)
+        {
+            try
+            {
+                using (Graphics g = c.CreateGraphics())
+                {
+                    Size sz = TextRenderer.MeasureText(g, text ?? "", font);
+                    return new SizeF(sz.Width, sz.Height);
+                }
+            }
+            catch
+            {
+                Size sz = TextRenderer.MeasureText(text ?? "", font);
+                return new SizeF(sz.Width, sz.Height);
+            }
+        }
+    }
+
     /// <summary>Windows 11 / Ekspertiza visual tokens for the launcher UI (light/dark).</summary>
     internal static class LauncherTheme
     {
@@ -147,24 +188,30 @@ namespace EkspertizaLauncher
             try
             {
                 Region old = Region;
-                using (var path = LauncherTheme.RoundRect(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)), radius))
+                using (var path = LauncherTheme.RoundRect(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)), UiDpi.S(this, radius)))
                     Region = new Region(path);
                 if (old != null) old.Dispose();
             }
             catch { }
         }
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            UpdateRegion();
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             var rect = new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height));
-            using (var path = LauncherTheme.RoundRect(new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1)), radius))
+            using (var path = LauncherTheme.RoundRect(new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1)), UiDpi.S(this, radius)))
             using (var brush = new SolidBrush(fill))
             {
                 e.Graphics.FillPath(brush, path);
                 if (borderWidth > 0 && border.A > 0)
                 {
-                    using (var pen = new Pen(border, borderWidth)) e.Graphics.DrawPath(pen, path);
+                    using (var pen = new Pen(border, Math.Max(1f, UiDpi.F(this, borderWidth)))) e.Graphics.DrawPath(pen, path);
                 }
             }
             base.OnPaint(e);
@@ -192,7 +239,7 @@ namespace EkspertizaLauncher
             AccessibleName = Text;
             Cursor = Cursors.Default;
             Font = LauncherTheme.Ui(9.5f, style == UiButtonStyle.Primary ? FontStyle.Bold : FontStyle.Regular);
-            Height = 36;
+            Height = UiDpi.S(this, 36);
             BackColor = Color.Transparent;
             UpdateRegion();
         }
@@ -202,11 +249,17 @@ namespace EkspertizaLauncher
             try
             {
                 Region old = Region;
-                using (var path = LauncherTheme.RoundRect(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)), 6))
+                using (var path = LauncherTheme.RoundRect(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)), UiDpi.S(this, 6)))
                     Region = new Region(path);
                 if (old != null) old.Dispose();
             }
             catch { }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            UpdateRegion();
         }
 
         protected override void OnTextChanged(EventArgs e)
@@ -222,10 +275,10 @@ namespace EkspertizaLauncher
             int w = 0;
             try
             {
-                w = TextRenderer.MeasureText(Text ?? "", Font).Width;
+                w = (int)Math.Ceiling(UiDpi.Measure(this, Text ?? "", Font).Width);
             }
             catch { w = (Text ?? "").Length * 8; }
-            return new Size(w + 30, 36);
+            return new Size(w + UiDpi.S(this, 30), UiDpi.S(this, 36));
         }
 
         public void PerformClick()
@@ -355,8 +408,10 @@ namespace EkspertizaLauncher
             Color baseColor = BaseFill(on);
             Color fill = LauncherTheme.Blend(baseColor, HoverFill(), Enabled ? hoverT : 0);
             if (pressed && Enabled) fill = LauncherTheme.Blend(fill, LauncherTheme.Dark ? Color.Black : Color.FromArgb(21, 23, 28), 0.10);
+            int s = UiDpi.S(this, 6);
+            int pad = UiDpi.S(this, 10);
             var rect = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
-            using (var path = LauncherTheme.RoundRect(rect, 6))
+            using (var path = LauncherTheme.RoundRect(rect, s))
             using (var brush = new SolidBrush(fill))
             {
                 e.Graphics.FillPath(brush, path);
@@ -366,7 +421,7 @@ namespace EkspertizaLauncher
                 else if (style == UiButtonStyle.Secondary) border = on ? LauncherTheme.BorderStrong : LauncherTheme.Border;
                 if (border.A > 0)
                 {
-                    using (var pen = new Pen(border, 1f)) e.Graphics.DrawPath(pen, path);
+                    using (var pen = new Pen(border, Math.Max(1f, UiDpi.F(this, 1f)))) e.Graphics.DrawPath(pen, path);
                 }
             }
             Color textColor;
@@ -374,14 +429,15 @@ namespace EkspertizaLauncher
             else if (style == UiButtonStyle.Primary) textColor = LauncherTheme.AccentText;
             else if (style == UiButtonStyle.Danger) textColor = LauncherTheme.Danger;
             else textColor = LauncherTheme.Text;
-            var textRect = new Rectangle(10, 0, Math.Max(1, Width - 20), Height);
+            var textRect = new Rectangle(pad, 0, Math.Max(1, Width - pad * 2), Height);
             TextRenderer.DrawText(e.Graphics, Text ?? "", Font, textRect, textColor,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             if (Focused && Enabled)
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var path = LauncherTheme.RoundRect(new Rectangle(2, 2, Math.Max(1, Width - 5), Math.Max(1, Height - 5)), 5))
-                using (var pen = new Pen(style == UiButtonStyle.Primary ? LauncherTheme.AccentText : LauncherTheme.Accent, 1.6f))
+                int inset = UiDpi.S(this, 2);
+                using (var path = LauncherTheme.RoundRect(new Rectangle(inset, inset, Math.Max(1, Width - inset - UiDpi.S(this, 3)), Math.Max(1, Height - inset - UiDpi.S(this, 3))), UiDpi.S(this, 5)))
+                using (var pen = new Pen(style == UiButtonStyle.Primary ? LauncherTheme.AccentText : LauncherTheme.Accent, Math.Max(1f, UiDpi.F(this, 1.6f))))
                 {
                     pen.Alignment = PenAlignment.Inset;
                     e.Graphics.DrawPath(pen, path);
@@ -408,7 +464,7 @@ namespace EkspertizaLauncher
         public UiPill()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
-            Height = 26;
+            Height = UiDpi.S(this, 26);
             Font = LauncherTheme.Ui(8.5f, FontStyle.Bold);
             BackColor = Color.Transparent;
             TabStop = false;
@@ -427,8 +483,8 @@ namespace EkspertizaLauncher
         public override Size GetPreferredSize(Size proposedSize)
         {
             int w = 0;
-            try { w = TextRenderer.MeasureText(stateText ?? "", Font).Width; } catch { w = (stateText ?? "").Length * 7; }
-            return new Size(Math.Max(64, w + 38), 26);
+            try { w = (int)Math.Ceiling(UiDpi.Measure(this, stateText ?? "", Font).Width); } catch { w = (stateText ?? "").Length * 7; }
+            return new Size(Math.Max(UiDpi.S(this, 64), w + UiDpi.S(this, 38)), UiDpi.S(this, 26));
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -439,9 +495,10 @@ namespace EkspertizaLauncher
             using (var brush = new SolidBrush(fill))
                 e.Graphics.FillPath(brush, path);
             int cy = Height / 2;
-            int dx = 13;
-            using (var b = new SolidBrush(dot)) e.Graphics.FillEllipse(b, dx - 3, cy - 3, 7, 7);
-            var tr = new Rectangle(dx + 9, 0, Math.Max(1, Width - dx - 15), Height);
+            int dx = UiDpi.S(this, 13);
+            int dotSize = Math.Max(2, UiDpi.S(this, 7));
+            using (var b = new SolidBrush(dot)) e.Graphics.FillEllipse(b, dx - dotSize / 2, cy - dotSize / 2, dotSize, dotSize);
+            var tr = new Rectangle(dx + UiDpi.S(this, 9), 0, Math.Max(1, Width - dx - UiDpi.S(this, 15)), Height);
             TextRenderer.DrawText(e.Graphics, stateText ?? "", Font, tr, textColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
@@ -459,7 +516,7 @@ namespace EkspertizaLauncher
         public UiStatTile()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Height = 64;
+            Height = UiDpi.S(this, 64);
             BackColor = LauncherTheme.Card;
             TabStop = false;
         }
@@ -468,9 +525,9 @@ namespace EkspertizaLauncher
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             var rect = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
-            using (var path = LauncherTheme.RoundRect(rect, 7))
+            using (var path = LauncherTheme.RoundRect(rect, UiDpi.S(this, 7)))
             using (var brush = new SolidBrush(LauncherTheme.Card2))
-            using (var pen = new Pen(LauncherTheme.Border, 1f))
+            using (var pen = new Pen(LauncherTheme.Border, Math.Max(1f, UiDpi.F(this, 1f))))
             {
                 e.Graphics.FillPath(brush, path);
                 e.Graphics.DrawPath(pen, path);
@@ -478,8 +535,9 @@ namespace EkspertizaLauncher
             using (var fCap = LauncherTheme.Ui(8.2f))
             using (var fVal = LauncherTheme.Ui(11.2f, FontStyle.Bold))
             {
-                var capRect = new Rectangle(12, 8, Math.Max(1, Width - 24), 16);
-                var valRect = new Rectangle(12, 25, Math.Max(1, Width - 24), Height - 31);
+                int px = UiDpi.S(this, 12);
+                var capRect = new Rectangle(px, UiDpi.S(this, 8), Math.Max(1, Width - px * 2), UiDpi.S(this, 16));
+                var valRect = new Rectangle(px, UiDpi.S(this, 25), Math.Max(1, Width - px * 2), Height - UiDpi.S(this, 31));
                 TextRenderer.DrawText(e.Graphics, caption, fCap, capRect, LauncherTheme.Muted,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 TextRenderer.DrawText(e.Graphics, value, fVal, valRect, valueColor,

@@ -122,11 +122,15 @@ test('dashboard lists all orders with filters, search, sorting, advanced filters
 
   // Manual close/reopen via chooser persists the closed map.
   await page.evaluate("document.getElementById('ordClose').click(); true");
+  await page.waitFor("document.getElementById('dConfirm').open", { timeout: 5000 });
+  await page.evaluate("document.getElementById('confirmOk').click(); true");
+  await page.waitFor("closedMap()['4-25'] !== undefined", { timeout: 5000 });
   const closedNow = await page.evaluate("({ map: closedMap()['4-25'] !== undefined, done: DASH.map.get('4-25').done, closed: DASH.map.get('4-25').closed })");
   assert.equal(closedNow.map, true);
   assert.equal(closedNow.done, true);
   assert.equal(closedNow.closed, true);
   await page.evaluate("openChooser('4-25'); document.getElementById('ordClose').click(); true");
+  await page.waitFor("closedMap()['4-25'] === undefined", { timeout: 5000 });
   const reopened = await page.evaluate("({ map: closedMap()['4-25'], closed: DASH.map.get('4-25').closed, done: DASH.map.get('4-25').done })");
   assert.equal(reopened.map, undefined);
   assert.equal(reopened.closed, false);
@@ -281,13 +285,18 @@ test('history search covers order, customer, seller, model, verdict, serial, pla
   assert.equal(g10.docs[0].status, 'preuzeto 15.05.2026');
 
   // Delete one snapshot from history with confirm; the other snapshot of the same order remains.
-  const deleted = await page.evaluate(`(() => {
+  await page.evaluate(`(() => {
     window.confirm = () => true;
     const all = Hist.peek();
     const target = all.find(x => x.broj === '12-26' && x.doc === 'EKSPERTIZA');
     document.querySelector('#hl button[data-d="' + target.id + '"]').click();
-    return { targetId: target.id, count: Hist.peek().length, remaining12: Hist.all().filter(x => x.broj === '12-26').map(x => x.doc), countText: document.getElementById('hCount').textContent };
+    return true;
   })()`);
+  await page.waitFor(`Hist.peek().length === 15 && /15 dok\\. \\(ukupno u arhivi: 15\\)/.test(document.getElementById('hCount').textContent)`, { timeout: 5000 });
+  const deleted = await page.evaluate(`({
+    count: Hist.peek().length, remaining12: Hist.all().filter(x => x.broj === '12-26').map(x => x.doc),
+    countText: document.getElementById('hCount').textContent
+  })`);
   assert.equal(deleted.count, 15);
   assert.deepEqual(deleted.remaining12, ['REVERS']);
   assert.equal(deleted.countText, 'Pronađeno: 10 naloga, 15 dok. (ukupno u arhivi: 15)');
@@ -547,26 +556,26 @@ test('customer autocomplete requires three distinct orders, offers seller fallba
 
 test('sellers list: base list, added sellers, removal, restore and bulk import dedupe', async () => {
   const page = app.page;
-  const r = await page.evaluate(`(() => {
+  const r = await page.evaluate(`(async () => {
     const out = {};
     out.base = PV.base().length;
     out.added = PV.added().length;
     out.all = PV.all().length;
     out.inBase = PV.all().includes('2D BATTERY');
-    out.add1 = PV.add('  novi   prodavac  ');
-    out.add2 = PV.add('NOVI PRODAVAC');
-    out.bulk = PV.add('PRODAVAC DEMO 01\\nNOVI PRODAVAC\\nDRUGI PRODAVAC\\nDRUGI PRODAVAC');
+    out.add1 = await PV.add('  novi   prodavac  ');
+    out.add2 = await PV.add('NOVI PRODAVAC');
+    out.bulk = await PV.add('PRODAVAC DEMO 01\\nNOVI PRODAVAC\\nDRUGI PRODAVAC\\nDRUGI PRODAVAC');
     out.afterAdd = { all: PV.all().length, hasNew: PV.all().includes('NOVI PRODAVAC'), hasDrugi: PV.all().includes('DRUGI PRODAVAC'), added: PV.added().length };
-    PV.remove('NOVI PRODAVAC');
+    await PV.remove('NOVI PRODAVAC');
     out.removedAdded = { inAll: PV.all().includes('NOVI PRODAVAC'), added: PV.added().includes('NOVI PRODAVAC') };
-    PV.remove('2D BATTERY');
+    await PV.remove('2D BATTERY');
     out.removedBase = { inAll: PV.all().includes('2D BATTERY'), removed: PV.removed() };
-    out.readdBase = PV.add('2d battery');
+    out.readdBase = await PV.add('2d battery');
     out.afterReadd = { inAll: PV.all().includes('2D BATTERY'), removed: PV.removed().includes('2D BATTERY'), added: PV.added().includes('2D BATTERY') };
-    PV.remove('2D BATTERY');
+    await PV.remove('2D BATTERY');
     PV.render();
     out.beforeRestore = { inAll: PV.all().includes('2D BATTERY'), restoreHidden: document.getElementById('pv_restore').hidden, restoreText: document.getElementById('pv_restore').textContent };
-    out.restore = PV.restore();
+    out.restore = await PV.restore();
     out.afterRestore = { inAll: PV.all().includes('2D BATTERY'), removed: PV.removed() };
     return out;
   })()`);
@@ -577,6 +586,7 @@ test('sellers list: base list, added sellers, removal, restore and bulk import d
   assert.deepEqual(r.add1, { n: 1, skip: 0 });
   assert.deepEqual(r.add2, { n: 0, skip: 1 });
   assert.deepEqual(r.bulk, { n: 1, skip: 3 });
+  assert.equal(r.restore, true);
   assert.equal(r.afterAdd.hasNew, true);
   assert.equal(r.afterAdd.hasDrugi, true);
   assert.equal(r.afterAdd.added, 14);

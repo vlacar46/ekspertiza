@@ -258,6 +258,9 @@ test('numbering helpers: per-year memory, history scan, fbr formatting and manua
   // Manually close an order without documents, persist, then reopen.
   await page.evaluate("openChooser('7-26'); true");
   await page.evaluate("document.getElementById('ordClose').click(); true");
+  await page.waitFor("document.getElementById('dConfirm').open", { timeout: 5000 });
+  await page.evaluate("document.getElementById('confirmOk').click(); true");
+  await page.waitFor("closedMap()['7-26'] !== undefined", { timeout: 5000 });
   const closed = await page.evaluate(`({
     closedMap: closedMap()['7-26'], done: DASH.map.get('7-26')?.done,
     closedFlag: DASH.map.get('7-26')?.closed, dialogOpen: document.getElementById('dOrder').open
@@ -274,6 +277,7 @@ test('numbering helpers: per-year memory, history scan, fbr formatting and manua
   assert.equal(persisted.fin, 0);
 
   await page.evaluate("openChooser('7-26'); document.getElementById('ordClose').click(); true");
+  await page.waitFor("closedMap()['7-26'] === undefined", { timeout: 5000 });
   const reopened = await page.evaluate("({ closedMap: closedMap()['7-26'], done: DASH.map.get('7-26')?.done, closed: DASH.map.get('7-26')?.closed })");
   assert.equal(reopened.closedMap, undefined);
   assert.equal(reopened.done, false);

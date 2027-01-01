@@ -97,6 +97,7 @@ namespace EkspertizaLauncher
             MinimizeBox = true;
             ShowInTaskbar = true;
             BackColor = Color.White;
+            AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             try
             {
@@ -116,6 +117,16 @@ namespace EkspertizaLauncher
             Controls.Add(webView);
 
             Shown += async delegate { FitToWorkingArea(); await InitializeAsync(); };
+            DpiChanged += delegate(object sender, DpiChangedEventArgs e)
+            {
+                try
+                {
+                    if (WindowState == FormWindowState.Normal && e.SuggestedRectangle.Width > 0 && e.SuggestedRectangle.Height > 0)
+                        Bounds = e.SuggestedRectangle;
+                    FitToWorkingArea();
+                }
+                catch { }
+            };
             FormClosing += OnFormClosing;
         }
 
@@ -281,11 +292,16 @@ namespace EkspertizaLauncher
             try
             {
                 Rectangle wa = Screen.FromControl(this).WorkingArea;
-                int w = Math.Min(Width, Math.Max(MinimumSize.Width, wa.Width));
-                int h = Math.Min(Height, Math.Max(MinimumSize.Height, wa.Height));
-                if (w < Width || h < Height)
+                if (wa.Width <= 0 || wa.Height <= 0) return;
+                int minW = Math.Min(MinimumSize.Width, wa.Width);
+                int minH = Math.Min(MinimumSize.Height, wa.Height);
+                if (MinimumSize.Width > minW || MinimumSize.Height > minH)
+                    MinimumSize = new Size(minW, minH);
+                int w = Math.Max(minW, Math.Min(Width, wa.Width));
+                int h = Math.Max(minH, Math.Min(Height, wa.Height));
+                if (WindowState == FormWindowState.Normal)
                 {
-                    Size = new Size(w, h);
+                    if (w != Width || h != Height) Size = new Size(w, h);
                     Location = new Point(wa.Left + Math.Max(0, (wa.Width - Width) / 2), wa.Top + Math.Max(0, (wa.Height - Height) / 2));
                 }
             }

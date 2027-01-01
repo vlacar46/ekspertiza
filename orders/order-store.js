@@ -30,7 +30,7 @@ const Hist={K:'istorija_ekspertiza',all(){return LS.get(this.K,[])},peek(){retur
     try{
       const p=LS.setManyOwned(updates);
       this.lastSavePromise=p;
-      p.catch(()=>{});
+      p.catch(e=>{ if(typeof reportStorageError==='function') reportStorageError(e,'Dokument nije sačuvan u istoriji:'); });
     }catch(e){ok=false;this.lastSavePromise=Promise.reject(e);this.lastSavePromise.catch(()=>{});}
     return ok;
   },
@@ -67,7 +67,7 @@ const Nal={K:'nalozi',
     if(!missing)return cur;
     const a={...cur};
     hist.slice().sort((x,y)=>String(y.vreme).localeCompare(String(x.vreme))).forEach(x=>{if(x.broj&&!a[x.broj]){a[x.broj]={broj:x.broj,vreme:x.vreme,f:this.pick(x.f)}}});
-    const p=LS.setManyOwned([{key:this.K,value:a}]);p.catch(()=>{});
+    const p=LS.setManyOwned([{key:this.K,value:a}]);p.catch(e=>{ if(typeof reportStorageError==='function') reportStorageError(e,'Pomoćni nalozi nisu sačuvani:'); });
     return a;
   },
   ensure(){return JSON.parse(JSON.stringify(this.ensureView()))},
@@ -84,7 +84,7 @@ const Nal={K:'nalozi',
     const kvP=LS.setManyOwned(updates);
     // Photo rename is intentionally after the kv commit: a failed rename must not touch photos;
     // new photos are saved before old ones are deleted (failure cannot lose photos).
-    kvP.then(async()=>{const p=await EkspertizaDB.getPhotos('nalog:'+a);const l=Array.isArray(p)?p:p?.photos;if(l?.length){await EkspertizaDB.savePhotos('nalog:'+b,l);await EkspertizaDB.deletePhotos('nalog:'+a)}}).catch(()=>{});
+    kvP.then(async()=>{const p=await EkspertizaDB.getPhotos('nalog:'+a);const l=Array.isArray(p)?p:p?.photos;if(l?.length){await EkspertizaDB.savePhotos('nalog:'+b,l);await EkspertizaDB.deletePhotos('nalog:'+a)}}).catch(e=>{ console.error('Fotografije nisu preimenovane uz nalog:',e); if(typeof reportStorageError==='function') reportStorageError(e,'Fotografije naloga nisu preimenovane:'); });
     return kvP;
   },
   remove(b){
@@ -95,7 +95,7 @@ const Nal={K:'nalozi',
     const c=closedMap();if(c[b]){delete c[b];updates.push({key:'nalozi_zatvoreni',value:c});}
     const kvP=updates.length?LS.setManyOwned(updates):Promise.resolve(true);
     // Delete photos only after the related kv transaction committed (failed delete leaves an orphan photo, not data loss).
-    kvP.then(()=>EkspertizaDB.deletePhotos('nalog:'+b)).catch(()=>{});
+    kvP.then(()=>EkspertizaDB.deletePhotos('nalog:'+b)).catch(e=>{ console.error('Fotografije obrisanog naloga nisu uklonjene:',e); if(typeof reportStorageError==='function') reportStorageError(e,'Nalog je obrisan, ali fotografije nisu uklonjene:'); });
     return kvP;
   }
 };

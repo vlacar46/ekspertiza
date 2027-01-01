@@ -8,6 +8,8 @@ if (-not (Test-Path $csc)) { throw 'csc.exe (.NET Framework 4.x) not found.' }
 $outDir = Join-Path $PSScriptRoot 'bin'
 New-Item -ItemType Directory -Force $outDir | Out-Null
 $out = Join-Path $outDir 'EkspertizaLauncher.exe'
+$manifest = Join-Path $PSScriptRoot 'app.manifest'
+if (-not (Test-Path -LiteralPath $manifest)) { throw "Missing launcher manifest: $manifest" }
 $webViewLib = Join-Path $PSScriptRoot 'lib\webview2'
 $coreDll = Join-Path $webViewLib 'Microsoft.Web.WebView2.Core.dll'
 $winFormsDll = Join-Path $webViewLib 'Microsoft.Web.WebView2.WinForms.dll'
@@ -18,7 +20,7 @@ foreach ($p in @($coreDll, $winFormsDll, $loaderDll)) {
 $src = @(
   'MiniJson.cs','Models.cs','TrustedPublicKey.cs','LauncherCore.cs','HttpStaticServer.cs','MigrationService.cs','CameraIntegrationService.cs','ArchiveService.cs','BackupService.cs','LauncherUi.cs','UpdateService.cs','LauncherApp.cs','WebView2Form.cs','DesktopShortcut.cs','Program.cs'
 ) | ForEach-Object { Join-Path $PSScriptRoot $_ }
-& $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$out" `
+& $csc /nologo /target:winexe /optimize+ /codepage:65001 "/win32manifest:$manifest" "/out:$out" `
   /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
   /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Security.dll `
   "/reference:$coreDll" "/reference:$winFormsDll" @src
@@ -26,4 +28,5 @@ if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 foreach ($name in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt')) {
   Copy-Item -LiteralPath (Join-Path $webViewLib $name) -Destination (Join-Path $outDir $name) -Force
 }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'EkspertizaLauncher.exe.config') -Destination (Join-Path $outDir 'EkspertizaLauncher.exe.config') -Force
 Write-Host "Built $out ($((Get-Item $out).Length) bytes)"

@@ -122,7 +122,7 @@ async function processMemoryForTree(pid, stateDir) {
 async function appVersion(app) {
   return JSON.parse(await fsp.readFile(path.join(app, 'version.json'), 'utf8')).version;
 }
-async function updateScenario(t, { installed = '5.1.1', candidate = '5.1.2', offline = false } = {}) {
+async function updateScenario(t, { installed = '5.1.1', candidate = '5.1.2', offline = false, badSignature = false } = {}) {
   const temp = await makeTemp('ekp-wv2-upd-');
   t.after(() => clean(temp));
   const app = path.join(temp, 'app');
@@ -142,6 +142,7 @@ async function updateScenario(t, { installed = '5.1.1', candidate = '5.1.2', off
       root: src, outDir: path.join(temp, 'release'), privateKeyPem: keys.privateKey,
       baseUrl: server.url('/release'),
     });
+    if (badSignature) await fsp.writeFile(path.join(temp, 'release', 'latest.json.sig'), 'AAAA\n', 'utf8');
   }
   const manifestUrl = offline ? 'http://127.0.0.1:9/release/latest.json' : server.url('/release/latest.json');
   const cfg = path.join(temp, 'launcher.config.json');
@@ -180,7 +181,7 @@ test('Phase 3.3 WebView2: standalone window, runtime, persistent user data outsi
     assert.equal(res.href, 'http://127.0.0.1:8080/');
     assert.equal(res.hasDash, true);
     assert.equal(res.swReady, true, JSON.stringify(res));
-    assert.ok(res.cacheKeys.includes('ekspertiza-v67-20261226-v5.4.0-retention-archives'), JSON.stringify(res.cacheKeys));
+    assert.ok(res.cacheKeys.includes('ekspertiza-v70-20270101-v5.4.1'), JSON.stringify(res.cacheKeys));
     assert.equal(res.apiCached, false, 'migration API must never be cached by Service Worker');
     assert.equal(pr.windowTitle, 'Ekspertiza');
     assert.equal(pr.windowHasIcon, true);
@@ -197,7 +198,45 @@ test('Phase 3.3 WebView2: standalone window, runtime, persistent user data outsi
   } finally { await killTree(child); await waitPortFree(PORT, 5000); }
 });
 
-test('Phase 3.3 startup update: downloads, verifies and installs before WebView2 app launch', { timeout: 120000 }, async (t) => {
+async function waitForLogMatch(file, regex, timeout = 30000) {
+  const deadline = Date.now() + timeout;
+  let log = '';
+  while (Date.now() < deadline) {
+    try { log = await fsp.readFile(file, 'utf8'); } catch { log = ''; }
+    if (regex.test(log)) return log;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error('Timeout waiting for launcher log ' + regex + '; log tail: ' + log.slice(-2000));
+}
+
+test('Phase 3.3 WebView2: fresh start auto-skips migration when no legacy browser data exists', { timeout: 90000 }, async (t) => {
+  await waitPortFree(PORT, 5000);
+  const temp = await makeTemp('ekp-wv2-fresh-');
+  t.after(() => clean(temp));
+  const app = path.join(temp, 'app');
+  await createApp(app, { version: '5.1.1', marker: 'v511' });
+  const state = path.join(temp, 'state');
+  const cfg = path.join(temp, 'cfg.json');
+  await writeConfig(cfg, { StateDir: state, Port: PORT, UpdateManifestUrl: '' });
+  const result = path.join(temp, 'result.json'), probe = path.join(temp, 'probe.json');
+  const script = await makeScript(temp, `(async()=>{ try { for(let i=0;i<200;i++){ if(typeof Nal==='object' && typeof DASH==='object') break; await new Promise(r=>setTimeout(r,100)); } window.__EKS_TEST_RESULT={ok:true,title:document.title,hasDash:!!document.getElementById('dash'),isMigration:!!window.MigrationPage,href:location.href}; }catch(e){ window.__EKS_TEST_RESULT={ok:false,error:String(e&&e.stack||e)}; } })()`);
+  const child = spawnGui(['--root', app, '--state', state, '--config', cfg, '--port', String(PORT), '--no-desktop-shortcut', '--no-startup-update', '--skip-migration', '--webview2-probe', probe, '--webview2-test-script', script, '--webview2-test-result', result]);
+  t.after(async () => { await killTree(child); await waitPortFree(PORT, 5000); });
+  try {
+    await waitFile(result, 60000);
+    const res = JSON.parse(await fsp.readFile(result, 'utf8'));
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(res.title, 'BATTERY SERVIS');
+    assert.equal(res.hasDash, true);
+    assert.equal(res.isMigration, false, 'fresh start must open the main app');
+    const completed = JSON.parse(await fsp.readFile(path.join(state, 'migration', 'completed.json'), 'utf8'));
+    assert.equal(completed.skipped, true);
+    assert.equal(completed.automatic, true);
+    assert.equal(completed.reason, 'skip-migration-option');
+  } finally { await killTree(child); await waitPortFree(PORT, 5000); }
+});
+
+test('Phase 3.3 startup update: app opens immediately and update stages in background', { timeout: 120000 }, async (t) => {
   await waitPortFree(PORT, 5000);
   const s = await updateScenario(t, { installed: '5.1.1', candidate: '5.1.2' });
   const child = spawnGui(['--root', s.app, '--state', s.state, '--config', s.cfg, '--port', String(PORT), '--no-desktop-shortcut', '--webview2-probe', s.probe, '--webview2-test-script', s.script, '--webview2-test-result', s.result]);
@@ -206,26 +245,22 @@ test('Phase 3.3 startup update: downloads, verifies and installs before WebView2
     await waitFile(s.result, 90000);
     const res = JSON.parse(await fsp.readFile(s.result, 'utf8'));
     assert.equal(res.ok, true, JSON.stringify(res));
-    assert.equal(res.version, '5.1.2');
-    assert.equal(res.marker, 'v512');
-    assert.equal(await appVersion(s.app), '5.1.2');
-    const log = await fsp.readFile(path.join(s.state, 'logs', 'launcher.log'), 'utf8');
-    const installIdx = log.indexOf('Startup update installed before application launch');
+    assert.equal(res.version, '5.1.1', 'installed app must open before any background update');
+    assert.equal(res.marker, 'v511');
+    const log = await waitForLogMatch(path.join(s.state, 'logs', 'launcher.log'), /Startup update staged in background: 5\.1\.2/);
     const serverIdx = log.indexOf('GUI static server listening');
     const wvIdx = log.indexOf('WebView2 navigation completed');
-    assert.ok(installIdx >= 0, 'update installed message logged');
-    assert.ok(serverIdx > installIdx, 'static server starts after startup update');
-    assert.ok(wvIdx > serverIdx, 'WebView2 app opens after update and server start');
+    assert.ok(serverIdx >= 0 && wvIdx > serverIdx, 'app server and WebView2 start immediately');
     assert.match(log, /Update check: installed=5\.1\.1, manifest=5\.1\.2/);
-    assert.ok(fs.existsSync(path.join(s.state, 'updates', 'backups')));
+    assert.equal(await appVersion(s.app), '5.1.1', 'background check must not replace the running app');
     assert.equal(await fsp.readFile(path.join(s.state, 'WebView2', 'profile-persistence-marker.txt'), 'utf8'), 'keep\n');
   } finally { await killTree(child); await waitPortFree(PORT, 5000); }
 });
 
-test('Phase 3.3 startup update failure: rollback keeps previous app and WebView2 starts it', { timeout: 120000 }, async (t) => {
+test('Phase 3.3 startup update failure: background check errors never block or replace the running app', { timeout: 120000 }, async (t) => {
   await waitPortFree(PORT, 5000);
-  const s = await updateScenario(t, { installed: '5.1.1', candidate: '5.1.2' });
-  const child = spawnGui(['--root', s.app, '--state', s.state, '--config', s.cfg, '--port', String(PORT), '--no-desktop-shortcut', '--webview2-probe', s.probe, '--webview2-test-script', s.script, '--webview2-test-result', s.result, '--simulate-failure', 'after-swap', '--test-suppress-dialogs']);
+  const s = await updateScenario(t, { installed: '5.1.1', candidate: '5.1.2', badSignature: true });
+  const child = spawnGui(['--root', s.app, '--state', s.state, '--config', s.cfg, '--port', String(PORT), '--no-desktop-shortcut', '--webview2-probe', s.probe, '--webview2-test-script', s.script, '--webview2-test-result', s.result]);
   t.after(async () => { await killTree(child); await waitPortFree(PORT, 5000); });
   try {
     await waitFile(s.result, 90000);
@@ -233,11 +268,9 @@ test('Phase 3.3 startup update failure: rollback keeps previous app and WebView2
     assert.equal(res.ok, true, JSON.stringify(res));
     assert.equal(res.version, '5.1.1');
     assert.equal(res.marker, 'v511');
-    assert.equal(await appVersion(s.app), '5.1.1');
-    const log = await fsp.readFile(path.join(s.state, 'logs', 'launcher.log'), 'utf8');
-    assert.match(log, /Update installation failed and was rolled back|Startup update failed/i);
+    const log = await waitForLogMatch(path.join(s.state, 'logs', 'launcher.log'), /Startup update check failed \[signature-invalid\]/);
     assert.match(log, /WebView2 navigation completed/);
-    assert.ok(fs.existsSync(path.join(s.state, 'updates', 'backups')));
+    assert.equal(await appVersion(s.app), '5.1.1');
   } finally { await killTree(child); await waitPortFree(PORT, 5000); }
 });
 
@@ -252,8 +285,7 @@ test('Phase 3.3 startup update offline: does not block, starts installed app wit
     assert.equal(res.ok, true, JSON.stringify(res));
     assert.equal(res.version, '5.1.1');
     assert.equal(res.marker, 'v511');
-    const log = await fsp.readFile(path.join(s.state, 'logs', 'launcher.log'), 'utf8');
-    assert.match(log, /Startup update check failed|Startup update check unavailable/i);
+    const log = await waitForLogMatch(path.join(s.state, 'logs', 'launcher.log'), /Startup update check failed|Startup update check unavailable/i);
     assert.match(log, /WebView2 navigation completed/);
   } finally { await killTree(child); await waitPortFree(PORT, 5000); }
 });
